@@ -528,7 +528,7 @@
                 (game.summary ? `<div class="game-summary">${esc(game.summary)}</div>` : "") +
                 (chips.length ? `<div class="game-meta">${chips.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : "") +
                 `<div class="game-rules">${rules}</div>`;
-            $("cardHint").textContent = "规则来自扫描件自动识别，个别字词可能有误 · 繁体为原书用字";
+            $("cardHint").textContent = "规则来自扫描件自动识别，个别字词可能有误 · 原书繁体已转简体";
             $("cardContainer").classList.add("game-mode");
             $("cardContent").scrollTop = 0;
         }
