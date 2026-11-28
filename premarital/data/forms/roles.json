@@ -41,120 +41,115 @@
         {
           "id": "roles_l7",
           "type": "likert",
-          "prompt": "妻子赚来的钱应归她自己所有。（重复题，按表填写）"
+          "prompt": "丈夫的责任在外工作，太太的责任是照顾家务和儿女。"
         },
         {
           "id": "roles_l8",
           "type": "likert",
-          "prompt": "丈夫的责任在外工作，太太的责任是照顾家务和儿女。"
+          "prompt": "处理钱财的最佳方法是两人收入共用不分彼此。"
         },
         {
           "id": "roles_l9",
           "type": "likert",
-          "prompt": "处理钱财的最佳方法是两人收入共用不分彼此。"
+          "prompt": "结婚双方在地位上是平等的。"
         },
         {
           "id": "roles_l10",
           "type": "likert",
-          "prompt": "结婚双方在地位上是平等的。"
+          "prompt": "面临僵局的时候，应该由丈夫作出最后的决定。"
         },
         {
           "id": "roles_l11",
           "type": "likert",
-          "prompt": "面临僵局的时候，应该由丈夫作出最后的决定。"
+          "prompt": "每星期应该有一个晚上由丈夫看孩子，让妻子可以自由地做些她爱做的事。"
         },
         {
           "id": "roles_l12",
           "type": "likert",
-          "prompt": "每星期应该有一个晚上由丈夫看孩子，让妻子可以自由地做些她爱做的事。"
+          "prompt": "夫妇两人应该一起做休闲的活动。"
         },
         {
           "id": "roles_l13",
           "type": "likert",
-          "prompt": "夫妇两人应该一起做休闲的活动。"
+          "prompt": "由妻子主动跟丈夫作爱没有什么不妥。"
         },
         {
           "id": "roles_l14",
           "type": "likert",
-          "prompt": "由妻子主动跟丈夫作爱没有什么不妥。"
+          "prompt": "夫妇两人应该一起订定家庭预算和处理财物的方法。"
         },
         {
           "id": "roles_l15",
           "type": "likert",
-          "prompt": "夫妇两人应该一起订定家庭预算和处理财物的方法。"
+          "prompt": "未经对方同意，不应私自买三百元以上的物品。"
         },
         {
           "id": "roles_l16",
           "type": "likert",
-          "prompt": "未经对方同意，不应私自买三百元以上的物品。"
+          "prompt": "管教孩子是父亲的责任。"
         },
         {
           "id": "roles_l17",
           "type": "likert",
-          "prompt": "管教孩子是父亲的责任。"
+          "prompt": "有特别专长的妻子也应该有自己的事业。"
         },
         {
           "id": "roles_l18",
           "type": "likert",
-          "prompt": "有特别专长的妻子也应该有自己的事业。"
+          "prompt": "使家里清洁整齐是妻子的责任。"
         },
         {
           "id": "roles_l19",
           "type": "likert",
-          "prompt": "使家里清洁整齐是妻子的责任。"
+          "prompt": "做丈夫的应该每月有两次带妻子出去约会休闲。"
         },
         {
           "id": "roles_l20",
           "type": "likert",
-          "prompt": "做丈夫的应该每月有两次带妻子出去约会休闲。"
+          "prompt": "有关孩子的管教，母亲所负的责任跟父亲同样重要。"
         },
         {
           "id": "roles_l21",
           "type": "likert",
-          "prompt": "有关孩子的管教，母亲所负的责任跟父亲同样重要。"
+          "prompt": "倒垃圾应是丈夫的工作。"
         },
         {
           "id": "roles_l22",
           "type": "likert",
-          "prompt": "倒垃圾应是丈夫的工作。"
+          "prompt": "母亲应该负责教导孩子有关价值观的问题。"
         },
         {
           "id": "roles_l23",
           "type": "likert",
-          "prompt": "母亲应该负责教导孩子有关价值观的问题。"
+          "prompt": "女性比男性更情绪化。"
         },
         {
           "id": "roles_l24",
           "type": "likert",
-          "prompt": "女性比男性更情绪化。"
+          "prompt": "应该容许孩子帮忙安排家庭活动。"
         },
         {
           "id": "roles_l25",
           "type": "likert",
-          "prompt": "应该容许孩子帮忙安排家庭活动。"
+          "prompt": "注重纪律的父母能让孩子有更好的发展。"
         },
         {
           "id": "roles_l26",
           "type": "likert",
-          "prompt": "注重纪律的父母能让孩子有更好的发展。"
+          "prompt": "妻子应该常常顺从丈夫的决定。"
         },
         {
           "id": "roles_l27",
           "type": "likert",
-          "prompt": "妻子应该常常顺从丈夫的决定。"
+          "prompt": "夫妇二人分别交友的范围应该由丈夫来决定。"
         },
         {
           "id": "roles_l28",
           "type": "likert",
-          "prompt": "夫妇二人分别交友的范围应该由丈夫来决定。"
-        },
-        {
-          "id": "roles_l29",
-          "type": "likert",
           "prompt": "夫妇双方都不应与自己的父母住在同一居所。"
         },
         {
-          "id": "roles_l30",
+          "id": "roles_l29",
           "type": "likert",
           "prompt": "夫妇对一些事情意见不同时，孩子可以直接和他们沟通。"
         }

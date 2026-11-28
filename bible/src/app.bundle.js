@@ -3,7 +3,7 @@
  *
  * 用途：file:// 直接打开 index.html 时加载（此协议下不能用 ES modules）。
  * 生成：node scripts/build-bundle.js
- * 模块顺序（24 个）： src/data/cards.js, src/core/card-service.js, src/core/storage-migration.js, src/core/history-store.js, src/core/date-utils.js, src/core/history-filter.js, src/core/reference-utils.js, src/core/history-import.js, src/core/verse-text.js, src/core/history-export.js, src/ui/render.js, src/core/stats.js, src/core/check-in.js, src/ui/stats-render.js, src/core/daily-verse-service.js, src/core/verse-search-service.js, src/core/verse-context-service.js, src/ui/daily-verse-render.js, src/ui/verse-context-render.js, src/data/book-names.js, src/ui/verse-note-render.js, src/core/voice-service.js, src/ui/voice-render.js, src/main.js
+ * 模块顺序（25 个）： src/data/cards.js, src/core/card-service.js, src/core/storage-migration.js, src/core/history-store.js, src/core/date-utils.js, src/core/history-filter.js, src/core/reference-utils.js, src/core/history-import.js, src/core/verse-text.js, src/core/html2canvas-loader.js, src/core/history-export.js, src/ui/render.js, src/core/stats.js, src/core/check-in.js, src/ui/stats-render.js, src/core/daily-verse-service.js, src/core/verse-search-service.js, src/core/verse-context-service.js, src/ui/daily-verse-render.js, src/ui/verse-context-render.js, src/data/book-names.js, src/ui/verse-note-render.js, src/core/voice-service.js, src/ui/voice-render.js, src/main.js
  * 未打包（体积大 / 动态 import）： src/data/bible-full.js
  */
 
@@ -14051,6 +14051,7 @@ function getCardById(id) {
  * 经文主题服务
  * 提供主题 id 解析、按主题筛选、随机抽取
  */
+
 /**
  * 取一张卡的主题 id（英文，如 'comfort'）
  *
@@ -14417,6 +14418,8 @@ function parseTimestamp(timestamp) {
 /**
  * 灵修记录的筛选与导出
  */
+
+
 const SOURCE_LABELS = {
     draw: '抽取金句',
     daily: '今日经文',
@@ -14665,6 +14668,8 @@ function normalizeReference(reference) {
  * 导入是「合并」而不是「覆盖」：同 id，或时间 + 出处 + 感受完全相同，
  * 视为同一条记录并跳过，因此同一文件重复导入是安全的。
  */
+
+
 const VALID_SOURCES = new Set(['draw', 'daily', 'note']);
 
 const CARD_FIELDS = [
@@ -14910,10 +14915,55 @@ function hasEditorialNotes(text) {
     return EDITORIAL_NOTE_PATTERN.test(String(text));
 }
 
+// ==================== src/core/html2canvas-loader.js ====================
+/**
+ * html2canvas 按需加载
+ *
+ * 这个库 198KB，只有「生成分享图 / 导出纪念册 / 导出统计报告」三处用到。
+ * 之前挂在 <head> 里同步加载，等于让每次打开页面都为不常用功能付首屏成本。
+ * 改成首次真正要出图时才插入 <script>。
+ */
+
+const SRC = './vendor/html2canvas.min.js';
+
+let loadingPromise = null;
+
+/**
+ * 取得 html2canvas 构造函数
+ * @returns {Promise<Function>}
+ */
+function loadHtml2canvas() {
+    if (window.html2canvas) return Promise.resolve(window.html2canvas);
+    if (loadingPromise) return loadingPromise;
+
+    loadingPromise = new Promise((resolve, reject) => {
+        // 相对 index.html 解析，src/ 下的模块不能直接拼相对路径
+        const script = document.createElement('script');
+        script.src = new URL(SRC, document.baseURI).href;
+        script.async = true;
+        script.onload = () => {
+            if (window.html2canvas) resolve(window.html2canvas);
+            else reject(new Error('html2canvas 未就绪'));
+        };
+        script.onerror = () => {
+            loadingPromise = null;
+            reject(new Error('html2canvas 加载失败'));
+        };
+        document.head.appendChild(script);
+    });
+
+    return loadingPromise;
+}
+
 // ==================== src/core/history-export.js ====================
 /**
  * 历史记录导出功能 - 图片和PDF纪念册
  */
+
+
+
+
+
 /**
  * 生成历史记录纪念册图片
  * @param {Array} history - 历史记录数组
@@ -15082,7 +15132,8 @@ async function generateHistoryAlbumImage(history, categoryNames) {
             throw new Error('请使用 HTTP 服务器访问以生成图片');
         }
 
-        // 使用 html2canvas 生成图片
+        // 使用 html2canvas 生成图片（首次导出时按需加载，不占首屏）
+        const html2canvas = await loadHtml2canvas();
         const canvas = await html2canvas(container.firstElementChild, {
             scale: 2,
             useCORS: true,
@@ -15518,6 +15569,9 @@ function renderExportControls({ container, onExportJSON, onImportJSON, onExportI
  * 统计计算模块
  * 提供灵修记录的数据分析和报告生成功能
  */
+
+
+
 // 主题名称/配色（以 cards.js 的 categories 为唯一真源）
 const CATEGORY_NAMES = {};
 const CATEGORY_COLORS = {};
@@ -15734,6 +15788,8 @@ function generateFullReport(history, streakDays = 0) {
  * 打卡记录模块
  * 管理用户连续打卡天数和打卡历史
  */
+
+
 const CHECKIN_KEY = STORAGE_KEYS.checkIn;
 
 /**
@@ -15925,6 +15981,8 @@ function clearCheckInData() {
  * 统计渲染模块
  * 负责渲染统计图表和报告界面
  */
+
+
 /**
  * 渲染统计概览卡片
  * @param {Object} params
@@ -16491,6 +16549,8 @@ function groupByBook(items) {
  *
  * 全本 3.3MB 复用检索页的按需加载，不新增数据文件。
  */
+
+
 /**
  * 取某节经文所在章的完整上下文
  *
@@ -16540,6 +16600,9 @@ function isHighlightedVerse(verse, range) {
  * 「今天已写感受」按当天是否有 daily 来源记录判断，不再比对具体出处
  * （今日经文每次打开都会重新随机，出处不固定）。
  */
+
+
+
 const WEEKDAY_NAMES = ['日', '一', '二', '三', '四', '五', '六'];
 
 /**
@@ -16663,6 +16726,7 @@ function renderTodayVerse({ container, verse, history = [], streak = 0, onAnswer
  * 这里的经文保留〔…〕编者注——上下文场景下它们是有效信息
  * （诗篇标题、细拉等），与卡片正面的处理刻意不同。
  */
+
 /**
  * 转义 HTML
  * @param {string} text
@@ -16741,13 +16805,11 @@ function renderVerseContext({ container, titleEl, reference, context, error, loa
 
 // ==================== src/data/book-names.js ====================
 /**
- * 书卷索引（轻量，约 0.5KB）
+ * 书卷索引（轻量，由 scripts/build-bible-full.js 自动生成，请勿手改）
  *
- * 全本经文 3.3MB，gzip 后仍 1.2MB，弱网下要十几秒。但「按卷查找」的
- * 卷名下拉没必要等全本 —— 先把这个 66 个卷名的列表同步渲染出来，
- * 用户看到界面立刻可用，再去后台加载经文正文。
- *
- * 本文件由 scripts/build-bible-full.js 生成，勿手改。
+ * 全本经文 3.3MB（gzip 后仍 1.2MB），弱网下要十几秒才能到。但「按卷查找」
+ * 的卷名下拉没必要等全本 —— 先把这个 66 个卷名的列表同步渲染，
+ * 界面立刻可用，经文正文再去后台加载。
  */
 
 const BOOK_NAMES = [
@@ -16829,6 +16891,8 @@ const BOOK_NAMES = [
  *
  * 选中后回填经文原文，交给上层打开「写下感受」。
  */
+
+
 /**
  * 转义 HTML
  * @param {string} text
@@ -17783,6 +17847,8 @@ const UI_TIMING = {
 };
 
 const THEME_KEY = STORAGE_KEYS.theme;
+/** 全工具共用的主题键。取值只允许 'dark' / 'light'，见 getStoredTheme。 */
+const SHARED_THEME_KEY = 'toolbox-theme';
 const THEME_CHOICES = ['forest', 'warm', 'dark'];
 const THEME_LABELS = {
     forest: '\u6d45\u7eff\u68ee\u6797',
@@ -18132,7 +18198,15 @@ async function handleExportAlbum() {
 
 function getStoredTheme() {
     const value = localStorage.getItem(THEME_KEY);
-    return THEME_CHOICES.includes(value) ? value : 'forest';
+    if (THEME_CHOICES.includes(value)) return value;
+    // 共享键只有 dark / light 两个值：别的工具选了夜间，这里也进夜间。
+    // 反过来不成立 —— forest / warm 是本书独有的浅色皮肤，不外传。
+    try {
+        if (localStorage.getItem(SHARED_THEME_KEY) === 'dark') return 'dark';
+    } catch {
+        /* 隐私模式下读不到，用默认 */
+    }
+    return 'forest';
 }
 
 function applyTheme(theme) {
@@ -18149,8 +18223,10 @@ function setTheme(theme) {
     if (!THEME_CHOICES.includes(theme)) return;
     try {
         localStorage.setItem(THEME_KEY, theme);
-        // 全工具共用的主题键，供根聚合首页跟随本工具的主题选择
-        localStorage.setItem('toolbox-theme', theme);
+        // 全工具共用的主题键，供根聚合首页跟随本工具的主题选择。
+        // 只写 dark / light：别的工具读不出 forest / warm，写了会把它们
+        // 悄悄打回浅色（见 toolbox/index.html 的读取逻辑）。
+        localStorage.setItem(SHARED_THEME_KEY, theme === 'dark' ? 'dark' : 'light');
     } catch {
         /* 隐私模式下存不下，主题本次仍然生效 */
     }
@@ -18538,7 +18614,8 @@ async function generateShareImage() {
             return;
         }
 
-        // 使用 html2canvas 生成图片
+        // 使用 html2canvas 生成图片（按需加载，见 core/html2canvas-loader.js）
+        const html2canvas = await loadHtml2canvas();
         const canvas = await html2canvas(elements.shareCardTemplate.querySelector('.share-card-visual'), {
             scale: 2,
             useCORS: true,
@@ -18770,7 +18847,8 @@ async function exportStatsImage() {
         // 等待字体加载完成
         await document.fonts.ready;
 
-        // 使用 html2canvas 生成图片
+        // 使用 html2canvas 生成图片（按需加载）
+        const html2canvas = await loadHtml2canvas();
         const canvas = await html2canvas(statsContent, {
             scale: 2,
             useCORS: true,

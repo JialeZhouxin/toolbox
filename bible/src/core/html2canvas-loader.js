@@ -1,0 +1,38 @@
+/**
+ * html2canvas 按需加载
+ *
+ * 这个库 198KB，只有「生成分享图 / 导出纪念册 / 导出统计报告」三处用到。
+ * 之前挂在 <head> 里同步加载，等于让每次打开页面都为不常用功能付首屏成本。
+ * 改成首次真正要出图时才插入 <script>。
+ */
+
+const SRC = './vendor/html2canvas.min.js';
+
+let loadingPromise = null;
+
+/**
+ * 取得 html2canvas 构造函数
+ * @returns {Promise<Function>}
+ */
+export function loadHtml2canvas() {
+    if (window.html2canvas) return Promise.resolve(window.html2canvas);
+    if (loadingPromise) return loadingPromise;
+
+    loadingPromise = new Promise((resolve, reject) => {
+        // 相对 index.html 解析，src/ 下的模块不能直接拼相对路径
+        const script = document.createElement('script');
+        script.src = new URL(SRC, document.baseURI).href;
+        script.async = true;
+        script.onload = () => {
+            if (window.html2canvas) resolve(window.html2canvas);
+            else reject(new Error('html2canvas 未就绪'));
+        };
+        script.onerror = () => {
+            loadingPromise = null;
+            reject(new Error('html2canvas 加载失败'));
+        };
+        document.head.appendChild(script);
+    });
+
+    return loadingPromise;
+}

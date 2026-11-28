@@ -7,6 +7,11 @@ hand-maintained string. Run after any build step that changes assets.
 
 Usage:
     python3 scripts/bump_sw_cache.py <sw.js path> <assets root dir> [name prefix]
+    python3 scripts/bump_sw_cache.py --check <sw.js path> <assets root dir>
+
+With --check nothing is written; the script exits 1 if the committed CACHE
+value does not match the current asset content. CI runs it so a forgotten
+bump can never ship a stale fingerprint again.
 
 The assets root is the directory the sw.js paths are relative to (e.g. the
 tool's own folder). ASSETS entries that are directories ("./") hash the
@@ -75,7 +80,33 @@ def bump(sw_path: Path, root: Path, prefix: str | None = None) -> str:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (3, 4):
-        raise SystemExit("usage: bump_sw_cache.py <sw.js> <assets root> [name prefix]")
-    name = bump(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3] if len(sys.argv) == 4 else None)
-    print(f"bumped {sys.argv[1]} -> {name}")
+    args = sys.argv[1:]
+    check = False
+    if args and args[0] == "--check":
+        check = True
+        args = args[1:]
+    if len(args) not in (2, 3):
+        raise SystemExit(
+            "usage: bump_sw_cache.py [--check] <sw.js> <assets root> [name prefix]"
+        )
+    sw_path, root = Path(args[0]), Path(args[1])
+    prefix = args[2] if len(args) == 3 else None
+
+    if check:
+        committed = re.search(
+            r'const\s+CACHE\s*=\s*"([^"]*)"\s*;', sw_path.read_text(encoding="utf-8")
+        )
+        if not committed:
+            raise SystemExit(f"no CACHE line in {sw_path}")
+        digest = collect_hashes(sw_path, root)
+        want = f"{prefix or read_prefix(sw_path) or sw_path.stem + '-'}{digest}"
+        if committed.group(1) != want:
+            raise SystemExit(
+                f"{sw_path}: CACHE is {committed.group(1)!r} but assets hash to {want!r}. "
+                f"Run: python3 scripts/bump_sw_cache.py {sw_path} {root}"
+            )
+        print(f"ok {sw_path} -> {want}")
+        raise SystemExit(0)
+
+    name = bump(sw_path, root, prefix)
+    print(f"bumped {sw_path} -> {name}")

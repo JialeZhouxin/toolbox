@@ -4,6 +4,7 @@ import { loadHistory, saveHistory, clearHistoryStore, updateHistoryItem, deleteH
 import { filterHistory, exportToJSON, downloadJSON } from './core/history-filter.js';
 import { parseHistoryJSON, mergeHistory } from './core/history-import.js';
 import { generateHistoryAlbumImage, downloadAlbumImage } from './core/history-export.js';
+import { loadHtml2canvas } from './core/html2canvas-loader.js';
 import { renderCard, renderHistory, renderHistoryFilters, renderExportControls } from './ui/render.js';
 import { renderFullStatsReport } from './ui/stats-render.js';
 import { checkInOnSave, getStreakDays } from './core/check-in.js';
@@ -58,6 +59,8 @@ const UI_TIMING = {
 };
 
 const THEME_KEY = STORAGE_KEYS.theme;
+/** 全工具共用的主题键。取值只允许 'dark' / 'light'，见 getStoredTheme。 */
+const SHARED_THEME_KEY = 'toolbox-theme';
 const THEME_CHOICES = ['forest', 'warm', 'dark'];
 const THEME_LABELS = {
     forest: '\u6d45\u7eff\u68ee\u6797',
@@ -407,7 +410,15 @@ async function handleExportAlbum() {
 
 function getStoredTheme() {
     const value = localStorage.getItem(THEME_KEY);
-    return THEME_CHOICES.includes(value) ? value : 'forest';
+    if (THEME_CHOICES.includes(value)) return value;
+    // 共享键只有 dark / light 两个值：别的工具选了夜间，这里也进夜间。
+    // 反过来不成立 —— forest / warm 是本书独有的浅色皮肤，不外传。
+    try {
+        if (localStorage.getItem(SHARED_THEME_KEY) === 'dark') return 'dark';
+    } catch {
+        /* 隐私模式下读不到，用默认 */
+    }
+    return 'forest';
 }
 
 function applyTheme(theme) {
@@ -424,8 +435,10 @@ function setTheme(theme) {
     if (!THEME_CHOICES.includes(theme)) return;
     try {
         localStorage.setItem(THEME_KEY, theme);
-        // 全工具共用的主题键，供根聚合首页跟随本工具的主题选择
-        localStorage.setItem('toolbox-theme', theme);
+        // 全工具共用的主题键，供根聚合首页跟随本工具的主题选择。
+        // 只写 dark / light：别的工具读不出 forest / warm，写了会把它们
+        // 悄悄打回浅色（见 toolbox/index.html 的读取逻辑）。
+        localStorage.setItem(SHARED_THEME_KEY, theme === 'dark' ? 'dark' : 'light');
     } catch {
         /* 隐私模式下存不下，主题本次仍然生效 */
     }
@@ -813,7 +826,8 @@ async function generateShareImage() {
             return;
         }
 
-        // 使用 html2canvas 生成图片
+        // 使用 html2canvas 生成图片（按需加载，见 core/html2canvas-loader.js）
+        const html2canvas = await loadHtml2canvas();
         const canvas = await html2canvas(elements.shareCardTemplate.querySelector('.share-card-visual'), {
             scale: 2,
             useCORS: true,
@@ -1045,7 +1059,8 @@ async function exportStatsImage() {
         // 等待字体加载完成
         await document.fonts.ready;
 
-        // 使用 html2canvas 生成图片
+        // 使用 html2canvas 生成图片（按需加载）
+        const html2canvas = await loadHtml2canvas();
         const canvas = await html2canvas(statsContent, {
             scale: 2,
             useCORS: true,

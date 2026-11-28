@@ -10,17 +10,19 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="icon" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/icon-192.png" />
 
   <script>
     /* 首屏防闪（置于 head，早于样式计算） */
     (function () {
       try {
-        var t = localStorage.getItem('premarital-theme');
+        // 本工具键优先；没有时跟随工具箱共享键（只会是 dark / light）
+        var t = localStorage.getItem('premarital-theme') || localStorage.getItem('toolbox-theme');
         if (!t) {
           t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
-        document.documentElement.setAttribute('data-theme', t);
+        document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
       } catch (e) {}
     })();
   </script>

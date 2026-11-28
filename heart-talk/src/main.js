@@ -97,7 +97,10 @@ function refreshHistoryView() {
 
 function getStoredTheme() {
     try {
-        return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+        // 本工具键优先；没有时跟随工具箱共享键（只会是 dark / light）
+        const own = localStorage.getItem(THEME_KEY);
+        if (own === 'dark' || own === 'light') return own;
+        return localStorage.getItem(SHARED_THEME_KEY) === 'dark' ? 'dark' : 'light';
     } catch {
         return 'light';
     }

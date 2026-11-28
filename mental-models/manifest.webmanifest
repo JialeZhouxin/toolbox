@@ -1,0 +1,26 @@
+{
+  "name": "思维模型卡",
+  "short_name": "思维模型卡",
+  "description": "抽一个思维模型，套到眼前的事上，换角度看问题",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6ecdf",
+  "theme_color": "#c27a3a",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

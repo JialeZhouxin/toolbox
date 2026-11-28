@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Build web/data/assessment.json from assessment markdown templates."""
+"""Build data/forms/assessment.json from the assessment markdown templates.
+
+输出路径必须与 data/forms.json 目录里 "file" 字段一致（forms/assessment.json）：
+运行时只读 forms.json 及其指向的 forms/*.json，历史上有过一份写在
+ data/assessment.json 的同内容副本，没人引用，是纯粹的重复数据。
+"""
 from __future__ import annotations
 
 import json
@@ -9,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ASSESS = ROOT / "docs" / "婚前关系评估.md"
 COMPARE = ROOT / "docs" / "婚前关系评估-对照.md"
-OUT = ROOT / "data" / "assessment.json"
+OUT = ROOT / "data" / "forms" / "assessment.json"
 
 SKIP_TITLES = {
     "第一章 错误 / 关系评估表",
@@ -193,6 +198,8 @@ def main() -> None:
     likert_count, open_count = counts(chapters)
 
     bank = {
+        "id": "assessment",
+        "title": "婚前关系评估",
         "version": 1,
         "scale": {
             "min": 1,

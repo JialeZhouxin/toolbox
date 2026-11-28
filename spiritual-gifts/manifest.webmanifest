@@ -1,0 +1,26 @@
+{
+  "name": "属灵恩赐测试",
+  "short_name": "属灵恩赐",
+  "description": "125 题测 25 类属灵恩赐，得分排名、雷达图、打印报告",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6ecdf",
+  "theme_color": "#c27a3a",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,15 +1,15 @@
+// 前端可见文案中文校验 —— 运行：node scripts/check-ui-chinese.js [工具目录...]
+//
+// 默认检查 heart-talk 与 bible 两个有独立 src/ 模块图的工具；传目录名可只查其一，
+// 例如 `node scripts/check-ui-chinese.js bible`。
+// 单文件工具（brain-teaser 等）没有 src/，不在本脚本范围内。
 const fs = require('fs');
 const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 
-const app = path.join(root, 'heart-talk');
-
-const targets = {
-    html: path.join(app, 'index.html'),
-    main: path.join(app, 'src', 'main.js'),
-    render: path.join(app, 'src', 'ui', 'render.js')
-};
+/** 每个工具要检查的文件，相对工具目录。app.bundle.js 存在时一并检查。 */
+const TOOL_FILES = ['index.html', 'src/main.js', 'src/ui/render.js', 'src/app.bundle.js'];
 
 function read(filePath) {
     return fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
@@ -90,19 +90,32 @@ function validateChineseOnly(strings, fileLabel) {
     return errors;
 }
 
+function checkTool(tool) {
+    const dir = path.join(root, tool);
+    const errors = [];
+
+    for (const rel of TOOL_FILES) {
+        const filePath = path.join(dir, rel);
+        if (!fs.existsSync(filePath)) continue;
+        const text = read(filePath);
+        const strings = rel.endsWith('.html')
+            ? extractHtmlVisibleTexts(text)
+            : extractUiStringsFromJs(text);
+        errors.push(...validateChineseOnly(strings, `${tool}/${rel}`));
+    }
+
+    return errors;
+}
+
 function main() {
-    const html = read(targets.html);
-    const mainJs = read(targets.main);
-    const renderJs = read(targets.render);
+    const tools = process.argv.slice(2).length
+        ? process.argv.slice(2)
+        : ['heart-talk', 'bible'];
 
-    const htmlErrors = validateChineseOnly(extractHtmlVisibleTexts(html), 'index.html');
-    const mainErrors = validateChineseOnly(extractUiStringsFromJs(mainJs), 'src/main.js');
-    const renderErrors = validateChineseOnly(extractUiStringsFromJs(renderJs), 'src/ui/render.js');
-
-    const errors = [...htmlErrors, ...mainErrors, ...renderErrors];
+    const errors = tools.flatMap(checkTool);
 
     if (!errors.length) {
-        console.log('PASS: 前端可见文案中文校验通过。');
+        console.log(`PASS: 前端可见文案中文校验通过（${tools.join(', ')}）。`);
         process.exit(0);
     }
 

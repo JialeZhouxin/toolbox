@@ -20,6 +20,8 @@ export function currentTheme() {
 
 /** 应用主题到根节点，并同步所有主题按钮的无障碍属性。 */
 export function applyTheme(theme) {
+  // 本工具只有 dark / light 两档；共享键可能带着别的工具的第三档值。
+  theme = theme === "dark" ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", theme);
   const dark = theme === "dark";
   for (const btn of document.querySelectorAll(".theme-btn")) {
@@ -55,7 +57,8 @@ export function initTheme() {
   }
   let saved = null;
   try {
-    saved = localStorage.getItem(KEY);
+    // 本工具键优先；没有时跟随工具箱共享键（只会是 dark / light）
+    saved = localStorage.getItem(KEY) || localStorage.getItem('toolbox-theme');
   } catch {}
   const prefersDark =
     window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;

@@ -77,7 +77,7 @@ CacheStorage 按 **origin** 共享，不受 SW scope 限制。历史上三个工
 不要在命令行内联中文参数。稳定做法：
 1. 先把改动写成 UTF-8 文件
 2. Node 里 `fs.readFileSync(..., 'utf8')` 读入，`.replace(/^\uFEFF/, '')` 去 BOM
-3. 写完立刻校验：`node scripts/check-ui-chinese.js` 且文件里 `?` 计数为 0
+3. 写完立刻校验：`node ../scripts/check-ui-chinese.js heart-talk` 且文件里 `?` 计数为 0
 
 原因：PowerShell/终端传参可能把中文静默变成 `?`。
 

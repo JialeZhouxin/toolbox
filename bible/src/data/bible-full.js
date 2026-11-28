@@ -2,7 +2,7 @@
  * 圣经简体和合本全文（自动生成，请勿手改）
  *
  * 生成：node scripts/build-bible-full.js
- * 来源：data/bible-cn/cus/books.txt
+ * 来源：data/bible-cn/cus/books.txt.gz（gzip，4.0MB -> 1.3MB）
  * 规模：66 卷 / 31105 节
  *
  * 本模块体积较大（约 3.3MB），只在需要检索经文时按需 import()，

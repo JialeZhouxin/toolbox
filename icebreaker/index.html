@@ -7,11 +7,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="破冰游戏">
-    <link rel="apple-touch-icon" href="../heart-talk/icons/icon-192.png">
+    <link rel="icon" href="./icons/icon-192.png">
+    <link rel="apple-touch-icon" href="./icons/icon-192.png">
     <title>破冰游戏</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../shared/theme.css">
     <style>
 
@@ -291,6 +289,7 @@
         }
         :root[data-theme='dark'] .game-rules { border-top-color: rgba(255, 255, 255, 0.14); }
     </style>
+    <link rel="manifest" href="./manifest.webmanifest">
 </head>
 <body>
     <div class="container">
@@ -446,6 +445,10 @@
 
         // 夜间护眼模式（与各工具一致）
         function applyTheme(theme) {
+            // 本工具只有 dark / light 两档。共享键是别的工具写的，值可能不是
+            // 这两者之一（例如 bible 的 forest / warm），原样写进 data-theme
+            // 会让 CSS 选择器全部落空，页面既不是浅色也不是深色。
+            theme = theme === 'dark' ? 'dark' : 'light';
             document.documentElement.setAttribute('data-theme', theme);
             $("themeToggleBtn").textContent = theme === 'dark' ? '暖色模式' : '夜间护眼';
             $("themeToggleBtn").setAttribute('aria-pressed', String(theme === 'dark'));
@@ -457,7 +460,10 @@
         });
         (function initTheme() {
             let saved = null;
-            try { saved = localStorage.getItem('icebreaker-theme'); } catch (e) {}
+            try {
+                // 本工具键优先；没有时跟随工具箱共享键（只会是 dark / light）
+                saved = localStorage.getItem('icebreaker-theme') || localStorage.getItem('toolbox-theme');
+            } catch (e) {}
             const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
             applyTheme(saved || (prefersDark ? 'dark' : 'light'));
         })();
@@ -629,6 +635,16 @@
         $("nextBtn").addEventListener("click", next);
         buildCategoryButtons();
         next();
+    </script>
+    <script>
+        // 注册 Service Worker（file:// 下不可用，跳过）
+        if ("serviceWorker" in navigator && location.protocol !== "file:") {
+            window.addEventListener("load", () => {
+                navigator.serviceWorker.register("./sw.js").catch((err) => {
+                    console.warn("SW register failed", err);
+                });
+            });
+        }
     </script>
 </body>
 </html>

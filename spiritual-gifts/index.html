@@ -321,6 +321,9 @@
 .back-link:hover { background: #fff; }
 .dark .back-link { color: #dcb98e; background: rgba(36, 28, 21, 0.85); border-color: rgba(201, 130, 63, 0.35); }
 </style>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
 </head>
 <body>
 
@@ -516,10 +519,14 @@
                   {{ q.id }}
                 </div>
                 <div class="flex-1 min-w-0">
-                  <p class="text-base md:text-lg leading-relaxed text-neutral-700 font-medium">{{ q.text }}</p>
-                  <div class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-2">
+                  <p :id="'qtext' + q.id" class="text-base md:text-lg leading-relaxed text-neutral-700 font-medium">{{ q.text }}</p>
+                  <div class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-2"
+                    role="group" :aria-labelledby="'qtext' + q.id">
                     <template v-for="opt in options" :key="opt.value">
                       <button @click="setAnswer(q.id, opt.value)"
+                        type="button"
+                        :aria-pressed="answers[q.id] === opt.value ? 'true' : 'false'"
+                        :aria-label="q.id + ' 题：' + opt.label + '，' + opt.value + ' 分'"
                         class="option-btn px-4 py-3 rounded-xl text-sm font-medium border-2 text-center transition-all relative overflow-hidden"
                         :class="answers[q.id] === opt.value
                           ? 'border-primary-500 bg-primary-50 text-primary-700 selected'
@@ -1596,5 +1603,15 @@
     app.mount('#app');
   </script>
 
+  <script>
+    // 注册 Service Worker（file:// 下不可用，跳过）
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch((err) => {
+          console.warn("SW register failed", err);
+        });
+      });
+    }
+  </script>
 </body>
 </html>

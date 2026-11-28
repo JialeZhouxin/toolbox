@@ -44,7 +44,7 @@
 
 ```bash
 python -m http.server 8921        # 本地预览
-node scripts/check-ui-chinese.js  # 界面文案英文检查
+node ../scripts/check-ui-chinese.js bible  # 界面文案英文检查（脚本已合并到仓库根 scripts/）
 node scripts/check-context-refs.mjs  # 校验 1000 条出处可定位、编者注已剥离
 node scripts/build-bundle.js      # 改动 src/ 后重新生成 file:// bundle
 node scripts/build-bible-full.js  # 从 books.txt 重新生成全本模块
@@ -52,7 +52,7 @@ python ../scripts/bump_sw_cache.py sw.js .   # 改动任一预缓存资源后重
 ```
 
 **改动 `src/` 下任何模块后必须重跑 `build-bundle.js`**，否则 `file://` 打开时
-用的是过期代码。`check-ui-chinese.js` 在每次提交前跑。
+用的是过期代码。`node ../scripts/check-ui-chinese.js bible` 在每次提交前跑。
 
 **`sw.js` 的 `CACHE` 是内容寻址的**（形如 `bible-5a09694c`）。它不在
 `build-bundle.js` 的流程里，改完 `src/` 或 `index.html` 后要手动跑一次
@@ -72,7 +72,7 @@ activate 只清理带 `CACHE_PREFIX`（`bible-`）的 key —— CacheStorage �
 
 无测试框架，靠脚本 + puppeteer 手工验证。
 
-- `node scripts/check-ui-chinese.js`
+- `node ../scripts/check-ui-chinese.js bible`
 - 手工冒烟：抽卡、写下感受、保存、刷新看记录是否还在、分享、
   清空记录、切主题、移动端视口
 - E2E 脚本放仓库外（`D:/Temp`），不入库；结果写进 commit message

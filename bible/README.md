@@ -55,7 +55,7 @@ node scripts/build-bundle.js
 
 ```bash
 python -m http.server 8921        # 本地预览 http://127.0.0.1:8921
-node scripts/check-ui-chinese.js  # 检查界面文案是否混入英文
+node ../scripts/check-ui-chinese.js bible  # 检查界面文案是否混入英文
 node scripts/build-bundle.js      # 改动 src/ 后重新生成 file:// 版本的 bundle
 node scripts/build-bible-full.js  # 从 books.txt 重新生成全本经文模块
 ```

@@ -78,4 +78,17 @@ const onWhite = (token) => contrast(palette[token.replace("neutral-", "")], "#ff
 assert.ok(onWhite(labelColor[1]) >= 4.5, `选项标签 ${labelColor[1]} 对比度 ${onWhite(labelColor[1]).toFixed(2)} < 4.5`);
 assert.ok(onWhite(valueColor[1]) >= 4.5, `选项分值 ${valueColor[1]} 对比度 ${onWhite(valueColor[1]).toFixed(2)} < 4.5`);
 
+// ---- 7. 选项按钮对键盘/读屏可达：aria-pressed + 分组标签 ----
+// 125 题全靠按钮点击，没有 aria-pressed，读屏用户听不到「已选/未选」。
+assert.ok(/role="group"\s+:aria-labelledby=/.test(html), "选项组缺少 role=group + aria-labelledby");
+assert.ok(/:aria-pressed="answers\[q\.id\] === opt\.value/.test(html), "选项缺少 aria-pressed 状态");
+assert.ok(/<button[^>]*type="button"/.test(optionBlock), "选项按钮未标注 type=button");
+
+// ---- 8. PWA：manifest + sw + 图标 ----
+for (const f of ["manifest.webmanifest", "sw.js", "icons/icon-192.png", "icons/icon-512.png"]) {
+  assert.ok(fs.existsSync(path.join(dir, f)), `缺少 PWA 文件: ${f}`);
+}
+assert.ok(html.includes('rel="manifest"'), "未接入 manifest");
+assert.ok(html.includes('serviceWorker.register("./sw.js")'), "未注册 Service Worker");
+
 console.log(`selfcheck ok: 属灵恩赐测试离线可用（${catCount} 类 / ${qCount} 题，${new Set(refs).size} 个本地资源，暖色调，选项对比度 ${onWhite(labelColor[1]).toFixed(1)}/${onWhite(valueColor[1]).toFixed(1)}）`);

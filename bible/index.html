@@ -1,15 +1,26 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN" data-theme="forest">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>圣经金句</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../shared/theme.css">
     <link rel="stylesheet" href="./src/styles.css">
-    <script src="./vendor/html2canvas.min.js"></script>
+    <script>
+        /* 首屏防闪：主题必须在样式计算前定好，否则深色用户会先看到一帧浅绿。
+           这里只设 data-theme，业务逻辑仍由 src/main.js 的 getStoredTheme 负责，
+           两处的优先级必须一致：bibleTheme 优先，其次共享键的 dark。 */
+        (function () {
+            var choice = null;
+            try {
+                choice = localStorage.getItem('bibleTheme');
+                if (choice !== 'forest' && choice !== 'warm' && choice !== 'dark') {
+                    choice = localStorage.getItem('toolbox-theme') === 'dark' ? 'dark' : 'forest';
+                }
+            } catch (e) { choice = 'forest'; }
+            document.documentElement.setAttribute('data-theme', choice);
+        })();
+    </script>
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icons/icon-192.png">
     <link rel="apple-touch-icon" href="./icons/icon-192.png">

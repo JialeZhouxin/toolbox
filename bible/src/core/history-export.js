@@ -6,6 +6,7 @@ import { generateHistoryStats } from './history-filter.js';
 import { getCardThemeId } from './card-service.js';
 import { getLocalDateString } from './date-utils.js';
 import { stripEditorialNotes } from './verse-text.js';
+import { loadHtml2canvas } from './html2canvas-loader.js';
 
 /**
  * 生成历史记录纪念册图片
@@ -175,7 +176,8 @@ export async function generateHistoryAlbumImage(history, categoryNames) {
             throw new Error('请使用 HTTP 服务器访问以生成图片');
         }
 
-        // 使用 html2canvas 生成图片
+        // 使用 html2canvas 生成图片（首次导出时按需加载，不占首屏）
+        const html2canvas = await loadHtml2canvas();
         const canvas = await html2canvas(container.firstElementChild, {
             scale: 2,
             useCORS: true,

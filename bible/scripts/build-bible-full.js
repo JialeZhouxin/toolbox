@@ -1,7 +1,8 @@
 /**
- * 从 data/bible-cn/cus/books.txt 生成全本经文模块
+ * 从 data/bible-cn/cus/books.txt.gz 生成全本经文模块
  *
- * books.txt 是「圣经简体和合本」的纯文本全文，格式：
+ * 源文件是「圣经简体和合本」的纯文本全文，入库时 gzip 压缩（4.0MB -> 1.3MB）；
+ * 若同目录存在未压缩的 books.txt，优先用它。格式：
  *   =001 Genesis - 创世纪          ← 卷标记
  *   Ge 1:1 创世纪 1:1 起初　神创造天地。   ← 经文行（英/中节号 + 中文卷名节号 + 原文）
  *
@@ -16,7 +17,11 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const SRC = path.join(ROOT, 'data', 'bible-cn', 'cus', 'books.txt');
+const SRC_DIR = path.join(ROOT, 'data', 'bible-cn', 'cus');
+// 优先未压缩源（改稿方便），否则读入库的 .gz
+const SRC = fs.existsSync(path.join(SRC_DIR, 'books.txt'))
+    ? path.join(SRC_DIR, 'books.txt')
+    : path.join(SRC_DIR, 'books.txt.gz');
 const OUT = path.join(ROOT, 'src', 'data', 'bible-full.js');
 // 轻量卷名索引（与全本同源生成，避免两边卷名不同步）
 const OUT_BOOKS = path.join(ROOT, 'src', 'data', 'book-names.js');
@@ -146,7 +151,9 @@ function main() {
         process.exit(1);
     }
 
-    const raw = fs.readFileSync(SRC, 'utf8');
+    const raw = SRC.endsWith('.gz')
+        ? require('zlib').gunzipSync(fs.readFileSync(SRC)).toString('utf8')
+        : fs.readFileSync(SRC, 'utf8');
     const { books, verses, skipped } = parse(raw);
 
     let verseCount = 0;
@@ -163,7 +170,7 @@ function main() {
  * 圣经简体和合本全文（自动生成，请勿手改）
  *
  * 生成：node scripts/build-bible-full.js
- * 来源：data/bible-cn/cus/books.txt
+ * 来源：data/bible-cn/cus/books.txt.gz（gzip，4.0MB -> 1.3MB）
  * 规模：${books.length} 卷 / ${verseCount} 节
  *
  * 本模块体积较大（约 3.3MB），只在需要检索经文时按需 import()，
