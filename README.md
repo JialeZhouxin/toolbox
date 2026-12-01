@@ -87,9 +87,9 @@
   （`bibleTheme`、`heart-talk` 的 `heartTalkTheme` 等）才能存第三档配色，
   否则会把别的工具静默打回浅色
 - **Service Worker 的 `CACHE` 是内容寻址的**，改完任何被预缓存的文件后必须重跑
-  `python scripts/bump_sw_cache.py <工具>/sw.js <工具>`；CI 会拦
+  `python scripts/bump_sw_cache.py <工具>/sw.js <工具>`，否则老用户会留在旧缓存里
 - 入库的生成产物（`bible/src/app.bundle.js`、`premarital/premarital-counseling-offline.html`、
-  `bible/src/data/`、`premarital/data/forms/*.json`）改源码后必须重新生成，CI 会拦
+  `bible/src/data/`、`premarital/data/forms/*.json`）改源码后必须重新生成
 
 ## 检查
 
@@ -104,4 +104,4 @@ node bible/scripts/check-context-refs.mjs     # 1000 条经文出处可定位
 python3 scripts/bump_sw_cache.py --check <工具>/sw.js <工具>   # 缓存指纹
 ```
 
-全部由 `.github/workflows/check.yml` 在每次 push / PR 时跑。
+提交前本地跑一遍。

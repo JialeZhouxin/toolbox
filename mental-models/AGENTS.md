@@ -38,7 +38,7 @@ python ../scripts/bump_sw_cache.py --check mental-models/sw.js mental-models  # 
 
 - `CACHE_PREFIX = "mental-models-"`，activate 只删带本前缀的 key
 - 新增资源同步加进 `ASSETS`
-- 改完预缓存文件后必须重跑 `bump_sw_cache.py`（CI 会拦）
+- 改完预缓存文件后必须重跑 `bump_sw_cache.py`
 
 ## 代码风格
 

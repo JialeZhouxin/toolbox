@@ -64,7 +64,7 @@ python scripts/bump_sw_cache.py <工具>/sw.js <工具>
 `bible/src/data/book-names.js`、`premarital/data/forms/*.json`（除手工维护的目录）、
 `premarital/premarital-counseling-offline.html`、`heart-talk/heart-talk-cards-offline.html`。
 
-改源码后要重新生成，CI 的 `git diff --exit-code` 会拦。
+改源码后要重新生成。
 
 ## 检查
 
@@ -79,7 +79,7 @@ node bible/scripts/check-context-refs.mjs     # 1000 条经文出处可定位
 python scripts/bump_sw_cache.py --check <工具>/sw.js <工具>
 ```
 
-全部由 `.github/workflows/check.yml` 在 push / PR 时跑；提交前本地跑一遍更快。
+提交前本地跑一遍。
 
 ## 新增工具
 

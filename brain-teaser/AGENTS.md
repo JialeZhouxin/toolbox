@@ -36,7 +36,7 @@ python ../scripts/bump_sw_cache.py --check brain-teaser/sw.js brain-teaser  # �
 - `CACHE_PREFIX = "brain-teaser-"`，activate 只删带本前缀的 key
 - 新增资源要同步加进 `ASSETS`，否则首次离线打开会 404
 - 改完任何被预缓存的文件后必须重跑 `bump_sw_cache.py`，
-  否则老用户会永久留在旧缓存里（CI 会拦，见 `.github/workflows/check.yml`）
+  否则老用户会永久留在旧缓存里
 
 ## 代码风格
 

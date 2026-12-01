@@ -64,7 +64,7 @@ python ../scripts/bump_sw_cache.py --check premarital/sw.js premarital # 只校�
 
 - `CACHE_PREFIX = "premarital-"`，activate 只删带本前缀的 key
 - 新增资源同步加进 `ASSETS`（含 `data/forms/*.json`）
-- 改完预缓存文件后必须重跑 `bump_sw_cache.py`（CI 会拦）
+- 改完预缓存文件后必须重跑 `bump_sw_cache.py`
 
 ## 代码风格
 
