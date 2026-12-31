@@ -6,7 +6,7 @@
   <title>婚前辅导</title>
   <link rel="stylesheet" href="../shared/theme.css" />
   <link rel="stylesheet" href="css/app.css" />
-  <meta name="theme-color" content="#a86428" />
+  <meta name="theme-color" content="#8B522C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -33,27 +33,37 @@
       <a class="back-link" href="../">← 返回工具箱</a>
       <button class="theme-btn theme-toggle-btn" type="button" aria-pressed="false">深色模式</button>
     </div>
-    <header class="page-head">
+    <header class="page-head home-head">
       <h1>婚前辅导</h1>
-      <p class="muted">回答仅保存在此浏览器中。换设备前请导出备份。</p>
+      <p class="storage-note">回答仅保存在此浏览器中。换设备前请导出备份。</p>
     </header>
     <div role="alert" id="error" class="error" hidden></div>
+    <div role="status" id="notice" class="notice" hidden></div>
 
-    <section class="names-bar" aria-label="双方称呼">
-      <div class="row" id="names"></div>
-    </section>
-
-    <details class="data-panel">
-      <summary>备份与离线版</summary>
-      <div class="data-panel-body">
-        <div class="row">
-          <button class="btn" id="btn-export" type="button">导出全部</button>
-          <button class="btn btn-secondary" type="button" data-import="file-import">导入备份</button>
-          <input id="file-import" type="file" accept="application/json,.json" hidden />
-          <a class="btn btn-secondary" href="premarital-counseling-offline.html" download>下载离线版</a>
+    <section class="settings-bar" aria-label="称呼与备份">
+      <details class="data-panel" id="names-panel">
+        <summary>称呼设置</summary>
+        <div class="data-panel-body">
+          <form class="names-form" id="names-form">
+            <label class="name-field">丈夫称呼<input id="name-a" type="text" maxlength="20" autocomplete="off" /></label>
+            <label class="name-field">妻子称呼<input id="name-b" type="text" maxlength="20" autocomplete="off" /></label>
+            <button class="btn btn-secondary" id="btn-save-names" type="submit">保存称呼</button>
+          </form>
         </div>
-      </div>
-    </details>
+      </details>
+
+      <details class="data-panel" id="backup-panel">
+        <summary>备份与离线版</summary>
+        <div class="data-panel-body">
+          <div class="row">
+            <button class="btn" id="btn-export" type="button">导出全部</button>
+            <button class="btn btn-secondary" type="button" data-import="file-import">导入备份</button>
+            <input id="file-import" type="file" accept="application/json,.json" hidden />
+            <a class="btn btn-secondary" href="premarital-counseling-offline.html" download>下载离线版</a>
+          </div>
+        </div>
+      </details>
+    </section>
 
     <div id="form-list" class="form-list"></div>
   </div>

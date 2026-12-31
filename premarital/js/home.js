@@ -11,6 +11,8 @@ import {
 import {
   exportJSON,
   exportOneForm,
+  getAnswer,
+  isAnswered,
   progress,
 } from "./form-logic.js";
 import { escapeAnswer, loadBankByFile, loadCatalog, offlineHref, rewireHomeLinks, isOfflinePack } from "./data-loader.js";
@@ -30,6 +32,7 @@ const $ = (id) => {
 
 function showError(msg) {
   const el = $("error");
+  if (!el) return;
   if (!msg) {
     el.hidden = true;
     el.textContent = "";
@@ -39,13 +42,46 @@ function showError(msg) {
   el.textContent = msg;
 }
 
+function showNotice(msg) {
+  const el = $("notice");
+  if (!el) return;
+  el.textContent = msg || "";
+  el.hidden = !msg;
+  if (msg) el.scrollIntoView({ block: "nearest" });
+}
+
 function fmtProg(p) {
-  const parts = [];
-  if (p.likertTotal) parts.push(`量表 ${p.likertDone}/${p.likertTotal}`);
-  if (p.choiceTotal) parts.push(`选择 ${p.choiceDone}/${p.choiceTotal}`);
-  if (p.openTotal) parts.push(`开放 ${p.openDone}/${p.openTotal}`);
-  if (!parts.length) parts.push(`已填 ${p.done}/${p.total}`);
-  return parts.join("，");
+  const types = [];
+  if (p.likertTotal) types.push(["量表", p.likertDone, p.likertTotal]);
+  if (p.choiceTotal) types.push(["选择", p.choiceDone, p.choiceTotal]);
+  if (p.openTotal) types.push(["开放", p.openDone, p.openTotal]);
+  if (types.length <= 1) return `${p.done}/${p.total}`;
+  return types.map(([label, done, total]) => `${label} ${done}/${total}`).join(" · ");
+}
+
+function fillActionLabel(done, total) {
+  if (done <= 0) return "开始填写";
+  if (done < total) return "继续填写";
+  return "查看回答";
+}
+
+function firstUnfinishedChapter(bank, state, person) {
+  for (let i = 0; i < bank.chapters.length; i++) {
+    const unfinished = bank.chapters[i].items.some(
+      (it) => !isAnswered(it, getAnswer(state, person, it.id))
+    );
+    if (unfinished) return i + 1;
+  }
+  return 0;
+}
+
+function fillHref(formId, person, state, bank, done, total) {
+  const params = { form: formId, person };
+  if (done > 0 && done < total) {
+    const chapter = firstUnfinishedChapter(bank, state, person);
+    if (chapter > 1) params.chapter = chapter;
+  }
+  return offlineHref("fill", params);
 }
 
 async function loadBank(file) {
@@ -60,7 +96,7 @@ async function importInto(formId, file, title) {
   const warn = importConflict(loadRoot(), parsed, formId);
   if (
     !confirm(
-      `该文件包含${side}答案，将覆盖本地同一身份，确认导入到「${label}」？` +
+      `该文件包含${side}答案，将合并导入到「${label}」的同一身份，确认导入？` +
         (warn ? `\n\n${warn}` : "")
     )
   )
@@ -76,8 +112,22 @@ async function importInto(formId, file, title) {
     if (nm) setPersonName(parsed.person, nm);
   }
   showError("");
-  alert(`已导入「${label}」。`);
   return true;
+}
+
+let docMenuWired = false;
+
+function closeMoreMenus(except = null) {
+  for (const d of document.querySelectorAll(".form-more[open]")) {
+    if (d !== except) d.open = false;
+  }
+}
+
+function listCardSummary(root, formId) {
+  for (const c of root.querySelectorAll(".form-card")) {
+    if (c.dataset.formId === formId) return c.querySelector(".form-more-summary");
+  }
+  return null;
 }
 
 async function main() {
@@ -86,96 +136,144 @@ async function main() {
   try {
     catalog = await loadCatalog();
   } catch {
-    $("btn-export").hidden = true;
-    pageRoot().querySelector('[data-import="file-import"]').hidden = true;
+    const btnExport = $("btn-export");
+    if (btnExport) btnExport.hidden = true;
+    const importBtn = pageRoot().querySelector('[data-import="file-import"]');
+    if (importBtn) importBtn.hidden = true;
     showError("无法加载表单，请刷新页面或打开离线版。");
     return;
   }
 
-  const list = $("form-list");
-  list.innerHTML = "";
+  if (!docMenuWired) {
+    docMenuWired = true;
+    document.addEventListener("click", (ev) => {
+      const inside = ev.target.closest && ev.target.closest(".form-more");
+      closeMoreMenus(inside);
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Escape") return;
+      for (const d of document.querySelectorAll(".form-more[open]")) {
+        d.open = false;
+        d.querySelector("summary")?.focus();
+      }
+    });
+  }
 
-  const nameBox = $("names");
-  const saved = loadState(catalog.forms[0].id).people;
-  nameBox.innerHTML = `
-    <label>丈夫称呼<input id="name-a" type="text" maxlength="20" /></label>
-    <label>妻子称呼<input id="name-b" type="text" maxlength="20" /></label>
-    <button class="btn btn-secondary" id="btn-save-names" type="button">保存称呼</button>
-  `;
-  $("name-a").value = saved.a.displayName || "丈夫";
-  $("name-b").value = saved.b.displayName || "妻子";
-  $("btn-save-names").addEventListener("click", () => {
-    const a = $("name-a").value;
-    const b = $("name-b").value;
-    const ra = setPersonName("a", a);
-    const rb = setPersonName("b", b);
-    if (!ra.ok) showError(ra.message);
-    else if (!rb.ok) showError(rb.message);
-    else {
-      showError("");
-      location.reload();
-    }
-  });
+  const banks = new Map();
 
-  for (const form of catalog.forms) {
-    let bank;
-    try {
-      bank = await loadBank(form.file);
-    } catch {
-      showError(`无法加载「${form.title}」，请刷新重试。`);
-      continue;
-    }
+  const buildCard = (form, bank) => {
     const state = loadState(form.id);
     const prog = progress(state, bank);
-    const nameA = escapeAnswer(state.people.a.displayName || "丈夫");
-    const nameB = escapeAnswer(state.people.b.displayName || "妻子");
+    const nameA = state.people.a.displayName || "丈夫";
+    const nameB = state.people.b.displayName || "妻子";
     const importId = `import-${form.id}`;
 
     const card = document.createElement("article");
     card.className = "form-card";
     card.innerHTML = `
-      <div class="form-info">
-        <h2>${escapeAnswer(form.title)}</h2>
-        <p class="muted form-desc">${escapeAnswer(form.desc || "")}</p>
-        <div class="form-progress">
-          <span>${nameA}：${fmtProg(prog.a)}</span>
-          <span>${nameB}：${fmtProg(prog.b)}</span>
+      <div class="form-head">
+        <h2 class="form-title">${escapeAnswer(form.title)}</h2>
+        <div class="form-links">
+          ${form.compare === false ? "" : `<a class="compare-link" href="${offlineHref("compare", { form: form.id })}">对照</a>`}
+          <details class="form-more">
+            <summary class="form-more-summary">更多</summary>
+            <div class="form-more-menu">
+              <button class="more-action" type="button" data-export="${escapeAnswer(form.id)}">导出本表</button>
+              <button class="more-action" type="button" data-import="${escapeAnswer(importId)}">导入本表</button>
+            </div>
+          </details>
+          <input id="${escapeAnswer(importId)}" type="file" accept="application/json,.json" hidden />
         </div>
       </div>
-      <div class="form-actions">
-        <div class="actions-main">
-          <a class="btn" href="${offlineHref("fill", { form: form.id, person: "a" })}">填写 ${nameA}</a>
-          <a class="btn btn-secondary" href="${offlineHref("fill", { form: form.id, person: "b" })}">填写 ${nameB}</a>
-          ${
-            form.compare
-              ? `<a class="btn btn-secondary" href="${offlineHref("compare", { form: form.id })}">对照</a>`
-              : ""
-          }
-        </div>
-        <div class="actions-tools">
-          <button class="text-btn" type="button" data-export="${form.id}">导出本表</button>
-          <button class="text-btn" type="button" data-import="${importId}">导入本表</button>
-          <input id="${importId}" type="file" accept="application/json,.json" hidden />
-        </div>
+      <p class="muted form-desc">${escapeAnswer(form.desc || "")}</p>
+      <div class="person-list">
+        ${[["a", nameA, prog.a], ["b", nameB, prog.b]].map(([slot, name, p]) => {
+          const cta = fillActionLabel(p.done, p.total);
+          const progText = fmtProg(p);
+          const multiType = (Number(!!p.likertTotal) + Number(!!p.choiceTotal) + Number(!!p.openTotal)) > 1;
+          const aria = `${form.title}，${name}：${progText}${multiType ? "" : `（共 ${p.total} 题）`}，${cta}`;
+          return `
+            <a class="person-progress" href="${fillHref(form.id, slot, state, bank, p.done, p.total)}" aria-label="${escapeAnswer(aria)}">
+              <span class="person-meta">
+                <span class="person-name">${escapeAnswer(name)}</span>
+                <span class="person-prog">${escapeAnswer(progText)}</span>
+              </span>
+              <span class="person-cta">${cta}</span>
+            </a>
+          `;
+        }).join("")}
       </div>
     `;
-    list.appendChild(card);
 
+    const detailsEl = card.querySelector(".form-more");
+    const summaryEl = card.querySelector(".form-more-summary");
+    detailsEl.addEventListener("focusout", (ev) => {
+      if (ev.relatedTarget && !detailsEl.contains(ev.relatedTarget)) detailsEl.open = false;
+    });
     card.querySelector(`[data-export="${form.id}"]`).addEventListener("click", () => {
       exportOneForm(form.id, loadState(form.id), "both");
+      detailsEl.open = false;
+      summaryEl.focus({ preventScroll: true });
     });
-    card.querySelector(`#${importId}`).addEventListener("change", async (ev) => {
+    const fileInput = card.querySelector(`#${importId}`);
+    fileInput.addEventListener("change", async (ev) => {
       const file = ev.target.files?.[0];
       ev.target.value = "";
       if (!file) return;
       try {
         const ok = await importInto(form.id, file, form.title);
-        if (ok) location.reload();
+        if (ok) {
+          syncNameInputs();
+          await renderList();
+          const fresh = listCardSummary(pageRoot(), form.id);
+          if (fresh) fresh.focus({ preventScroll: true });
+          showNotice(`已导入「${form.title}」。`);
+        }
       } catch (e) {
         showError(e.message || String(e));
       }
     });
+    card.dataset.formId = form.id;
+    return card;
+  };
+
+  const renderList = () => {
+    const list = $("form-list");
+    if (!list) return;
+    list.innerHTML = "";
+    for (const form of catalog.forms) {
+      const bank = banks.get(form.file);
+      if (bank) list.appendChild(buildCard(form, bank));
+    }
+  };
+
+  for (const form of catalog.forms) {
+    try {
+      banks.set(form.file, await loadBank(form.file));
+    } catch {
+      showError(`无法加载「${form.title}」，请刷新重试。`);
+    }
   }
+  renderList();
+
+  const syncNameInputs = () => {
+    const names = loadState(catalog.forms[0].id).people;
+    $("name-a").value = names.a.displayName || "丈夫";
+    $("name-b").value = names.b.displayName || "妻子";
+  };
+  syncNameInputs();
+
+  $("names-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const ra = setPersonName("a", $("name-a").value);
+    const rb = setPersonName("b", $("name-b").value);
+    if (!ra.ok) { showError(ra.message); showNotice(""); return; }
+    if (!rb.ok) { showError(rb.message); showNotice(""); return; }
+    showError("");
+    syncNameInputs();
+    renderList();
+    showNotice(`已保存称呼：${ra.name}、${rb.name}。`);
+  });
 
   $("btn-export").addEventListener("click", () => {
     exportJSON(loadRoot(), "premarital-forms-all.json");
@@ -194,7 +292,7 @@ async function main() {
         parsed.kind === "root"
           ? "备份中的表单"
           : `${form?.title || "导入的表单"}（${describeImport(parsed)}）`;
-      if (!confirm(`将覆盖本地「${label}」答案，确认？` + (warn ? `\n\n${warn}` : ""))) return;
+      if (!confirm(`将按身份合并本地「${label}」答案，确认？` + (warn ? `\n\n${warn}` : ""))) return;
       const { root, forms } = applyImport(loadRoot(), parsed);
       const r = saveRoot(root);
       if (!r.ok) {
@@ -202,8 +300,10 @@ async function main() {
         return;
       }
       showError("");
-      alert(`已导入 ${forms.length} 张表单。`);
-      location.reload();
+      syncNameInputs();
+      renderList();
+      showNotice(`已导入 ${forms.length} 张表单。`);
+      $("btn-export")?.focus({ preventScroll: true });
     } catch (e) {
       showError(e.message || String(e));
     }

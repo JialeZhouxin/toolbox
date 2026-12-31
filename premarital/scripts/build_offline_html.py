@@ -129,6 +129,7 @@ def build() -> Path:
             "bootCompare",
         ),
     }
+    shared_decls: dict[str, str] = {}
     for rel in MODULE_ORDER:
         raw = (WEB / rel).read_text(encoding="utf-8")
         text = demodule(raw)
@@ -146,6 +147,18 @@ def build() -> Path:
                 f"  window.{boot} = {boot};\n"
                 f"}})();\n"
             )
+        else:
+            # Only modules outside the page IIFEs share top-level scope.
+            for m in re.finditer(
+                r"^(?:async\s+function|function|const|let|var)\s+(\w+)", text, re.M
+            ):
+                name = m.group(1)
+                if name in shared_decls:
+                    raise SystemExit(
+                        f"duplicate top-level declaration '{name}' in offline bundle "
+                        f"({shared_decls[name]} and {rel})"
+                    )
+                shared_decls[name] = rel
         parts.append(f"// ---- {rel} ----\n{text}\n")
 
     app_js = "\n".join(parts)

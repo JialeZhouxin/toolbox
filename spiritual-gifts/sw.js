@@ -3,7 +3,7 @@
    否则会把同站其它工具（bible / heart-talk / premarital）的缓存一起删掉。 */
 const CACHE_PREFIX = "spiritual-gifts-";
 /* 由 scripts/bump_sw_cache.py 按 ASSETS 内容算出，勿手改。 */
-const CACHE = "spiritual-gifts-ddc1bfd1";
+const CACHE = "spiritual-gifts-a92ea6cd";
 const ASSETS = [
   "./",
   "./index.html",

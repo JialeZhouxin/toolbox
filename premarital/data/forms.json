@@ -5,7 +5,7 @@
       "id": "assessment",
       "title": "婚前关系评估",
       "short": "评估",
-      "desc": "错误评估 + 理想特质量表，自动色标对照",
+      "desc": "评估相处中的问题与期望",
       "file": "forms/assessment.json",
       "compare": true
     },
@@ -21,7 +21,7 @@
       "id": "expectations",
       "title": "期待问卷 + 婚姻观提纲",
       "short": "期待",
-      "desc": "对辅导、关系、婚姻的期待与讨论题",
+      "desc": "对辅导、关系、婚姻的期待与讨论",
       "file": "forms/expectations.json",
       "compare": true
     },
@@ -45,7 +45,7 @@
       "id": "roles",
       "title": "夫妻角色概念比对",
       "short": "角色",
-      "desc": "30 题角色态度量表 + 讨论提纲",
+      "desc": "角色分工与讨论提纲",
       "file": "forms/roles.json",
       "compare": true
     },
@@ -53,7 +53,7 @@
       "id": "sex",
       "title": "性观念与性知识",
       "short": "性观念",
-      "desc": "同意/不同意/不确定问卷 + 讨论",
+      "desc": "性观念问卷与讨论",
       "file": "forms/sex.json",
       "compare": true
     }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>属灵恩赐测试</title>
-  <meta name="theme-color" content="#a86428" />
+  <meta name="theme-color" content="#695386" />
   <script>
     /* 首屏防闪：在样式生效前套用深色模式（与 setup() 的读取优先级一致） */
     (function () {
@@ -38,40 +38,64 @@
       theme: {
         extend: {
           colors: {
-            /* 暖棕/琥珀色阶，锚定工具箱共享主题 --accent #c27a3a 与 --accent-strong #a86428。
-               500/600/700 都保证白字对比度 ≥4.5，用于实心按钮。 */
+            /* 本工具识别色：梅紫（首页入口 #695386，深色提亮 #BFA8DE） */
             primary: {
-              50: "#fdf4e9", 100: "#f9e7d2", 200: "#f0cca4", 300: "#e0a86e",
-              400: "#c9823f", 500: "#a86428", 600: "#8a4f1d", 700: "#6d3d15",
-              800: "#4f2c10", 900: "#331c0a"
+              50: "#F7F3FB", 100: "#EFE9F6", 200: "#DCD0EA", 300: "#BFA8DE",
+              400: "#9E8AB8", 500: "#695386", 600: "#574270", 700: "#4A385E",
+              800: "#3D2D4E", 900: "#2E223C" /* 梅紫取代原工具箱暖棕 --accent-strong #a86428 */
             },
-            /* 暖褐灰，对应 shared/theme.css 的 --text-* / --line：不再用冷调中性灰 */
+            /* 东方书卷纸墨中性色；600 保留工具箱文字色 --text-secondary #715740 */
             neutral: {
-              50: "#fdfaf6", 100: "#f6ecdf", 200: "#e4ccb0", 300: "#d3b592",
-              400: "#9a7f67", 500: "#7d6350", 600: "#715740", 700: "#5a4230",
-              800: "#3d2c1f", 900: "#241a12"
+              50: "#F8F6F1", 100: "#F0ECE5", 200: "#E5E0D7", 300: "#D5CEC2",
+              400: "#BDB4A6", 500: "#625C53", 600: "#715740", 700: "#453F38",
+              800: "#292621", 900: "#1b1713"
             },
+            /* 深色书卷纸面，对应 shared/theme.css 深色变量（由 dark: utility 直接使用） */
+            darkbg: "#1b1713",
+            darksurface: "#262019",
+            darkhover: "#31281f",
+            darktext: "#f2e7d8",
+            darkmuted: "#d9c5ae",
+            darkline: "#3e342b",
+            "darkline-strong": "#5b4a3b",
+            plumdark: "#3B2E4E"
           },
         },
       },
     }
   </script>
   <style>
+    :root {
+      color-scheme: light;
+      --accent: #695386;
+      --accent-soft: #F2EDF8;
+    }
+    .dark {
+      color-scheme: dark;
+      --accent: #BFA8DE;
+      --accent-soft: #3B2E4E;
+    }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     [v-cloak] { display: none; }
     @media screen { .def-content:not(.open) { display: none; } }
-    body { font-family: 'Geist Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; background: #f7f0e6; color: #302318; }
-    h1, h2, h3 { font-family: 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC', serif; }
+    body { font-family: 'Geist Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; background: #F8F6F1; color: #292621; }
+    .dark body { background: #1b1713; color: #f2e7d8; }
+    h1, h2, h3 { font-family: 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'STSong', serif; }
+    h1 { letter-spacing: .04em; }
     button, a, textarea { font-family: inherit; }
-    :focus-visible { outline: 3px solid #864a1a; outline-offset: 2px; }
-    .dark :focus-visible { outline-color: #e2b27e; }
+    :focus-visible { outline: 3px solid #695386; outline-offset: 2px; }
+    .dark :focus-visible { outline-color: #BFA8DE; }
     body:has(.modal-overlay) { overflow: hidden; }
     .q-nav-dot { min-height: 36px; font-size: .875rem; border-radius: 6px; }
     .q-nav-dot:hover { outline: 1px solid currentColor; }
     .modal-overlay { background: rgb(40 30 20 / 50%); }
+    .dark .modal-overlay { background: rgb(10 7 4 / 70%); }
     .modal-overlay button[aria-label="关闭"] { min-width: 44px; height: 44px; }
     .chart-wrapper { max-width: 520px; margin-inline: auto; }
-    .toolbar button, .toolbar a, .export-btn {
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+    .scores { font-variant-numeric: tabular-nums; }
+    .toolbar button:not(.theme-toggle-btn), .toolbar a {
       display: inline-flex;
       justify-content: center;
       align-items: center;
@@ -79,26 +103,32 @@
       min-height: 42px;
       padding: 0 12px;
       font-size: .9375rem;
+      text-decoration: none;
     }
-    .toolbar button:hover, .toolbar a:hover, .export-btn:not(.bg-primary-500):hover { background: rgb(168 100 40 / 12%); }
+    .toolbar button:not(.theme-toggle-btn):hover, .toolbar a:hover { background: rgba(105, 83, 134, .1); }
+    .dark .toolbar button:not(.theme-toggle-btn):hover, .dark .toolbar a:hover { background-color: rgba(191, 168, 222, .12); }
     .toolbar button:disabled { opacity: .5; cursor: not-allowed; }
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-    /* 顶栏主题开关与全站二态开关一致：固定文案「深色模式」+ 滑轨状态 */
-    .toolbar .theme-toggle-btn {
+    .toolbar button:disabled:hover { background: transparent; }
+
+    /* 主题开关：与首页 shared/theme.css .theme-toggle-btn 完全一致的尺寸、滑轨与状态 */
+    .theme-toggle-btn {
       position: relative;
+      display: inline-flex;
+      align-items: center;
       justify-content: flex-start;
       gap: 8px;
       min-height: 40px;
       padding: 0 8px 0 12px;
-      border: 1px solid #bdb4a6;
+      border: 1px solid #BDB4A6;
       border-radius: 999px;
-      background: #fffefb;
-      color: #625c53;
+      background: #FFFEFB;
+      color: #625C53;
       font-size: .85rem;
       line-height: 1;
       cursor: pointer;
+      transition: background-color .15s ease, color .15s ease, border-color .15s ease;
     }
-    .toolbar .theme-toggle-btn::before {
+    .theme-toggle-btn::before {
       content: "";
       order: 2;
       flex: none;
@@ -106,9 +136,10 @@
       height: 18px;
       margin-left: auto;
       border-radius: 999px;
-      background: #6e675d;
+      background: #6E675D;
+      transition: background-color .15s ease;
     }
-    .toolbar .theme-toggle-btn::after {
+    .theme-toggle-btn::after {
       content: "";
       position: absolute;
       top: 50%;
@@ -117,52 +148,102 @@
       height: 12px;
       margin-top: -6px;
       border-radius: 50%;
-      background: #fffefb;
+      background: #FFFEFB;
       transition: transform .15s ease;
     }
-    .toolbar .theme-toggle-btn[aria-pressed="true"] {
-      background: #efe4d8;
-      border-color: #8b522c;
-      color: #292621;
+    .theme-toggle-btn:hover { background: #F0ECE5; color: #292621; }
+    .theme-toggle-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: #292621; }
+    .theme-toggle-btn[aria-pressed="true"]::before { background: var(--accent); }
+    .theme-toggle-btn[aria-pressed="true"]::after { transform: translateX(14px); }
+    .dark .theme-toggle-btn { background: #262019; border-color: #5b4a3b; color: #d9c5ae; }
+    .dark .theme-toggle-btn:hover { background: #31281f; color: #f2e7d8; }
+    .dark .theme-toggle-btn::before { background: #8E867A; }
+    .dark .theme-toggle-btn::after, .dark .theme-toggle-btn[aria-pressed="true"]::after { background: #1b1713; }
+    .dark .theme-toggle-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: #f2e7d8; }
+    .dark .theme-toggle-btn[aria-pressed="true"]::before { background: var(--accent); }
+
+    /* 「更多」弹出菜单（无额外依赖的可访问弹出层） */
+    .more-wrap { position: relative; }
+    .more-trigger::after {
+      content: "";
+      width: 6px;
+      height: 6px;
+      margin-left: 6px;
+      margin-top: -3px;
+      border-right: 1.5px solid currentColor;
+      border-bottom: 1.5px solid currentColor;
+      transform: rotate(45deg);
     }
-    .toolbar .theme-toggle-btn[aria-pressed="true"]::before { background: #8b522c; }
-    .toolbar .theme-toggle-btn[aria-pressed="true"]::after { transform: translateX(14px); background: #fffefb; }
-    .dark .toolbar .theme-toggle-btn { background: #262019; border-color: #5b4a3b; color: #d9c5ae; }
-    .dark .toolbar .theme-toggle-btn::before { background: #8e867a; }
-    .dark .toolbar .theme-toggle-btn::after { background: #1b1713; }
-    .dark .toolbar .theme-toggle-btn[aria-pressed="true"] { background: #5a4634; border-color: #d79b5f; color: #f2e7d8; }
-    .dark .toolbar .theme-toggle-btn[aria-pressed="true"]::before { background: #d79b5f; }
-    .dark .toolbar .theme-toggle-btn[aria-pressed="true"]::after { background: #1b1713; }
-    .toolbar .danger { color: #963b22; }
-    .dark .toolbar .danger { color: #efad96; }
-    .toolbar, .scores { font-variant-numeric: tabular-nums; }
+    .more-trigger[aria-expanded="true"]::after { margin-top: 3px; transform: rotate(225deg); }
+    .more-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      z-index: 40;
+      width: 208px;
+      padding: 6px;
+      border: 1px solid #BDB4A6;
+      border-radius: 12px;
+      background: #FFFEFB;
+      box-shadow: 0 12px 32px rgba(41, 38, 33, .12);
+    }
+    .dark .more-menu { background: #262019; border-color: #5b4a3b; box-shadow: 0 12px 32px rgba(0, 0, 0, .45); }
+    .more-label { padding: 4px 12px 2px; font-size: .75rem; color: #6E675D; }
+    .dark .more-label { color: #d9c5ae; }
+    .more-sep { height: 1px; margin: 6px 4px; background: #E5E0D7; }
+    .dark .more-sep { background: #3e342b; }
+    .more-menu .menu-item,
+    .toolbar .more-menu .menu-item:not(.theme-toggle-btn) {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      width: 100%;
+      min-height: 42px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #292621;
+      font-size: .9375rem;
+      line-height: 1.3;
+      text-align: left;
+      cursor: pointer;
+    }
+    .toolbar .more-menu .menu-item:hover { background: #F0ECE5; }
+    .dark .toolbar .more-menu .menu-item { color: #f2e7d8; }
+    .dark .toolbar .more-menu .menu-item:hover { background: #31281f; }
+    .toolbar .more-menu .menu-item.danger { color: #a24028; }
+    .dark .toolbar .more-menu .menu-item.danger { color: #d37f63; }
+    .toolbar .more-menu .menu-item:disabled,
+    .toolbar .more-menu .menu-item:disabled:hover { background: transparent; opacity: .45; cursor: not-allowed; }
+
+    /* 125 题选项：1px 细边框与常规字重降噪，选中态用细描边 + 梅紫浅底 + 对勾突出 */
+    .option-btn { min-height: 56px; padding: 8px 6px; line-height: 1.25; transition: background-color .15s ease, border-color .15s ease; }
+    .option-btn.selected { box-shadow: inset 0 0 0 1px #695386; }
+    .dark .option-btn.selected { box-shadow: inset 0 0 0 1px #BFA8DE; }
+    .option-check { position: absolute; top: 4px; right: 4px; font-size: .75rem; font-weight: 700; line-height: 1; }
+    .dark .option-btn .option-score { color: #d9c5ae; }
+    .dark .option-btn.selected .option-score { color: #BFA8DE; }
+
     [id^="q"], #results, #exports { scroll-margin-top: 90px; }
     @media (max-width: 520px) {
-      .toolbar button, .toolbar a { padding-inline: 7px; font-size: .875rem; }
+      .toolbar button:not(.theme-toggle-btn):not(.menu-item), .toolbar a { padding-inline: 8px; font-size: .875rem; }
+      .theme-toggle-btn { padding-left: 10px; }
+      .option-btn { padding-inline: 2px; }
+      .option-btn .option-label { font-size: .8125rem; }
+      .option-check { right: 2px; font-size: .6875rem; }
     }
 
 /* ===== PRINT STYLES ===== */
 @media print {
   @page { margin: 1.5cm; size: A4; }
-  body { font-size: 11pt; color: #000; background: #fff; }
-  .fixed, .sticky, .modal-overlay, .q-nav-dot, #app > div > button.fixed { display: none !important; }
+  body, .dark body { font-size: 11pt; color: #000; background: #fff !important; }
+  .fixed, .sticky, .modal-overlay, .q-nav-dot, .more-menu { display: none !important; }
   [id^="q"] { break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; }
-  .bg-white, .bg-primary-50, .bg-neutral-50 { background: #fff !important; }
-  header button, header .toolbar, #exports { display: none !important; }
+  .bg-white, .bg-primary-50, .bg-neutral-50, .dark .bg-white, .dark .bg-primary-50, .dark .bg-plumdark, .dark .bg-darksurface { background: #fff !important; }
+  p, span, h1, h2, h3, label, .dark p, .dark span, .dark h1, .dark h2, .dark h3, .dark label { color: #000 !important; }
+  header button, header .toolbar { display: none !important; }
 }
-
-.dark body { background: #1b1713; color: #f2e7d8; }
-.dark .bg-white, .dark .sticky, .dark textarea { background-color: #262019; color: #f2e7d8; }
-.dark .bg-neutral-100, .dark .bg-neutral-50 { background-color: #35291e; }
-.dark .bg-primary-50, .dark .bg-primary-100 { background-color: #473423; }
-.dark .text-neutral-700, .dark .text-primary-800 { color: #f2e7d8; }
-.dark .text-neutral-400, .dark .text-neutral-500, .dark .text-neutral-600 { color: #d9c5ae; }
-.dark .text-primary-500, .dark .text-primary-600, .dark .text-primary-700 { color: #edb678; }
-.dark .border-neutral-100, .dark .border-neutral-200, .dark .border-primary-100 { border-color: #574634; }
-.dark .option-btn { border-color: #a38a70; }
-.dark .option-btn.selected { border-color: #edb678; background: #503922; }
-.dark .option-btn:hover, .dark .q-nav-dot:hover, .dark .def-content div { background-color: #433324; }
-.dark .modal-overlay { background: rgb(10 7 4 / 70%); }
 </style>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png">
@@ -171,18 +252,18 @@
 <body>
 
   <div id="app" v-cloak>
-    <!-- ========== JUMP MODAL (mobile) ========== -->
+    <!-- ========== JUMP MODAL ========== -->
       <div role="dialog" aria-modal="true" aria-label="选择题目" v-if="showJumpModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-overlay" @click.self="showJumpModal = false">
-        <div class="bg-white rounded-2xl p-6 w-full max-w-lg max-h-[80vh] overflow-y-auto" @click.stop>
+        <div class="bg-white dark:bg-darksurface rounded-2xl p-6 w-full max-w-lg max-h-[80vh] overflow-y-auto" @click.stop>
           <div class="flex justify-between items-center mb-4">
-            <h3 class="text-lg font-bold text-primary-800">跳转至题目</h3>
-            <button aria-label="关闭" @click="showJumpModal = false" class="text-neutral-600 hover:text-neutral-600 text-2xl">&times;</button>
+            <h3 class="text-lg font-bold text-primary-800 dark:text-darktext">跳转至题目</h3>
+            <button aria-label="关闭" @click="showJumpModal = false" class="text-neutral-600 dark:text-darkmuted hover:text-primary-700 dark:hover:text-primary-300 text-2xl">&times;</button>
           </div>
           <div class="grid grid-cols-7 sm:grid-cols-10 gap-1.5">
             <template v-for="q in questions" :key="q.id">
               <button @click="jumpTo(q.id)" :aria-label="q.id + (answers[q.id] === undefined ? ' 题未答' : ' 题已答')"
                 class="q-nav-dot w-full"
-                :class="answers[q.id] !== undefined ? 'bg-primary-500 text-white' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'">
+                :class="answers[q.id] !== undefined ? 'bg-primary-500 dark:bg-primary-300 text-white dark:text-darkbg' : 'bg-neutral-100 dark:bg-darkhover text-neutral-600 dark:text-darkmuted hover:bg-neutral-200 dark:hover:bg-darkline'">
                 {{ q.id }}
               </button>
             </template>
@@ -192,20 +273,19 @@
 
     <!-- ========== SCORE PREVIEW MODAL ========== -->
       <div role="dialog" aria-modal="true" aria-label="得分预览" v-if="showScorePreview" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-overlay" @click.self="showScorePreview = false">
-        <div class="bg-white rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col" @click.stop>
-          <!-- header -->
-          <div class="flex items-center justify-between p-5 border-b border-neutral-100">
-            <h3 class="text-lg font-bold text-primary-800 flex items-center gap-2">
+        <div class="bg-white dark:bg-darksurface rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col" @click.stop>
+          <div class="flex items-center justify-between p-5 border-b border-neutral-200 dark:border-darkline">
+            <h3 class="text-lg font-bold text-primary-800 dark:text-darktext flex items-center gap-2">
               得分预览
-              <span class="text-sm font-normal text-neutral-600">({{ answeredCount }}/125 已答)</span>
+              <span class="text-sm font-normal text-neutral-600 dark:text-darkmuted">({{ answeredCount }}/125 已答)</span>
             </h3>
-            <button aria-label="关闭" @click="showScorePreview = false" class="text-neutral-600 hover:text-neutral-600 text-2xl leading-none">&times;</button>
+            <button aria-label="关闭" @click="showScorePreview = false" class="text-neutral-600 dark:text-darkmuted hover:text-primary-700 dark:hover:text-primary-300 text-2xl leading-none">&times;</button>
           </div>
           <div class="scores overflow-y-auto px-5 pb-4">
-            <div v-for="item in liveScores" :key="item.key" class="flex items-center gap-3 py-2 border-b border-neutral-100 text-sm">
-              <span class="w-6 text-neutral-500">{{ item.rank }}</span>
+            <div v-for="item in liveScores" :key="item.key" class="flex items-center gap-3 py-2 border-b border-neutral-100 dark:border-darkline text-sm">
+              <span class="w-6 text-neutral-600 dark:text-darkmuted">{{ item.rank }}</span>
               <span class="flex-1">{{ item.name }}</span>
-              <span class="text-neutral-500">已答 {{ item.answered }}/5</span>
+              <span class="text-neutral-600 dark:text-darkmuted">已答 {{ item.answered }}/5</span>
               <span class="w-12 text-right">{{ item.score }}/15</span>
             </div>
           </div>
@@ -215,55 +295,66 @@
     <div :inert="showJumpModal || showScorePreview">
       <main>
         <header class="max-w-3xl mx-auto px-4 md:px-6 py-4">
-          <div class="toolbar justify-between text-neutral-600 mb-4">
+          <div class="toolbar justify-between text-neutral-600 dark:text-darkmuted mb-4">
             <a class="back-link" href="../">← 返回工具箱</a>
             <button type="button" @click="toggleDarkMode" :aria-pressed="isDark" class="theme-toggle-btn">深色模式</button>
           </div>
-          <h1 class="text-2xl md:text-3xl font-bold text-primary-800 mb-2">属灵恩赐测试</h1>
-          <p class="text-sm text-neutral-600">按实际经历作答，约需 15–20 分钟。进度保存在此设备上。</p>
+          <h1 class="text-2xl md:text-3xl font-bold text-primary-800 dark:text-darktext mb-2">属灵恩赐测试</h1>
+          <p class="text-sm text-neutral-600 dark:text-darkmuted">按实际经历作答，约需 15–20 分钟。进度保存在此设备上。</p>
           <button v-if="canResume" @click="resumeAnswers"
-            class="mt-3 px-4 py-3 bg-primary-500 text-white rounded-xl">{{ allAnswered ? '查看结果' : '继续作答' }}</button>
+            class="mt-3 px-4 py-3 min-h-[44px] bg-primary-500 hover:bg-primary-600 text-white dark:bg-primary-300 dark:text-darkbg dark:hover:bg-primary-200 rounded-lg text-sm font-semibold">{{ allAnswered ? '查看结果' : '继续作答' }}</button>
         </header>
-        <div class="sticky top-0 z-30 bg-white border-b border-neutral-100">
+        <div class="sticky top-0 z-30 bg-white dark:bg-darksurface border-b border-neutral-200 dark:border-darkline">
           <div class="max-w-3xl mx-auto px-3 md:px-6 py-2">
-            <nav class="toolbar text-neutral-600" aria-label="测试操作">
-              <span class="mr-auto text-sm text-primary-700" aria-live="polite">{{ answeredCount }}/125</span>
-              <button @click="showJumpModal = true">跳题</button>
-              <button @click="showScorePreview = true" :disabled="!answeredCount">得分</button>
+            <nav class="toolbar text-neutral-700 dark:text-darktext" aria-label="测试操作">
+              <span class="mr-auto text-sm font-semibold text-primary-700 dark:text-primary-300" aria-live="polite">{{ answeredCount }}/125</span>
+              <button type="button" @click="showJumpModal = true">跳题</button>
+              <button type="button" @click="showScorePreview = true" :disabled="!answeredCount">得分</button>
               <a v-if="allAnswered" href="#results">结果</a>
-              <a href="#exports">导出</a>
-              <button @click="resetAll" class="danger" :disabled="!answeredCount && !reflection1 && !reflection2 && !reflection3 && !reflection4">重置</button>
+              <div class="more-wrap" ref="moreWrap">
+                <button type="button" ref="moreTrigger" class="more-trigger" aria-haspopup="menu" aria-controls="moreMenu"
+                  :aria-expanded="showMoreMenu" @click="toggleMoreMenu" @keydown.down.prevent="openMoreMenu(0)" @keydown.up.prevent="openMoreMenu(-1)">更多</button>
+                <div v-if="showMoreMenu" id="moreMenu" ref="moreMenu" role="menu" aria-label="导出与重置" class="more-menu"
+                  @keydown="onMoreMenuKeydown">
+                  <p class="more-label">导出报告与记录</p>
+                  <button type="button" role="menuitem" class="menu-item" @click="onMoreExport(exportFullReport)">完整报告</button>
+                  <button type="button" role="menuitem" class="menu-item" @click="onMoreExport(exportScores)">得分排名</button>
+                  <button type="button" role="menuitem" class="menu-item" @click="onMoreExport(exportAnswers)">作答记录</button>
+                  <button type="button" role="menuitem" class="menu-item" @click="onMoreExport(exportReflections)">事奉反思</button>
+                  <div class="more-sep" role="separator"></div>
+                  <button type="button" role="menuitem" class="menu-item danger" :disabled="!answeredCount && !reflection1 && !reflection2 && !reflection3 && !reflection4" @click="onMoreReset">重置所有作答</button>
+                </div>
+              </div>
             </nav>
-            <p v-if="storageError" role="alert" class="text-sm mb-2">{{ storageError }}</p>
-            <div class="h-1 bg-neutral-100" role="progressbar" aria-label="已答题数" :aria-valuenow="answeredCount" aria-valuemax="125">
-              <div class="h-full bg-primary-500" :style="{ width: progressPercent + '%' }"></div>
+            <p v-if="storageError" role="alert" class="text-sm text-neutral-700 dark:text-darktext mb-2">{{ storageError }}</p>
+            <div class="h-1 bg-neutral-100 dark:bg-darkline" role="progressbar" aria-label="已答题数" :aria-valuenow="answeredCount" aria-valuemax="125">
+              <div class="h-full bg-primary-500 dark:bg-primary-300" :style="{ width: progressPercent + '%' }"></div>
             </div>
           </div>
         </div>
 
         <!-- ===== QUESTIONS ===== -->
         <section class="max-w-3xl mx-auto px-3 md:px-6 py-4">
-          <div v-for="q in questions" :key="q.id" :id="'q' + q.id" class="border-b border-neutral-200 last:border-0">
-            <div class="py-4 md:py-5"
-              :class="{ 'bg-primary-50': focusedQuestion === q.id }">
+          <div v-for="q in questions" :key="q.id" :id="'q' + q.id" class="border-b border-neutral-100 dark:border-darkline last:border-0">
+            <div class="py-4 md:py-5" :class="{ 'bg-primary-50 dark:bg-plumdark': focusedQuestion === q.id }">
               <div class="flex items-start gap-2 md:gap-4">
-                <span class="text-neutral-600 text-sm w-6 pt-1 text-right tabular-nums">{{ q.id }}</span>
+                <span class="text-neutral-600 dark:text-darkmuted text-sm w-6 pt-1 text-right tabular-nums">{{ q.id }}</span>
                 <div class="flex-1 min-w-0">
-                  <p :id="'qtext' + q.id" class="text-base md:text-lg leading-relaxed text-neutral-700 font-medium">{{ q.text }}</p>
-                  <div class="mt-3 grid grid-cols-4 gap-1 md:gap-2"
+                  <p :id="'qtext' + q.id" class="text-base md:text-lg leading-relaxed text-neutral-700 dark:text-darktext font-normal">{{ q.text }}</p>
+                  <div class="mt-2.5 grid grid-cols-4 gap-1.5 md:gap-2"
                     role="group" :aria-labelledby="'qtext' + q.id">
                     <template v-for="opt in options" :key="opt.value">
                       <button @click="setAnswer(q.id, opt.value)"
                         type="button"
                         :aria-pressed="answers[q.id] === opt.value ? 'true' : 'false'"
                         :aria-label="q.id + ' 题：' + opt.label + '，' + opt.value + ' 分'"
-                        class="option-btn py-2 rounded-lg text-sm font-medium border-2 text-center relative"
+                        class="option-btn rounded-lg text-sm font-normal text-center relative"
                         :class="answers[q.id] === opt.value
-                          ? 'border-primary-500 bg-primary-50 text-primary-700 selected'
-                          : 'border-neutral-400 bg-white text-neutral-500 hover:border-primary-400 hover:bg-primary-50/50'">
-                        <span v-if="answers[q.id] === opt.value" aria-hidden="true" class="absolute top-0 right-1 text-primary-600 text-xs">✓</span>
-                        <span class="block text-sm font-semibold text-neutral-700 mb-0.5">{{ opt.label }}</span>
-                        <span class="block text-xs font-medium" :class="answers[q.id] === opt.value ? 'text-primary-600' : 'text-neutral-500'">{{ opt.value }} 分</span>
+                          ? 'border border-primary-500 dark:border-primary-300 bg-primary-50 dark:bg-plumdark text-primary-700 dark:text-primary-300 selected'
+                          : 'border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darksurface text-neutral-700 dark:text-darkmuted hover:border-primary-400 dark:hover:border-primary-300'">
+                        <span v-if="answers[q.id] === opt.value" aria-hidden="true" class="option-check text-primary-600 dark:text-primary-300">✓</span>
+                        <span class="option-label block text-sm font-semibold text-neutral-700 dark:text-darktext mb-0.5">{{ opt.label }}</span>
+                        <span class="option-score block text-xs font-normal" :class="answers[q.id] === opt.value ? 'text-primary-600' : 'text-neutral-600'">{{ opt.value }} 分</span>
                       </button>
                     </template>
                   </div>
@@ -274,20 +365,20 @@
         </section>
 
         <!-- ===== RESULTS SECTION ===== -->
-        <section v-if="allAnswered" id="results" class="bg-white">
+        <section v-if="allAnswered" id="results" class="bg-white dark:bg-darksurface border-y border-neutral-200 dark:border-darkline">
           <div class="max-w-3xl mx-auto px-4 md:px-6 py-6">
-            <h2 class="text-2xl font-bold text-primary-800 mb-4">测试结果</h2>
+            <h2 class="text-2xl font-bold text-primary-800 dark:text-darktext mb-4">测试结果</h2>
             <p v-if="equalScores">各项得分相同，均为 {{ topGifts[0].score }} 分。</p>
-            <div v-else class="space-y-2 text-neutral-700">
+            <div v-else class="space-y-2 text-neutral-700 dark:text-darktext">
               <p>主要恩赐　{{ topGifts.slice(0, 3).map(item => item.name).join('、') }}</p>
               <p>次要恩赐　{{ topGifts.slice(3, 6).map(item => item.name).join('、') }}</p>
             </div>
-            <h3 class="text-lg font-bold text-primary-700 mt-6 mb-3">各项得分（满分 15）</h3>
+            <h3 class="text-lg font-bold text-primary-700 dark:text-primary-300 mt-6 mb-3">各项得分（满分 15）</h3>
             <div class="scores space-y-2 mb-6">
               <div v-for="item in sortedGifts" :key="item.key" class="flex items-center gap-3 text-sm">
-                <span class="w-24 text-neutral-700">{{ item.name }}</span>
-                <div class="flex-1 h-2 bg-neutral-100">
-                  <div class="h-full bg-primary-500" :style="{ width: item.score / 15 * 100 + '%' }"></div>
+                <span class="w-24 text-neutral-700 dark:text-darktext">{{ item.name }}</span>
+                <div class="flex-1 h-2 bg-neutral-100 dark:bg-darkline">
+                  <div class="h-full bg-primary-500 dark:bg-primary-300" :style="{ width: item.score / 15 * 100 + '%' }"></div>
                 </div>
                 <span class="w-6 text-right">{{ item.score }}</span>
               </div>
@@ -295,7 +386,7 @@
 
             <!-- Radar Chart -->
             <div class="mb-6">
-              <h3 class="text-lg font-bold text-primary-700 mb-6 flex items-center gap-2">
+              <h3 class="text-lg font-bold text-primary-700 dark:text-primary-300 mb-6 flex items-center gap-2">
                 恩赐雷达图
               </h3>
               <div class="chart-wrapper">
@@ -303,35 +394,35 @@
               </div>
             </div>
 
-            <h3 class="text-lg font-bold text-primary-700 mb-2">恩赐定义与经文参考</h3>
-            <div v-for="g in definitions" :key="g.key" class="border-b border-neutral-100">
+            <h3 class="text-lg font-bold text-primary-700 dark:text-primary-300 mb-2">恩赐定义与经文参考</h3>
+            <div v-for="g in definitions" :key="g.key" class="border-b border-neutral-100 dark:border-darkline">
               <button @click="toggleDef(g.key)" :aria-expanded="expandedDef === g.key"
-                class="w-full flex justify-between items-center py-3 text-left text-neutral-700">
+                class="w-full flex justify-between items-center py-3 text-left text-neutral-700 dark:text-darktext">
                 {{ g.name }} <span aria-hidden="true">{{ expandedDef === g.key ? '−' : '+' }}</span>
               </button>
-              <div class="def-content pb-4 text-neutral-600" :class="{ open: expandedDef === g.key }">
+              <div class="def-content pb-4 text-neutral-600 dark:text-darkmuted" :class="{ open: expandedDef === g.key }">
                 <p>{{ g.def }}</p>
                 <p class="text-sm mt-2">{{ g.scriptures }}</p>
               </div>
             </div>
             <div class="mt-6">
-              <h3 class="text-lg font-bold text-primary-700 mb-4">事奉反思</h3>
+              <h3 class="text-lg font-bold text-primary-700 dark:text-primary-300 mb-4">事奉反思</h3>
               <div class="space-y-4">
                 <div>
-                  <label for="reflection1" class="block text-sm font-semibold text-neutral-600 mb-2">在基督身体内，你目前担任（正式及非正式）什么事奉？</label>
-                  <textarea id="reflection1" v-model="reflection1" rows="3" class="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none transition resize-none text-sm"></textarea>
+                  <label for="reflection1" class="block text-sm font-semibold text-neutral-600 dark:text-darkmuted mb-2">在基督身体内，你目前担任（正式及非正式）什么事奉？</label>
+                  <textarea id="reflection1" v-model="reflection1" rows="3" class="w-full px-4 py-3 rounded-xl border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darkbg text-neutral-800 dark:text-darktext focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-plumdark outline-none transition resize-none text-sm"></textarea>
                 </div>
                 <div>
-                  <label for="reflection2" class="block text-sm font-semibold text-neutral-600 mb-2">哪项事奉非你恩赐所长？神可能呼召你考虑变换。</label>
-                  <textarea id="reflection2" v-model="reflection2" rows="3" class="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none transition resize-none text-sm"></textarea>
+                  <label for="reflection2" class="block text-sm font-semibold text-neutral-600 dark:text-darkmuted mb-2">哪项事奉非你恩赐所长？神可能呼召你考虑变换。</label>
+                  <textarea id="reflection2" v-model="reflection2" rows="3" class="w-full px-4 py-3 rounded-xl border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darkbg text-neutral-800 dark:text-darktext focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-plumdark outline-none transition resize-none text-sm"></textarea>
                 </div>
                 <div>
-                  <label for="reflection3" class="block text-sm font-semibold text-neutral-600 mb-2">在职业方面，你是专职事奉者，还是带职事奉信徒？</label>
-                  <textarea id="reflection3" v-model="reflection3" rows="2" class="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none transition resize-none text-sm"></textarea>
+                  <label for="reflection3" class="block text-sm font-semibold text-neutral-600 dark:text-darkmuted mb-2">在职业方面，你是专职事奉者，还是带职事奉信徒？</label>
+                  <textarea id="reflection3" v-model="reflection3" rows="2" class="w-full px-4 py-3 rounded-xl border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darkbg text-neutral-800 dark:text-darktext focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-plumdark outline-none transition resize-none text-sm"></textarea>
                 </div>
                 <div>
-                  <label for="reflection4" class="block text-sm font-semibold text-neutral-600 mb-2">考虑了你的恩赐组合和职业，你觉得最合宜的事奉模式是什么？按神给你特殊的恩赐，在基督身体内，最合宜的角色是什么？</label>
-                  <textarea id="reflection4" v-model="reflection4" rows="3" class="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none transition resize-none text-sm"></textarea>
+                  <label for="reflection4" class="block text-sm font-semibold text-neutral-600 dark:text-darkmuted mb-2">考虑了你的恩赐组合和职业，你觉得最合宜的事奉模式是什么？按神给你特殊的恩赐，在基督身体内，最合宜的角色是什么？</label>
+                  <textarea id="reflection4" v-model="reflection4" rows="3" class="w-full px-4 py-3 rounded-xl border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darkbg text-neutral-800 dark:text-darktext focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-plumdark outline-none transition resize-none text-sm"></textarea>
                 </div>
               </div>
             </div>
@@ -339,19 +430,19 @@
         </section>
 
         <section id="exports" class="max-w-3xl mx-auto px-4 md:px-6 py-6">
-          <h2 class="text-lg font-bold text-neutral-700 mb-3">打印或另存为 PDF</h2>
+          <h2 class="text-lg font-bold text-neutral-700 dark:text-darktext mb-3">打印或另存为 PDF</h2>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
-            <button @click="exportFullReport" class="export-btn bg-primary-500 text-white">完整报告</button>
-            <button @click="exportScores" class="export-btn bg-white text-primary-700">得分排名</button>
-            <button @click="exportAnswers" class="export-btn bg-white text-primary-700">作答记录</button>
-            <button @click="exportReflections" class="export-btn bg-white text-primary-700">事奉反思</button>
+            <button type="button" @click="exportFullReport" class="px-3 min-h-[44px] rounded-lg text-sm font-semibold bg-primary-500 hover:bg-primary-600 text-white dark:bg-primary-300 dark:text-darkbg dark:hover:bg-primary-200">完整报告</button>
+            <button type="button" @click="exportScores" class="px-3 min-h-[44px] rounded-lg text-sm font-medium border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darksurface text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-plumdark">得分排名</button>
+            <button type="button" @click="exportAnswers" class="px-3 min-h-[44px] rounded-lg text-sm font-medium border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darksurface text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-plumdark">作答记录</button>
+            <button type="button" @click="exportReflections" class="px-3 min-h-[44px] rounded-lg text-sm font-medium border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darksurface text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-plumdark">事奉反思</button>
           </div>
         </section>
       </main>
     </div>
   </div>
 
-  <!-- ===== CDN SCRIPTS ===== -->
+  <!-- ===== 本地依赖（已下载到 vendor/，无外部 CDN） ===== -->
   <script src="./vendor/vue.global.prod.js">
   </script>
   <script src="./vendor/chart.umd.min.js">
@@ -577,13 +668,13 @@
         + '* { box-sizing: border-box; } '
         + 'body { font-family: "Geist Sans", "Inter", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: #1a1a1a; line-height: 1.7; padding: 20px; margin: 0; } '
         + 'h1 { font-size: 24px; font-weight: 700; margin-bottom: 4px; } '
-        + 'h2 { font-size: 18px; font-weight: 600; margin: 24px 0 12px; border-bottom: 2px solid #a86428; padding-bottom: 4px; color: #6d3d15; } '
-        + 'h3 { font-size: 15px; font-weight: 600; margin: 20px 0 8px; color: #8a4f1d; } '
-        + '.meta { color: #5f4938; font-size: 12px; margin-bottom: 20px; } '
+        + 'h2 { font-size: 18px; font-weight: 600; margin: 24px 0 12px; border-bottom: 2px solid #695386; padding-bottom: 4px; color: #4A385E; } '
+        + 'h3 { font-size: 15px; font-weight: 600; margin: 20px 0 8px; color: #574270; } '
+        + '.meta { color: #625C53; font-size: 12px; margin-bottom: 20px; } '
         + '.print-btn { text-align: center; margin: 20px 0; } '
-        + '.print-btn button { padding: 10px 24px; background: #a86428; color: #fff; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; } '
+        + '.print-btn button { padding: 10px 24px; background: #695386; color: #fff; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; } '
         + 'table { width: 100%; font-variant-numeric: tabular-nums; border-collapse: collapse; margin: 12px 0; font-size: 11pt; } '
-        + 'th { background: #f9e7d2; padding: 8px 10px; text-align: left; font-weight: 600; color: #6d3d15; border: 1px solid #ddd; } '
+        + 'th { background: #F7F3FB; padding: 8px 10px; text-align: left; font-weight: 600; color: #4A385E; border: 1px solid #ddd; } '
         + 'td { padding: 6px 10px; border: 1px solid #e0e0e0; } '
         + 'th:nth-child(n+4), td:nth-child(n+4) { text-align: right; white-space: nowrap; } '
         + '@media screen and (max-width: 520px) { body { padding: 12px; } th, td { padding: 6px 4px; } } '
@@ -592,9 +683,9 @@
         + '.radar-img { max-width: min(400px, 100%); display: block; margin: 16px auto; } '
         + '.qa-item { margin: 4px 0; padding: 5px 8px; border-bottom: 1px solid #f0f0f0; font-size: 10.5pt; } '
         + '.qa-item .q-text { color: #333; } '
-        + '.qa-item .a-text { color: #8a4f1d; font-weight: 600; } '
+        + '.qa-item .a-text { color: #574270; font-weight: 600; } '
         + '.reflection-item { margin: 12px 0; } '
-        + '.reflection-item .label { font-weight: 600; color: #6d3d15; margin-bottom: 4px; } '
+        + '.reflection-item .label { font-weight: 600; color: #4A385E; margin-bottom: 4px; } '
         + '.reflection-item .answer { background: #f9f9f9; padding: 10px 14px; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }';
     }
 
@@ -638,7 +729,7 @@
     }
 
     // ===================== VUE APP =====================
-    const { createApp, ref, computed, watch, nextTick } = Vue;
+    const { createApp, ref, computed, watch, nextTick, onMounted, onUnmounted } = Vue;
 
     const app = createApp({
       setup() {
@@ -647,6 +738,10 @@
         const canResume = ref(false);
         const showJumpModal = ref(false);
         const showScorePreview = ref(false);
+        const showMoreMenu = ref(false);
+        const moreWrap = ref(null);
+        const moreTrigger = ref(null);
+        const moreMenu = ref(null);
         const storageError = ref('');
         const expandedDef = ref(null);
         const focusedQuestion = ref(null);
@@ -762,28 +857,120 @@
           return topGifts.value.map((item, index) => ({ ...item, rank: index + 1 }));
         });
 
-        let opener;
+        let opener = null;
         watch([showJumpModal, showScorePreview], async ([jump, score]) => {
-          if (jump || score) opener = document.activeElement;
-          await nextTick();
-          if (jump || score) document.querySelector('[role="dialog"] button')?.focus();
-          else opener?.focus({ preventScroll: true });
-        });
-        document.addEventListener('keydown', event => {
-          const dialog = document.querySelector('[role="dialog"]');
-          if (!dialog) return;
-          if (event.key === 'Tab') {
-            const buttons = dialog.querySelectorAll('button');
-            const first = buttons[0];
-            const last = buttons[buttons.length - 1];
-            if (document.activeElement === (event.shiftKey ? first : last)) {
-              event.preventDefault();
-              (event.shiftKey ? last : first).focus();
-            }
+          if (jump || score) {
+            opener = document.activeElement;
+            await nextTick();
+            document.querySelector('[role="dialog"] button')?.focus();
+            return;
           }
-          if (event.key !== 'Escape') return;
-          showJumpModal.value = false;
-          showScorePreview.value = false;
+          const target = opener;
+          opener = null;
+          await nextTick();
+          target?.focus({ preventScroll: true });
+        });
+        function onGlobalKeydown(event) {
+          const dialog = document.querySelector('[role="dialog"]');
+          if (dialog) {
+            if (event.key === 'Tab') {
+              const buttons = dialog.querySelectorAll('button:not(:disabled)');
+              const first = buttons[0];
+              const last = buttons[buttons.length - 1];
+              if (document.activeElement === (event.shiftKey ? first : last)) {
+                event.preventDefault();
+                (event.shiftKey ? last : first).focus();
+              }
+              return;
+            }
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              showJumpModal.value = false;
+              showScorePreview.value = false;
+            }
+            return;
+          }
+          if (!showMoreMenu.value) return;
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            closeMoreMenu(true);
+          }
+        }
+
+        // ===== 「更多」菜单：点击外部 / Escape / Tab 离开 / 选中动作后关闭并归还焦点 =====
+        function menuItems() {
+          return moreMenu.value ? Array.from(moreMenu.value.querySelectorAll('[role="menuitem"]:not(:disabled)')) : [];
+        }
+        async function openMoreMenu(index) {
+          showMoreMenu.value = true;
+          await nextTick();
+          const items = menuItems();
+          if (items.length) items[index === -1 ? items.length - 1 : index].focus();
+        }
+        function toggleMoreMenu() {
+          if (showMoreMenu.value) closeMoreMenu(true);
+          else openMoreMenu(0);
+        }
+        function closeMoreMenu(restoreFocus) {
+          if (!showMoreMenu.value) return;
+          showMoreMenu.value = false;
+          if (restoreFocus) nextTick(() => moreTrigger.value?.focus({ preventScroll: true }));
+        }
+        function nextFocusableAfter(anchor) {
+          if (!anchor) return null;
+          return Array.from(document.querySelectorAll('a[href], button:not(:disabled), textarea:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])'))
+            .find(el => !moreWrap.value?.contains(el)
+              && !el.closest('[inert]')
+              && el.getClientRects().length > 0
+              && (anchor.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) || null;
+        }
+        function onMoreMenuKeydown(event) {
+          const items = menuItems();
+          const idx = items.indexOf(document.activeElement);
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            if (!items.length) return;
+            const step = event.key === 'ArrowDown' ? 1 : -1;
+            items[(idx + step + items.length) % items.length].focus();
+          } else if (event.key === 'Home' || event.key === 'End') {
+            event.preventDefault();
+            items[event.key === 'Home' ? 0 : items.length - 1]?.focus();
+          } else if (event.key === 'Tab') {
+            // v-if 移除当前菜单项后浏览器默认 Tab 会退回 body，先阻止默认行为并在关闭后手动落位
+            event.preventDefault();
+            const target = event.shiftKey ? moreTrigger.value : nextFocusableAfter(moreWrap.value);
+            closeMoreMenu(false);
+            nextTick(() => (target || moreTrigger.value)?.focus({ preventScroll: true }));
+          }
+        }
+        function onMoreExport(fn) {
+          closeMoreMenu(false);
+          fn();
+          nextTick(() => moreTrigger.value?.focus({ preventScroll: true }));
+        }
+        function onMoreReset() {
+          closeMoreMenu(true);
+          resetAll();
+        }
+        function onDocumentPointerdown(event) {
+          if (showMoreMenu.value && moreWrap.value && !moreWrap.value.contains(event.target)) {
+            closeMoreMenu(false);
+          }
+        }
+        function onDocumentFocusin(event) {
+          if (showMoreMenu.value && moreWrap.value && !moreWrap.value.contains(event.target)) {
+            closeMoreMenu(false);
+          }
+        }
+        onMounted(() => {
+          document.addEventListener('keydown', onGlobalKeydown);
+          document.addEventListener('pointerdown', onDocumentPointerdown);
+          document.addEventListener('focusin', onDocumentFocusin);
+        });
+        onUnmounted(() => {
+          document.removeEventListener('keydown', onGlobalKeydown);
+          document.removeEventListener('pointerdown', onDocumentPointerdown);
+          document.removeEventListener('focusin', onDocumentFocusin);
         });
 
         watch([answers, isDark], async () => {
@@ -834,9 +1021,10 @@
           const labels = CATEGORIES.map(c => c.name);
           const data = CATEGORIES.map(c => getCategoryScore(c.key));
 
-          // 网格/标签随主题：浅色用暖褐灰，深色用暖亮褐，避免冷调 slate 混进暖色系
-          const gridColor = isDark.value ? 'rgba(201, 130, 63, 0.22)' : 'rgba(154, 127, 103, 0.28)';
-          const labelColor = isDark.value ? '#dcb98e' : '#5a4230';
+          // 网格/标签与数据线随主题使用本工具梅紫色，保证深浅底上均可读
+          const gridColor = isDark.value ? 'rgba(191, 168, 222, 0.22)' : 'rgba(105, 83, 134, 0.22)';
+          const labelColor = isDark.value ? '#BFA8DE' : '#574270';
+          const lineColor = isDark.value ? '#BFA8DE' : '#695386';
 
           radarChartInstance = new Chart(ctx, {
             type: 'radar',
@@ -845,15 +1033,15 @@
               datasets: [{
                 label: '恩赐得分',
                 data: data,
-                backgroundColor: 'rgba(201, 130, 63, 0.10)',
-                borderColor: 'rgba(168, 100, 40, 0.85)',
+                backgroundColor: isDark.value ? 'rgba(191, 168, 222, 0.16)' : 'rgba(105, 83, 134, 0.12)',
+                borderColor: lineColor,
                 borderWidth: 2,
-                pointBackgroundColor: 'rgba(168, 100, 40, 0.95)',
-                pointBorderColor: isDark.value ? '#241c15' : '#fff',
+                pointBackgroundColor: lineColor,
+                pointBorderColor: isDark.value ? '#1b1713' : '#FFFEFB',
                 pointBorderWidth: 2,
                 pointRadius: 4,
                 pointHoverRadius: 8,
-                pointHoverBackgroundColor: '#c9823f'
+                pointHoverBackgroundColor: lineColor
               }]
             },
             options: {
@@ -934,7 +1122,7 @@
               qaHtml += '<div class="qa-item"><span class="q-text"><strong>' + q.id + '.</strong> ' + q.text + '</span><span class="a-text"> → ' + getOptionLabel(answersData[q.id]) + '</span></div>';
             }
           });
-          if (!qaHtml) qaHtml = '<p style="color:#5f4938">暂无作答记录</p>';
+          if (!qaHtml) qaHtml = '<p style="color:#625C53">暂无作答记录</p>';
 
           // Scores table
           const scoresHtml = buildCategoryScoreTable(sorted);
@@ -947,7 +1135,7 @@
               refHtml += '<div class="reflection-item"><div class="label">' + r.label + '</div><div class="answer">' + htmlEscape(r.val) + '</div></div>';
             }
           });
-          if (!refHtml) refHtml = '<p style="color:#5f4938">（未填写反思内容）</p>';
+          if (!refHtml) refHtml = '<p style="color:#625C53">（未填写反思内容）</p>';
 
           // Radar image
           var radarData = getRadarImageData();
@@ -1020,6 +1208,16 @@
           canResume,
           showJumpModal,
           showScorePreview,
+          showMoreMenu,
+          moreWrap,
+          moreTrigger,
+          moreMenu,
+          toggleMoreMenu,
+          openMoreMenu,
+          closeMoreMenu,
+          onMoreMenuKeydown,
+          onMoreExport,
+          onMoreReset,
           storageError,
           focusedQuestion,
           reflection1, reflection2, reflection3, reflection4,

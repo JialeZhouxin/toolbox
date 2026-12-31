@@ -12,6 +12,7 @@ import {
 import {
   exportOneForm,
   getAnswer,
+  isAnswered,
   setAnswer,
 } from "./form-logic.js";
 import { viewParams, setViewParam, loadForm, offlineHref, rewireHomeLinks, isOfflinePack } from "./data-loader.js";
@@ -51,6 +52,8 @@ async function loadCatalogForm(formId) {
   return loadForm(formId);
 }
 
+let docChapterMenuWired = false;
+
 async function main() {
   rewireHomeLinks();
   const { form: formId, person } = qs();
@@ -72,9 +75,10 @@ async function main() {
   const defaultLikertLabels =
     bank.scale?.labels || ["非常同意", "同意", "中立", "不同意", "非常不同意"];
 
-  $("title").textContent = `${meta.short || meta.title}（${
-    state.people[person].displayName || (person === "a" ? "丈夫" : "妻子")
-  }）`;
+  const fullTitle = () =>
+    `${meta.short || meta.title}（${state.people[person].displayName || (person === "a" ? "丈夫" : "妻子")}）`;
+  $("title").textContent = fullTitle();
+  document.title = `${fullTitle()} · 婚前辅导`;
   $("link-compare").href = offlineHref("compare", { form: formId });
   $("link-compare").hidden = meta.compare === false;
 
@@ -91,7 +95,8 @@ async function main() {
     }
     nameInput.value = r.name;
     state.people[person].displayName = r.name;
-    $("title").textContent = `${meta.short || meta.title}（${r.name}）`;
+    $("title").textContent = fullTitle();
+    document.title = `${fullTitle()} · 婚前辅导`;
     $("btn-export-form").textContent = `导出本表（${r.name}）`;
   });
   $("btn-export-form").textContent = `导出本表（${whoLabel()}）`;
@@ -137,41 +142,90 @@ async function main() {
     showError(r.ok ? "" : r.message);
   };
 
-  const chapterDone = (ch) => {
+  const chapterCounts = (ch) => {
     let done = 0;
     for (const it of ch.items) {
-      const v = getAnswer(state, person, it.id);
-      if (it.type === "likert" || it.type === "choice") {
-        if (Number.isInteger(v) && v >= 1 && v <= 5) done++;
-      } else if (typeof v === "string" && v.trim()) done++;
+      if (isAnswered(it, getAnswer(state, person, it.id))) done++;
     }
-    return `${done}/${ch.items.length}`;
+    return { done, total: ch.items.length };
+  };
+
+  const syncChapterProgressUI = () => {
+    const ch = bank.chapters[chapterIndex];
+    const cur = chapterCounts(ch);
+    $("chapter-progress").textContent = `本章 ${cur.done}/${cur.total}`;
+    const nav = $("chapters-nav");
+    $("chapter-menu-current").textContent =
+      `${chapterIndex + 1}/${bank.chapters.length}`;
+    const curItem = nav.querySelector(`[data-chapter-index="${chapterIndex}"]`);
+    if (curItem) {
+      const p = curItem.querySelector(".chapter-item-progress");
+      if (p) p.textContent = `${cur.done}/${cur.total}`;
+    }
+  };
+
+  const goToChapter = (idx, focusMode = "summary") => {
+    if (idx < 0 || idx >= bank.chapters.length) return;
+    chapterIndex = idx;
+    const nav = $("chapters-nav");
+    nav.open = false;
+    render();
+    if (focusMode === "summary") {
+      $("chapter-menu-summary").focus({ preventScroll: true });
+    } else {
+      $("chapter-title").focus({ preventScroll: true });
+      $("chapter-title").scrollIntoView({ block: "start" });
+    }
   };
 
   const renderNav = () => {
     const nav = $("chapters-nav");
-    nav.innerHTML = "";
+    const list = $("chapter-menu-list");
+    list.innerHTML = "";
     nav.hidden = bank.chapters.length < 2;
     bank.chapters.forEach((ch, idx) => {
+      const { done, total } = chapterCounts(ch);
+      const li = document.createElement("li");
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = `${idx + 1}`;
-      b.title = ch.title;
-      b.setAttribute("aria-label", `第 ${idx + 1} 章 ${ch.title}`);
+      b.className = "chapter-item";
+      b.dataset.chapterIndex = String(idx);
+      b.setAttribute("aria-label", `第 ${idx + 1} 章：${ch.title}，已答 ${done}/${total}`);
       if (idx === chapterIndex) {
         b.classList.add("active");
         b.setAttribute("aria-current", "step");
       }
-      b.addEventListener("click", () => {
-        chapterIndex = idx;
-        render();
-        $("chapters-nav").children[idx].focus({ preventScroll: true });
-      });
-      nav.appendChild(b);
+      const label = document.createElement("span");
+      label.className = "chapter-item-title";
+      label.textContent = `${idx + 1}. ${ch.title}`;
+      const prog = document.createElement("span");
+      prog.className = "chapter-item-progress";
+      prog.textContent = `${done}/${total}`;
+      b.append(label, prog);
+      b.addEventListener("click", () => goToChapter(idx));
+      li.appendChild(b);
+      list.appendChild(li);
     });
+    syncChapterProgressUI();
   };
 
-  const renderChoiceOrLikert = (it, div) => {
+  const nav = $("chapters-nav");
+  nav.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape" || !nav.open) return;
+    ev.preventDefault();
+    nav.open = false;
+    $("chapter-menu-summary").focus();
+  });
+  if (!docChapterMenuWired) {
+    docChapterMenuWired = true;
+    document.addEventListener("click", (ev) => {
+      for (const menu of document.querySelectorAll(".chapter-menu[open]")) {
+        if (!menu.contains(ev.target)) menu.open = false;
+      }
+    });
+  }
+
+  const renderChoiceOrLikert = (it, div, ch) => {
     const scale = document.createElement("div");
     scale.className = "scale";
     scale.setAttribute("role", "group");
@@ -211,7 +265,7 @@ async function main() {
           option.classList.toggle("selected", option === btn);
           option.setAttribute("aria-pressed", String(option === btn));
         }
-        $("chapter-progress").textContent = `本章 ${chapterDone(bank.chapters[chapterIndex])}`;
+        syncChapterProgressUI();
       });
       scale.appendChild(btn);
     }
@@ -221,7 +275,7 @@ async function main() {
   const renderItems = () => {
     const ch = bank.chapters[chapterIndex];
     $("chapter-title").textContent = ch.title;
-    $("chapter-progress").textContent = `本章 ${chapterDone(ch)}`;
+    syncChapterProgressUI();
     const box = $("items");
     box.innerHTML = "";
     for (const it of ch.items) {
@@ -233,7 +287,7 @@ async function main() {
       prompt.textContent = it.prompt;
       div.appendChild(prompt);
       if (it.type === "likert" || it.type === "choice") {
-        renderChoiceOrLikert(it, div);
+        renderChoiceOrLikert(it, div, ch);
       } else {
         const ta = document.createElement("textarea");
         ta.setAttribute("aria-labelledby", prompt.id);
@@ -241,7 +295,7 @@ async function main() {
         ta.addEventListener("input", () => {
           state = setAnswer(state, person, it.id, ta.value, "open");
           persist();
-          $("chapter-progress").textContent = `本章 ${chapterDone(ch)}`;
+          syncChapterProgressUI();
         });
         div.appendChild(ta);
       }
@@ -263,11 +317,7 @@ async function main() {
   };
 
   $("prev").addEventListener("click", () => {
-    if (chapterIndex > 0) {
-      chapterIndex--;
-      render();
-      $("chapter-title").focus();
-    }
+    if (chapterIndex > 0) goToChapter(chapterIndex - 1, "title");
   });
   $("next").addEventListener("click", () => {
     if (chapterIndex >= bank.chapters.length - 1) {
@@ -275,9 +325,7 @@ async function main() {
       else location.href = offlineHref("compare", { form: formId });
       return;
     }
-    chapterIndex++;
-    render();
-    $("chapter-title").focus();
+    goToChapter(chapterIndex + 1, "title");
   });
 
   render();

@@ -7,14 +7,14 @@
  */
 
 import {
-  applyImport as applyImportCore,
+  applyImport,
   clone,
   describeImport,
   emptyFormState,
   emptyPerson,
   emptyRoot,
   importConflict,
-  parseImport as parseImportCore,
+  parseImport,
   personHasAnswers,
   rootNames,
   serializeRoot,
@@ -33,6 +33,7 @@ export const ROOT_KEY = "premarital.forms.v2";
 export const LEGACY_KEY = "premarital.assessment.v1";
 
 export {
+  applyImport,
   describeImport,
   emptyFormState,
   emptyPerson,
@@ -41,6 +42,7 @@ export {
   exportOneForm,
   getAnswer,
   importConflict,
+  parseImport,
   personHasAnswers,
   progress,
   rootNames,
@@ -167,13 +169,4 @@ export function setPersonName(person, name) {
   }
   const r = saveRoot(root);
   return r.ok ? { ok: true, name: clean } : r;
-}
-
-export function parseImport(text) {
-  return parseImportCore(text);
-}
-
-/** Default mode=merge：双机各自填写后合并，空身份不覆盖本地。 */
-export function applyImport(root, parsed, formIdFilter = null, mode = "merge") {
-  return applyImportCore(root, parsed, formIdFilter, mode);
 }
