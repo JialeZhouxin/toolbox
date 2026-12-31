@@ -111,15 +111,6 @@ def build() -> Path:
     # 首屏防闪脚本引用 localStorage 里的主题键，单文件包里保留即可；
     # 但它的 data-theme 初值会被内联脚本覆盖，无需特殊处理。
 
-    banner = """
-    <div class="container" style="padding-bottom:0">
-      <div style="background:#e8f0ff;border:1px solid #b7c9ef;color:#1e2f5c;padding:10px 12px;border-radius:12px;margin:12px 0 0;font-size:14px;">
-        离线单文件包：可直接双击打开，无需联网。对话历史仍只保存在本机浏览器。
-      </div>
-    </div>
-"""
-    html = re.sub(r"<body>\s*", "<body>\n" + banner, html, count=1)
-
     # remove back-to-toolbox link (pointless in a standalone file)
     # 注意：链接上现在带 class="back-link"，属性顺序不再固定，所以要容忍任意属性
     html = re.sub(
@@ -143,7 +134,7 @@ def build() -> Path:
         html = html.replace(
             '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
             '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
-            '    <meta name="theme-color" content="#c27a3a">',
+            '    <meta name="theme-color" content="#a86428">',
         )
 
     OUT.write_text(html, encoding="utf-8")

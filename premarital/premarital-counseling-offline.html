@@ -3,53 +3,84 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#2f5d50" />
+  <meta name="theme-color" content="#a86428" />
   <title>婚前辅导表单（离线包）</title>
   <style>
 /* ============================================================
-   共享主题：暖色调 + 夜间模式
+   共享主题：暖纸与深色模式
    所有工具页面统一引用：<link rel="stylesheet" href="../shared/theme.css">
    （根聚合首页用 href="./shared/theme.css"）
+
+   这是全站唯一的共享设计层：颜色、字体、间距、圆角、控件高度
+   与基础交互状态都从这里取，工具页面只写自己的布局。
    ============================================================ */
 
-/* ---- 基础变量（全工具共用调色板） ---- */
+/* ---- 基础变量（全工具共用） ---- */
 :root {
-    --bg-main: #f6ecdf;
-    --bg-secondary: #efe1cd;
-    --paper: #fff9f1;
-    --paper-strong: #fff5e8;
-    --text-primary: #3d2c1f;
-    --text-secondary: #715740;
-    --text-muted: #9a7f67;
-    --accent: #c27a3a;
-    --accent-strong: #a86428;
-    --accent-soft: #e7c6a2;
-    --line: #e4ccb0;
-    --success: #357a4c;
-    --danger: #a54a2a;
-    --shadow-soft: 0 10px 30px rgba(95, 60, 25, 0.12);
-    --shadow-card: 0 16px 34px rgba(95, 60, 25, 0.16);
-    --radius-xl: 26px;
-    --radius-lg: 18px;
-    --radius-md: 12px;
+    --bg-main: #f7f0e6;
+    --bg-secondary: #efe5d7;
+    --paper: #fffdf9;
+    --paper-strong: #f8f1e7;
+    --text-primary: #302318;
+    --text-secondary: #5f4938;
+    --text-muted: #725b48;
+    --accent: #95541f;
+    --accent-strong: #864a1a;
+    --accent-soft: #ecd9c3;
+    --line: #e2d3c1;
+    --line-strong: #cdb9a2;
+    --success: #2f6f48;
+    --danger: #a24028;
+    --input-bg: #fffdf9;
+    --surface-hover: #f3e9dc;
+    --selected-text: #ffffff;
+
+    --shadow-soft: 0 1px 2px rgba(56, 38, 20, 0.05);
+    --shadow-card: 0 12px 32px rgba(56, 38, 20, 0.12);
+
+    --radius-xl: 16px;
+    --radius-lg: 14px;
+    --radius-md: 10px;
+    --radius-sm: 6px;
+    --radius-pill: 999px;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --control-height: 44px;
+
+    --font-sans: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --font-serif: 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'STSong', serif;
+    --focus-ring: #8a4e1c;
 }
 
-/* ---- 夜间模式变量 ---- */
+/* ---- 深色模式变量 ---- */
 :root[data-theme='dark'] {
-    --bg-main: #1f1b17;
-    --bg-secondary: #2b241e;
-    --paper: #2f2821;
-    --paper-strong: #3a3027;
-    --text-primary: #f5e9d9;
-    --text-secondary: #e3ccb2;
-    --text-muted: #c1a88d;
-    --accent: #d69a5c;
-    --accent-strong: #ba7e40;
-    --accent-soft: #8a6a45;
-    --line: #5a4a3a;
+    color-scheme: dark;
+    --bg-main: #1b1713;
+    --bg-secondary: #241f1a;
+    --paper: #262019;
+    --paper-strong: #2e2620;
+    --text-primary: #f2e7d8;
+    --text-secondary: #d9c5ae;
+    --text-muted: #b09a84;
+    --accent: #d79b5f;
+    --accent-strong: #c2854a;
+    --accent-soft: #5a4634;
+    --line: #3e342b;
+    --line-strong: #5b4a3b;
     --success: #79b489;
     --danger: #d37f63;
-    --shadow-soft: 0 12px 30px rgba(0, 0, 0, 0.3);
+    --input-bg: #211b16;
+    --surface-hover: #31281f;
+    --selected-text: #1b1713;
+    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-card: 0 16px 40px rgba(0, 0, 0, 0.45);
+    --focus-ring: #e2b27e;
 }
 
 /* ---- 别名（premarital 短变量名 → 共享名） ---- */
@@ -63,287 +94,1036 @@
 }
 
 /* ---- 全局 reset ---- */
-* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+    display: none !important;
+}
 
 /* ---- 基础排版 ---- */
 body {
-    font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+    font-family: var(--font-sans);
     color: var(--text-primary);
-    line-height: 1.55;
-    transition: background 0.26s ease, color 0.2s ease;
+    background: var(--bg-main);
+    line-height: 1.6;
+    transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* ---- 共享组件：夜间模式适配 ---- */
-:root[data-theme='dark'] header h1 { color: #f7e8d5; }
-:root[data-theme='dark'] .btn-secondary {
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
+}
+
+button {
+    color: inherit;
+}
+
+:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* ---- 共享顶栏与页头 ----
+   所有工具页用同一套结构：
+   <div class="topbar"><a class="back-link">← 工具箱</a><div class="topbar-actions">…</div></div>
+   <header class="page-head"><h1>…</h1></header>                */
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+}
+
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+}
+
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-height);
+    padding: 0 var(--space-2);
+    margin-left: calc(var(--space-2) * -1);
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    text-decoration: none;
+    border-radius: var(--radius-md);
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.back-link:hover {
+    color: var(--accent-strong);
+    background: var(--surface-hover);
+}
+
+.page-head {
+    margin-bottom: var(--space-5);
+}
+
+.page-head h1 {
+    font-family: var(--font-serif);
+    font-size: clamp(1.65rem, 2.6vw, 2rem);
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.01em;
+    color: var(--text-primary);
+}
+
+/* 仅用于需要视觉隐藏但保留给读屏的文本 */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* ---- 共享控件：尺寸、描边、状态 ---- */
+.theme-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.theme-toggle-btn:hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+    border-color: var(--line-strong);
+}
+
+.theme-toggle-btn[aria-pressed='true'] {
+    background: var(--accent-soft);
+    border-color: var(--accent-soft);
+    color: var(--text-primary);
+}
+
+/* ---- 共享按钮 ---- */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: var(--control-height);
+    padding: 0 var(--space-5);
+    border: 1px solid var(--accent-strong);
+    border-radius: var(--radius-md);
+    background: var(--accent);
+    color: #ffffff;
+    font-family: var(--font-sans);
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn:hover {
+    background: var(--accent-strong);
+    border-color: var(--accent-strong);
+}
+
+.btn:active {
+    background: var(--accent-strong);
+}
+
+.btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.btn-secondary,
+.btn.ghost {
+    background: transparent;
+    color: var(--text-primary);
+    border-color: var(--line-strong);
+}
+
+.btn-secondary:hover,
+.btn.ghost:hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+    border-color: var(--line-strong);
+}
+
+.btn.ghost {
+    border-color: transparent;
+    color: var(--text-secondary);
+    font-weight: 500;
+    padding-inline: var(--space-3);
+}
+
+:root[data-theme='dark'] .btn {
+    color: #1b1713;
+}
+
+:root[data-theme='dark'] .btn-secondary,
+:root[data-theme='dark'] .btn.ghost {
+    color: var(--text-primary);
+}
+
+/* ---- 共享筛选按钮 ---- */
+.filter-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.filter-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.88rem;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.filter-btn:hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+}
+
+.filter-btn.active,
+.filter-btn[aria-pressed='true'] {
+    background: var(--paper);
+    border-color: var(--accent-strong);
+    color: var(--accent-strong);
+    box-shadow: inset 0 0 0 1px var(--accent-strong);
+}
+
+.empty-state {
+    color: var(--text-secondary);
+    text-align: center;
+    padding: var(--space-4) 0;
+}
+
+/* 心语与经文共用记录、编辑和分享 */
+.history-section { margin-top: 32px; overflow-wrap: anywhere; }
+.history-section h3, .history-header-actions, .history-item-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+.history-header-actions, .history-section button { font: 500 .9375rem/1.4 var(--font-sans); }
+.history-item { padding-block: var(--space-4); }
+.history-item { border-top: 1px solid var(--line); }
+.history-item .question { font-weight: 600; margin-block: var(--space-2); }
+.history-item .answer, .share-preview .answer { white-space: pre-wrap; }
+.history-item .timestamp, .empty-state { font-size: .875rem; color: var(--text-secondary); }
+.card-app #clearHistoryBtn, .delete-btn { color: var(--danger); }
+.card-app #confirmOkBtn { background: var(--danger); border-color: transparent; }
+.modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgb(26 20 16 / 45%);
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
+    padding: var(--space-4);
+}
+.modal.active { display: flex; }
+body:has(.modal.active) { overflow: hidden; }
+.modal-content {
+    background: var(--paper);
+    border-radius: var(--radius-lg);
+    width: min(540px, 100%);
+    padding: clamp(16px, 4vw, 24px);
+    max-height: 90dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+}
+.modal-content h3, .modal-subtitle, .share-preview { margin-bottom: var(--space-4); }
+.modal-subtitle, .share-preview .answer { color: var(--text-secondary); }
+.modal-content textarea {
+    width: 100%;
+    min-height: 140px;
+    border: 1px solid var(--text-muted);
+    border-radius: var(--radius-md);
     background: var(--paper-strong);
-    color: #ecd2b5;
-    border-color: #6a523b;
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.25);
+    padding: var(--space-3);
+    resize: vertical;
+    margin-bottom: var(--space-3);
+}
+.modal-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.share-preview .question { font: 500 1.125rem/1.65 var(--font-serif); margin-bottom: var(--space-2); }
+#toastContainer {
+    position: fixed;
+    right: var(--space-4);
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    display: grid;
+    gap: var(--space-2);
+    z-index: 1200;
+    pointer-events: none;
+}
+.toast {
+    max-width: min(88vw, 320px);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    padding: var(--space-3);
+    box-shadow: var(--shadow-soft);
+    transition: opacity .18s;
+}
+.toast-with-action { pointer-events: auto; display: flex; align-items: center; gap: var(--space-2); }
+.toast-error { color: var(--danger); border-color: currentColor; }
+.toast-success { border-color: var(--success); }
+.toast-hide { opacity: 0; pointer-events: none; }
+
+/* 题卡与经文 */
+.card-app {
+    padding: var(--space-6) var(--space-5) calc(32px + env(safe-area-inset-bottom));
+}
+.card-app .container { max-width: 880px; margin: auto; }
+.back-link { white-space: nowrap; }
+.card-app .progress, .card-progress {
+    margin-block: var(--space-4) var(--space-2);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    font-size: .875rem;
+}
+.card-container {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 232px;
+    padding: var(--space-8);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xl);
+    overflow-wrap: anywhere;
+}
+.card-content, .card-question, .card-container .question {
+    font: 500 clamp(1.25rem, 2.4vw, 1.625rem)/1.65 var(--font-serif);
+    text-wrap: pretty;
+}
+.card-source { margin-top: var(--space-2); font-size: .9375rem; color: var(--text-muted); }
+.card-hint { margin-top: var(--space-4); color: var(--text-secondary); }
+.controls, .daily-card-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+}
+.filter-buttons + .filter-buttons { margin-top: var(--space-2); }
+@media (max-width: 600px) {
+    .card-app { padding: var(--space-3) var(--space-3) calc(24px + env(safe-area-inset-bottom)); }
+    .topbar { margin-bottom: var(--space-3); gap: var(--space-2); }
+    .topbar-actions, .filter-buttons { gap: var(--space-1); }
+    .filter-btn { font-size: .875rem; padding-inline: var(--space-2); }
+    .card-container { min-height: 208px; padding: var(--space-5); }
+    .controls .btn, .daily-card-actions .btn { padding-inline: var(--space-3); }
 }
 
+/* 婚前辅导：多页表单与对照。颜色、字体、间距、按钮来自 ../shared/theme.css */
 
-/* 工具专属变量（基础调色板与夜间模式见 ../shared/theme.css） */
 :root {
-  --input: #fffbf6;
-  --match: #d9f2e3;
-  --near: #fff3cd;
-  --far: #f8d7da;
-  --missing: #efe9e0;
+  --match: #e3f1e7;
+  --near: #f7eccd;
+  --far: #f6dede;
+  --missing: #eee8df;
 }
+
 :root[data-theme='dark'] {
-  --input: #2b221a;
-  --match: #23402f;
-  --near: #40381f;
-  --far: #452a26;
-  --missing: #383028;
+  --match: #223a2c;
+  --near: #3d331b;
+  --far: #432826;
+  --missing: #322b24;
 }
 
 body {
-  margin: 0;
-  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  background:
-    radial-gradient(circle at 12% 14%, rgba(255, 240, 220, 0.9) 0%, rgba(255, 240, 220, 0) 36%),
-    radial-gradient(circle at 86% 18%, rgba(244, 216, 183, 0.75) 0%, rgba(244, 216, 183, 0) 34%),
-    linear-gradient(160deg, var(--bg) 0%, var(--bg2) 100%);
-  /* 背景画在 body 上，内容比视口矮时下方会露白出现接缝，撑满视口 */
   min-height: 100vh;
   min-height: 100dvh;
-  color: var(--text);
-  line-height: 1.5;
-  transition: background 0.26s ease, color 0.2s ease;
 }
-a { color: var(--accent); }
-.wrap { max-width: 920px; margin: 0 auto; padding: 16px; }
 
-/* ---- 顶栏：品牌+主题一行，导航一行（任何宽度都不塔） ---- */
-.top {
-  display: flex; flex-direction: column; gap: 8px;
+.wrap {
+  max-width: 1000px;
+  overflow-wrap: anywhere;
+  margin: 0 auto;
+  padding: 20px 20px calc(36px + env(safe-area-inset-bottom));
+}
+
+.wrap > .topbar {
   margin-bottom: 12px;
 }
-.top-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-}
-.top h1 { margin: 0; min-width: 0; }
-.top nav { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
-.top nav a {
-  display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px;
-  border-radius: 999px; font-size: 14px; text-decoration: none;
-}
-.top nav a:hover { background: rgba(194, 122, 58, 0.1); }
-/* 回工具箱：比工具内导航弱一档 */
-.top nav a.back-link { color: var(--muted); padding-left: 0; }
-.top nav a.back-link:hover { color: var(--accent-strong); background: none; }
 
-/* 主题按钮：宽屏显文字，窄屏只显图标；图标/文案由 data-theme 决定 */
-.theme-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 44px; padding: 10px 14px; font-size: 14px; flex: none;
-}
-.theme-icon { font-size: 18px; line-height: 1; }
-/* 当前是暖色 → 按钮提示「切到夜间」显 🌙；当前夜间 → 显 ☀️ */
-.theme-icon::before { content: "🌙"; }
-:root[data-theme='dark'] .theme-icon::before { content: "☀️"; }
-.theme-text::after { content: "夜间护眼"; }
-:root[data-theme='dark'] .theme-text::after { content: "暖色模式"; }
-@media (max-width: 700px) {
-  .theme-btn { padding: 10px; min-width: 44px; }
-  .theme-text { display: none; }
+/* ---- 页头 ---- */
+.page-head {
+  margin-bottom: 10px;
 }
 
-/* ---- 操作区分层：主操作行 + 工具行（幽灵按钮） ---- */
-.actions { display: flex; flex-direction: column; gap: 6px; }
-.actions-main { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.actions-tools {
-  display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+.fill-head,
+.compare-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
 }
 
-.note {
-  background: #fff3e0; border: 1px solid #e8cfa8;
-  padding: 10px 12px; border-radius: 8px; color: #7a5a2e;
-  margin-bottom: 16px; font-size: 14px;
+.subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
+
+.subnav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  text-decoration: none;
+}
+
+.subnav a:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.topbar .theme-btn {
+  flex: none;
+}
+
+.error {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  color: var(--danger);
+  font-size: 0.9rem;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* ---- 首页：称呼与全量导入导出 ---- */
+.names-bar {
+  margin-bottom: 8px;
+}
+
+#names {
+  gap: 8px 14px;
+}
+
+#names label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+}
+
+#names input,
+.inline-field input {
+  width: 8.5em;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.92rem;
+}
+
+#names .btn {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 0.88rem;
+}
+
+.data-panel {
+  margin-bottom: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.data-panel summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.data-panel summary::-webkit-details-marker {
+  display: none;
+}
+
+.data-panel summary::after {
+  content: "+";
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.data-panel[open] summary::after {
+  content: "−";
+}
+
+.data-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+}
+
+.data-panel-body .btn {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 0.88rem;
+}
+
+/* ---- 表单目录：一行一张表，不再堆 7 张卡片 ---- */
+.form-progress, .compare-row, .progress, .summary {
+  font-variant-numeric: tabular-nums;
+}
+
+.form-list {
+  border-top: 1px solid var(--line);
+}
+
+.form-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  align-items: center;
+  gap: 4px 24px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.form-card h2 {
+  margin: 0 0 2px;
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+.form-desc {
+  font-size: 0.84rem;
+}
+
+.form-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.form-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.actions-main {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.form-actions .actions-main .btn {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 0.88rem;
+}
+
+.form-actions .actions-main .btn:first-child {
+  border-color: var(--accent);
+  background: transparent;
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.form-actions .actions-main .btn:first-child:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--selected-text);
+}
+
+.actions-tools,
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+
+.text-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.84rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.text-btn:hover {
+  color: var(--accent-strong);
+  background: var(--surface-hover);
+}
+
+/* ---- 卡片：填写页与对照页的主容器 ---- */
 .card {
-  background: var(--card); border: 1px solid var(--line);
-  border-radius: 12px; padding: 16px; margin-bottom: 12px;
+  margin-bottom: 14px;
+  padding: 20px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
 }
-h1, h2 {
-  font-family: 'Noto Serif SC', 'Songti SC', serif;
-  letter-spacing: 0.03em;
+
+.card h2 {
+  margin: 0 0 10px;
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  line-height: 1.4;
 }
-h1 { font-size: 1.4rem; margin: 0 0 8px; }
-@media (max-width: 360px) {
-  /* 320px 时「双方对照」+ 主题钮会差几像素折行，缩一点字号保一行 */
-  h1 { font-size: 1.24rem; }
+
+/* ---- 填写页 ---- */
+.fill-toolbar,
+.compare-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 14px;
 }
-h2 { font-size: 1.1rem; margin: 0 0 10px; }
-.muted { color: var(--muted); font-size: 14px; }
-.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.btn {
-  appearance: none; border: 1px solid var(--line); background: var(--card);
-  color: var(--text); border-radius: 999px; padding: 10px 14px;
-  min-height: 44px; cursor: pointer; font-size: 15px;
-  display: inline-flex; align-items: center; justify-content: center;
-  line-height: 1.2; text-align: center;
+
+.inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
 }
-.btn.primary {
-  background: linear-gradient(160deg, var(--accent) 0%, var(--accent-strong) 100%);
-  color: #fff; border-color: var(--accent-strong);
+
+.chapter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
 }
-/* 幽灵按钮：导出/导入这类低频工具操作，视觉退到背景但触控区仍达 44px */
-.btn.ghost {
-  background: transparent; border-color: transparent; color: var(--muted);
-  font-size: 13px; padding: 0 10px; min-height: 44px; position: relative;
+
+.chapter-head h2 {
+  margin: 0;
 }
-.btn.ghost:hover { color: var(--accent); background: rgba(194, 122, 58, 0.08); }
-.btn.ghost:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.btn:disabled { opacity: .5; cursor: not-allowed; }
-.progress { font-size: 14px; }
-.progress strong { color: var(--accent); }
+
+.progress {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
 
 .chapter-nav {
-  display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
 }
+
 .chapter-nav button {
-  min-height: 40px; border-radius: 999px; border: 1px solid var(--line);
-  background: #fff; padding: 6px 12px; cursor: pointer; font-size: 13px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  cursor: pointer;
 }
+
+.chapter-nav button:hover {
+  background: var(--surface-hover);
+}
+
 .chapter-nav button.active {
-  background: linear-gradient(160deg, var(--accent) 0%, var(--accent-strong) 100%);
-  color: #fff; border-color: var(--accent-strong);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
 }
-.item { border-top: 1px solid var(--line); padding: 14px 0; }
-.item:first-child { border-top: 0; }
-.prompt { font-weight: 600; margin-bottom: 8px; }
+
+:root[data-theme='dark'] .chapter-nav button.active {
+  color: #1b1713;
+}
+
+.item {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.prompt {
+  margin-bottom: 8px;
+  color: var(--text-primary);
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
 .scale {
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
 }
+
 .scale button {
-  min-height: 48px; border-radius: 10px; border: 1px solid var(--line);
-  background: #fff7ee; cursor: pointer; font-size: 14px;
-}
-.scale button.selected {
-  background: linear-gradient(160deg, var(--accent) 0%, var(--accent-strong) 100%);
-  color: #fff; border-color: var(--accent-strong);
-}
-.scale-labels {
-  display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
-  font-size: 11px; color: var(--muted); margin-top: 4px; text-align: center;
-}
-textarea {
-  width: 100%; min-height: 90px; border-radius: 10px; border: 1px solid var(--line);
-  background: var(--input); color: var(--text); padding: 10px; font: inherit; resize: vertical;
-}
-.pager { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
-
-/* 卡片内留白：给主操作行上下留呼吸，降低 7 连排的「一堵墙」感 */
-.form-card .actions-main { margin-top: 4px; margin-bottom: 10px; }
-.form-card .actions-tools { padding-top: 2px; }
-.form-card .progress { margin: 8px 0 0; }
-
-.filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-/* 筛选/勾选项：窄屏 2×2 网格 + 44px 触控区；宽屏保持紧凑一行 */
-.filters label,
-.row label.check {
-  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
-}
-.filters input[type="radio"],
-.row label.check input[type="checkbox"] {
-  width: 18px; height: 18px; flex: none;
-}
-@media (max-width: 700px) {
-  .filters {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 0;
-  }
-  .filters label {
-    min-height: 44px; padding: 4px 2px;
-  }
-  .row label.check { min-height: 44px; }
-}
-.summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.pill {
-  border-radius: 999px; padding: 4px 10px; font-size: 13px; border: 1px solid var(--line);
-}
-.pill.match { background: var(--match); }
-.pill.near { background: var(--near); }
-.pill.far { background: var(--far); }
-.pill.missing { background: var(--missing); }
-
-.compare-row {
-  display: grid; grid-template-columns: 1fr auto auto auto;
-  gap: 8px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line);
-}
-@media (max-width: 700px) {
-  .compare-row { grid-template-columns: 1fr 1fr; }
-  .compare-row .prompt { grid-column: 1 / -1; }
-  .scale { grid-template-columns: repeat(5, 1fr); }
-}
-.tag {
-  display: inline-block; min-width: 52px; text-align: center;
-  border-radius: 8px; padding: 6px 8px; font-size: 13px; font-weight: 600;
-}
-.tag.match { background: var(--match); }
-.tag.near { background: var(--near); }
-.tag.far { background: var(--far); }
-.tag.missing { background: var(--missing); }
-.open-grid {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
-}
-@media (max-width: 700px) {
-  .open-grid { grid-template-columns: 1fr; }
-}
-.open-box {
-  background: var(--card2); border: 1px solid var(--line); border-radius: 8px; padding: 8px;
-  white-space: pre-wrap; min-height: 48px; font-size: 14px;
-}
-.error { color: #a11; background: #fdecec; padding: 10px; border-radius: 8px; }
-:root[data-theme='dark'] .error { color: #f0b9b0; background: #45231f; }
-.form-card h2 { font-size: 1.15rem; }
-.pill {
-  border-radius: 999px; padding: 4px 10px; font-size: 13px; border: 1px solid var(--line);
-  background: #f7ecdc; color: #8f5d2f; white-space: nowrap;
-}
-
-.scale-legend {
-  background: #f7ecdc;
-  border: 1px solid #e6c9a7;
-  color: #7a5230;
-  border-radius: 10px;
-  padding: 10px 12px;
-  margin: 8px 0 12px;
-  font-size: 14px;
-  line-height: 1.55;
-}
-.scale-legend div + div { margin-top: 4px; }
-.scale button.scale-btn,
-.scale .scale-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-height: 56px;
+  min-height: 54px;
   padding: 6px 4px;
-  line-height: 1.2;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  line-height: 1.25;
+  cursor: pointer;
 }
-.scale-num { font-size: 16px; font-weight: 700; }
+
+.scale button:hover {
+  background: var(--surface-hover);
+}
+
+.scale button.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .scale button.selected {
+  color: #1b1713;
+}
+
+.scale-num {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
 .scale-mean {
-  font-size: 11px;
+  font-size: 0.78rem;
   font-weight: 500;
-  opacity: .9;
-  white-space: normal;
-  word-break: break-all;
-}
-.scale button.selected .scale-mean { opacity: 1; }
-@media (max-width: 700px) {
-  .scale-mean { font-size: 10px; }
-  .scale-labels { font-size: 10px; }
 }
 
+textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font: inherit;
+  resize: vertical;
+}
 
-/* ---- print report ---- */
-.print-report-meta { display: none; }
-.print-footer { display: none; }
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* ---- 对照页 ---- */
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.pill.match { background: var(--match); }
+.pill.near { background: var(--near); }
+.pill.far { background: var(--far); }
+.pill.missing { background: var(--missing); }
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+  font-size: 0.88rem;
+}
+
+.filters label,
+.print-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.print-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+}
+
+.filters input[type='radio'],
+.print-options input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.compare-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, auto) minmax(100px, auto) auto;
+  grid-template-areas: 'prompt a b tag';
+  align-items: start;
+  gap: 6px 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.compare-row .prompt {
+  grid-area: prompt;
+  margin: 0;
+  font-weight: 600;
+}
+
+.compare-row .value-a { grid-area: a; }
+.compare-row .value-b { grid-area: b; }
+
+.compare-row .tag-cell {
+  grid-area: tag;
+}
+
+.compare-row .muted {
+  margin-top: 2px;
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.tag.match { background: var(--match); }
+.tag.near { background: var(--near); }
+.tag.far { background: var(--far); }
+.tag.missing { background: var(--missing); }
+
+#open-list .item:first-child,
+#gap-list .item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.open-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.open-box {
+  min-height: 48px;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper-strong);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+}
+
+@media screen {
+  #gap-list.collapsed .item:nth-child(n+4) { display: none; }
+}
+
+/* ---- 打印 ---- */
+.print-report-meta,
+.print-footer {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .wrap {
+    padding: 16px 12px calc(26px + env(safe-area-inset-bottom));
+  }
+
+  .form-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px 0;
+  }
+
+  .form-actions {
+    align-items: flex-start;
+  }
+
+  .actions-main {
+    justify-content: flex-start;
+  }
+
+  .form-actions .actions-main .btn {
+    flex: 1 1 auto;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  .chapter-nav {
+    gap: 4px;
+  }
+
+  .chapter-nav button {
+    min-width: 30px;
+    min-height: 36px;
+    padding: 0 5px;
+  }
+
+  .compare-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'prompt prompt'
+      'a b'
+      'tag tag';
+    gap: 6px 12px;
+  }
+
+  .compare-row .tag-cell {
+    justify-self: start;
+  }
+
+  .filters,
+  .print-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 12px;
+  }
+
+  .open-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .filters label,
+  .print-options label,
+  .form-actions .actions-main .btn {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 420px) {
+  .scale button {
+    min-height: 58px;
+    padding: 6px 2px;
+    font-size: 0.78rem;
+  }
+
+}
+
 @media print {
   @page { margin: 12mm; }
   body {
@@ -352,19 +1132,35 @@ textarea {
     font-size: 12pt;
     line-height: 1.45;
   }
+  .topbar,
   .no-print,
   nav,
+  .subnav,
   .btn,
-  script { display: none !important; }
-  .wrap { max-width: none; margin: 0; padding: 0; }
-  .card {
-    border: none;
-    box-shadow: none;
-    padding: 0;
-    margin: 0 0 14px;
-    break-inside: avoid;
+  .text-btn,
+  .data-panel,
+  .fill-toolbar,
+  .compare-toolbar,
+  .filters,
+  .print-options,
+  script {
+    display: none !important;
   }
-  .note { display: none !important; }
+  .wrap {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .page-head {
+    display: none !important;
+  }
+  .card {
+    margin: 0 0 14px;
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+  .item { break-inside: avoid; }
   .print-report-meta {
     display: block !important;
     margin-bottom: 14px;
@@ -389,6 +1185,7 @@ textarea {
   .tag.far, .pill.far { background: #f8d7da !important; }
   .compare-row {
     grid-template-columns: 1.4fr 1fr 1fr auto;
+    grid-template-areas: 'prompt a b tag';
     border-top: 1px solid #ccc;
     padding: 8px 0;
     break-inside: avoid;
@@ -411,162 +1208,127 @@ textarea {
   a { color: #000; text-decoration: none; }
 }
 
-:root[data-theme='dark'] .note {
-  background: #3a3027; border-color: #6a523b; color: #ecd2b5;
-}
-:root[data-theme='dark'] .scale button { background: #32281f; }
-:root[data-theme='dark'] .scale button.selected .scale-mean { color: #fff; }
-:root[data-theme='dark'] .pill { background: #3a3027; color: #ecd2b5; }
-:root[data-theme='dark'] .scale-legend {
-  background: #3a3027; border-color: #6a523b; color: #e8d4bd;
-}
-
-  .offline-banner {
-    background: #e8f0ff; border: 1px solid #b7c9ef; color: #1e2f5c;
-    padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 14px;
-  }
-  [hidden] { display: none !important; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="offline-banner">
-      离线单文件包：可直接双击打开，无需联网。数据仍只保存在本机浏览器。
-      分享本 HTML 文件即可给朋友使用；双方答案请用「导出 JSON」互传。
-    </div>
-  </div>
   <div id="view-home"><div class="wrap">
-    <div class="top">
-      <div class="top-head">
-        <h1>婚前辅导 · 多表单</h1>
-        <button class="btn theme-btn" type="button" aria-pressed="false" aria-label="切换夜间/暖色模式" title="切换夜间/暖色模式">
-          <span class="theme-icon" aria-hidden="true"></span>
-          <span class="theme-text"></span>
-        </button>
-      </div>
+    <div class="topbar">
+      <button class="theme-btn theme-toggle-btn" type="button" aria-pressed="false">深色模式</button>
     </div>
-    <div class="note">
-      数据仅保存在本机浏览器，可离线使用。手机浏览器可「添加到主屏幕」当 App 用；点选表单填写与对照，支持导入导出。
-    </div>
-    <div id="error" class="error" hidden></div>
+    <header class="page-head">
+      <h1>婚前辅导</h1>
+      <p class="muted">回答仅保存在此浏览器中。换设备前请导出备份。</p>
+    </header>
+    <div role="alert" id="error" class="error" hidden></div>
 
-    <div class="card">
+    <section class="names-bar" aria-label="双方称呼">
       <div class="row" id="names"></div>
-      <p class="muted" style="margin-top:10px">
-        填写称呼后，各表单与对照报告的抬头都会显示名字，导出文件名也会带名字与日期。
-      </p>
-    </div>
+    </section>
 
-    <div class="card">
-      <div class="actions">
-        <div class="actions-main">
-          <button class="btn primary" id="btn-export" type="button">导出全部 JSON</button>
-          <a class="btn" href="premarital-counseling-offline.html" download>下载离线单文件</a>
-        </div>
-        <div class="actions-tools">
-          <label class="btn ghost" for="file-import">导入 JSON</label>
+    <details class="data-panel">
+      <summary>导入与导出</summary>
+      <div class="data-panel-body">
+        <div class="row">
+          <button class="btn" id="btn-export" type="button">导出全部</button>
+          <button class="btn btn-secondary" type="button" data-import="file-import">导入备份</button>
           <input id="file-import" type="file" accept="application/json,.json" hidden />
         </div>
       </div>
-      <p class="muted" style="margin-top:10px">
-        导入会按文件内标记的身份覆盖对应一侧；未标记的旧包仍按丈夫/妻子两侧合并。
-        单张表的「导出本表」导出双方，填写页的「导出本表」只导出你自己那一侧。
-      </p>
-    </div>
+    </details>
 
-    <div id="form-list"></div>
+    <div id="form-list" class="form-list"></div>
   </div></div>
   <div id="view-fill" hidden><div class="wrap">
-    <div class="top">
-      <div class="top-head">
+    <div class="topbar">
+      <button class="theme-btn theme-toggle-btn" type="button" aria-pressed="false">深色模式</button>
+    </div>
+    <header class="page-head fill-head">
+      <div>
         <h1 id="title">填写</h1>
-        <button class="btn theme-btn" type="button" aria-pressed="false" aria-label="切换夜间/暖色模式" title="切换夜间/暖色模式">
-          <span class="theme-icon" aria-hidden="true"></span>
-          <span class="theme-text"></span>
-        </button>
+        <p class="muted" id="save-notice">内容自动保存在本机。</p>
       </div>
-      <nav>
+      <nav class="subnav" aria-label="页面导航">
         <a href="index.html">全部表单</a>
         <a href="compare.html" id="link-compare">对照</a>
       </nav>
-    </div>
-    <div class="note">自动保存到本机。点选程度前请先看「1–5 含义」；开放题直接输入。</div>
-    <div class="row" style="margin-bottom:12px">
-      <label class="muted" for="person-name">我的称呼</label>
-      <input id="person-name" type="text" maxlength="20" placeholder="如：小明" autocomplete="name"
-        style="width:10em;min-height:40px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--input);color:var(--text);font:inherit" />
-      <span class="muted">填上后对照与打印都会显示你的名字</span>
-    </div>
-    <div id="error" class="error" hidden></div>
-    <div class="card">
-      <div class="row" style="margin-bottom:10px">
-        <button class="btn" id="btn-export-form" type="button">导出本表</button>
-        <label class="btn" for="file-import-form">导入本表</label>
+    </header>
+    <div role="alert" id="error" class="error" hidden></div>
+
+    <div class="fill-toolbar">
+      <label class="inline-field" for="person-name">
+        <span>我的称呼</span>
+        <input id="person-name" type="text" maxlength="20" autocomplete="name" />
+      </label>
+      <div class="toolbar-actions">
+        <button class="text-btn" id="btn-export-form" type="button">导出本表</button>
+        <button class="text-btn" type="button" data-import="file-import-form">导入本表</button>
         <input id="file-import-form" type="file" accept="application/json,.json" hidden />
       </div>
-      <div class="row" style="justify-content:space-between">
-        <div id="chapter-title" class="muted"></div>
-        <div id="chapter-progress" class="progress"></div>
+    </div>
+
+    <section class="card">
+      <div class="chapter-head">
+        <h2 tabindex="-1" id="chapter-title"></h2>
+        <span id="chapter-progress" class="progress"></span>
       </div>
-      <div class="chapter-nav" id="chapters-nav"></div>
-      <div class="scale-legend" id="scale-legend" hidden></div>
+      <div class="chapter-nav" id="chapters-nav" role="group" aria-label="章节"></div>
       <div id="items"></div>
       <div class="pager">
-        <button class="btn" id="prev" type="button">上一章</button>
-        <button class="btn primary" id="next" type="button">下一章</button>
+        <button class="btn btn-secondary" id="prev" type="button">上一章</button>
+        <button class="btn" id="next" type="button">下一章</button>
       </div>
-    </div>
+    </section>
   </div></div>
   <div id="view-compare" hidden><div class="wrap">
-    <div class="top no-print">
-      <div class="top-head">
+    <div class="topbar no-print">
+      <button class="theme-btn theme-toggle-btn" type="button" aria-pressed="false">深色模式</button>
+    </div>
+    <header class="page-head compare-head no-print">
+      <div>
         <h1 id="page-title">双方对照</h1>
-        <button class="btn theme-btn" type="button" aria-pressed="false" aria-label="切换夜间/暖色模式" title="切换夜间/暖色模式">
-          <span class="theme-icon" aria-hidden="true"></span>
-          <span class="theme-text"></span>
-        </button>
       </div>
-      <nav>
+      <nav class="subnav" aria-label="页面导航">
         <a href="index.html">全部表单</a>
         <a href="fill.html?person=a" id="link-fill-a">填丈夫</a>
         <a href="fill.html?person=b" id="link-fill-b">填妻子</a>
       </nav>
-    </div>
-    <div class="note no-print">绿=一致 · 黄=差1 · 红=差≥2（量表/选择题）。开放题仅并排；单侧未答标「未齐」，可用「仅未齐」筛出。</div>
-    <div id="error" class="error" hidden></div>
+    </header>
+    <div role="alert" id="error" class="error" hidden></div>
 
-    <div class="card">
-      <div class="row no-print" style="margin-bottom:10px">
-        <button class="btn" id="btn-export-form" type="button">导出本表</button>
-        <label class="btn" for="file-import-form">导入本表</label>
-        <input id="file-import-form" type="file" accept="application/json,.json" hidden />
-        <button class="btn primary" id="btn-print-report" type="button">打印报告</button>
+    <section class="card">
+      <div class="compare-toolbar no-print">
+        <div class="toolbar-actions">
+          <button class="text-btn" id="btn-export-form" type="button">导出本表</button>
+          <button class="text-btn" type="button" data-import="file-import-form">导入本表</button>
+          <input id="file-import-form" type="file" accept="application/json,.json" hidden />
+        </div>
+        <button class="btn" id="btn-print-report" type="button">打印报告</button>
       </div>
       <div class="print-report-meta" id="print-meta" hidden></div>
       <div class="summary" id="summary"></div>
-      <div class="filters no-print" id="filters">
-        <label><input type="radio" name="filter" value="all_answered" /> 全部已填（含未答一侧）</label>
-        <label><input type="radio" name="filter" value="diff_only" checked /> 仅差异（双方已答）</label>
-        <label><input type="radio" name="filter" value="far_only" /> 仅红（差≥2）</label>
-        <label><input type="radio" name="filter" value="missing_only" /> 仅未齐（单侧未答）</label>
+      <div class="filters no-print" id="filters" role="radiogroup" aria-label="筛选题目">
+        <label><input type="radio" name="filter" value="all_answered" /> 全部已答</label>
+        <label><input type="radio" name="filter" value="diff_only" checked /> 有差异</label>
+        <label><input type="radio" name="filter" value="far_only" /> 相差至少 2 分</label>
+        <label><input type="radio" name="filter" value="missing_only" /> 仅一方已答</label>
       </div>
-      <p class="muted no-print" id="print-hint">打印默认按当前筛选（默认「仅差异」）；可勾选是否含开放题与未答题清单。</p>
-      <div class="row no-print" style="margin-bottom:10px">
+      <p class="muted no-print" id="print-hint">打印当前筛选结果</p>
+      <div class="print-options no-print">
         <label class="check"><input type="checkbox" id="print-include-open" checked /> 打印含开放题</label>
-        <label class="check"><input type="checkbox" id="print-include-gaps" checked /> 打印含未答题清单</label>
+        <label class="check"><input type="checkbox" id="print-include-gaps" checked /> 打印含未答开放题</label>
       </div>
       <div id="list"></div>
-    </div>
+    </section>
 
-    <div class="card" id="open-section">
-      <h2>开放题并排</h2>
-      <p class="muted no-print">不做语义对比，仅并排查看。</p>
+    <section class="card" id="open-section" hidden>
+      <h2>开放题回答</h2>
       <div id="open-list"></div>
-    </div>
-    <div class="card" id="gap-section">
-      <h2>未答题清单 <span class="muted" id="gap-count"></span></h2>
-      <p class="muted no-print">双方都没回答的开放题，方便补充后再交报告。</p>
-      <div id="gap-list"></div>
+    </section>
+
+    <div class="card" id="gap-section" hidden>
+      <h2>未答开放题 <span class="muted" id="gap-count"></span></h2>
+      <div id="gap-list" class="collapsed"></div>
+      <button type="button" class="btn btn-secondary no-print" id="show-gaps" aria-controls="gap-list" hidden></button>
     </div>
     <div class="print-footer" id="print-footer" hidden>
       隐私提示：本报告仅供婚前辅导使用，请勿外传；打印件请自行妥善保管或销毁。
@@ -687,7 +1449,7 @@ function parseImport(text) {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error("JSON 解析失败，请检查文件内容。");
+    throw new Error("无法读取文件，请选择从婚前辅导导出的备份。");
   }
   if (data?.version === 2 && data.forms && typeof data.forms === "object") {
     return { kind: "root", data };
@@ -701,7 +1463,7 @@ function parseImport(text) {
   if (data?.people?.a && data?.people?.b && data.formId) {
     return { kind: "form", data, formId: data.formId };
   }
-  throw new Error("格式不正确：需要 v2 forms 或单表单 people。");
+  throw new Error("请选择从婚前辅导导出的单张表单或完整备份。");
 }
 
 function mergePerson(localPerson, importedPerson, fallbackName) {
@@ -758,7 +1520,7 @@ function applyImport(root, parsed, formIdFilter = null, mode = "merge") {
   if (parsed.kind === "root") {
     const ids = Object.keys(parsed.data.forms || {});
     const use = formIdFilter ? ids.filter((id) => id === formIdFilter) : ids;
-    if (!use.length) throw new Error("导入包中没有可覆盖的表单。");
+    if (!use.length) throw new Error("备份中没有匹配的表单，请检查文件。");
     for (const id of use) {
       next.forms[id] = mergeFormState(
         next.forms[id],
@@ -1034,7 +1796,7 @@ function saveRoot(root) {
     }
     return {
       ok: false,
-      message: "本地存储不可用或已满，请立刻导出 JSON 备份，否则关闭页面会丢失。",
+      message: "保存失败，请在关闭页面前导出备份。",
     };
   }
 }
@@ -1142,15 +1904,39 @@ function rewireHomeLinks() {
   });
 }
 
+// 离线版的参数在哈希路由中，网页版使用查询参数。
+function viewParams() {
+  return new URLSearchParams(isOfflinePack() ? location.hash.split("?")[1] : location.search);
+}
+
+function setViewParam(key, value) {
+  const params = viewParams();
+  params.set(key, value);
+  const url = new URL(location.href);
+  if (isOfflinePack()) url.hash = location.hash.split("?")[0] + "?" + params;
+  else url.search = params;
+  history.replaceState(history.state, "", url);
+}
+
+function escapeAnswer(value) {
+  const el = document.createElement("span");
+  el.textContent = value;
+  return el.innerHTML;
+}
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-import]");
+  if (!button) return;
+  button.closest(".wrap").querySelector("#" + button.dataset.import).click();
+});
+
 // ---- js/theme.js ----
 /** 主题切换。
  *
  * 设计约束：离线单文件包把首页/填写/对照三个视图塞在同一个 document 里，
  * 每次路由都会重建 DOM。所以这里：
  *   1) 不按 id 绑按钮，改用 document 上的事件委托（绑定一次就够）；
- *   2) 不做 textContent 切换，图标/文案两套形态全部由 CSS 按
- *      :root[data-theme] 决定，DOM 重建后样式自然跟上；
- *   3) initTheme() 只负责「应用当前主题」+「接一次委托」。
+ *   2) 主题切换和离线路由重建后都要同步 aria-pressed。
  *
  * 首屏防闪由各页 <head> 里的内联 prepaint 片段负责（只设 data-theme）。
  */
@@ -1245,7 +2031,7 @@ function fmtProg(p) {
   if (p.choiceTotal) parts.push(`选择 ${p.choiceDone}/${p.choiceTotal}`);
   if (p.openTotal) parts.push(`开放 ${p.openDone}/${p.openTotal}`);
   if (!parts.length) parts.push(`已填 ${p.done}/${p.total}`);
-  return parts.join(" · ");
+  return parts.join("，");
 }
 
 async function loadBank(file) {
@@ -1265,7 +2051,7 @@ async function importInto(formId, file, title) {
     )
   )
     return false;
-  const { root, forms } = applyImport(loadRoot(), parsed, formId);
+  const { root } = applyImport(loadRoot(), parsed, formId);
   const r = saveRoot(root);
   if (!r.ok) {
     showError(r.message);
@@ -1276,7 +2062,7 @@ async function importInto(formId, file, title) {
     if (nm) setPersonName(parsed.person, nm);
   }
   showError("");
-  alert(`已导入到：${forms.join(", ") || formId}`);
+  alert(`已导入「${label}」。`);
   return true;
 }
 
@@ -1286,7 +2072,9 @@ async function bootHome() {
   try {
     catalog = await loadCatalog();
   } catch {
-    showError("表单目录加载失败。网页版请用本地服务器打开 web/；或使用离线单文件包。");
+    $("btn-export").hidden = true;
+    pageRoot().querySelector('[data-import="file-import"]').hidden = true;
+    showError("无法加载表单，请刷新页面或打开离线版。");
     return;
   }
 
@@ -1296,12 +2084,12 @@ async function bootHome() {
   const nameBox = $("names");
   const saved = loadState(catalog.forms[0].id).people;
   nameBox.innerHTML = `
-    <span class="muted">称呼：</span>
-    <label class="muted"><input id="name-a" type="text" maxlength="20" style="width:9em" value="${saved.a.displayName || "丈夫"}" /> 丈夫侧</label>
-    <label class="muted"><input id="name-b" type="text" maxlength="20" style="width:9em" value="${saved.b.displayName || "妻子"}" /> 妻子侧</label>
-    <button class="btn" id="btn-save-names" type="button">保存称呼</button>
-    <span class="muted">（用于导出文件名与打印抬头，两边可各填各的）</span>
+    <label>丈夫称呼<input id="name-a" type="text" maxlength="20" /></label>
+    <label>妻子称呼<input id="name-b" type="text" maxlength="20" /></label>
+    <button class="btn btn-secondary" id="btn-save-names" type="button">保存称呼</button>
   `;
+  $("name-a").value = saved.a.displayName || "丈夫";
+  $("name-b").value = saved.b.displayName || "妻子";
   $("btn-save-names").addEventListener("click", () => {
     const a = $("name-a").value;
     const b = $("name-b").value;
@@ -1320,40 +2108,40 @@ async function bootHome() {
     try {
       bank = await loadBank(form.file);
     } catch {
-      bank = { chapters: [] };
+      showError(`无法加载「${form.title}」，请刷新重试。`);
+      continue;
     }
     const state = loadState(form.id);
     const prog = progress(state, bank);
-    const nameA = state.people.a.displayName || "丈夫";
-    const nameB = state.people.b.displayName || "妻子";
+    const nameA = escapeAnswer(state.people.a.displayName || "丈夫");
+    const nameB = escapeAnswer(state.people.b.displayName || "妻子");
     const importId = `import-${form.id}`;
 
-    const card = document.createElement("div");
-    card.className = "card form-card";
+    const card = document.createElement("article");
+    card.className = "form-card";
     card.innerHTML = `
-      <div class="row" style="justify-content:space-between;align-items:flex-start">
-        <div>
-          <h2 style="margin:0 0 4px">${form.title}</h2>
-          <p class="muted" style="margin:0">${form.desc || ""}</p>
+      <div class="form-info">
+        <h2>${escapeAnswer(form.title)}</h2>
+        <p class="muted form-desc">${escapeAnswer(form.desc || "")}</p>
+        <div class="form-progress">
+          <span>${nameA}：${fmtProg(prog.a)}</span>
+          <span>${nameB}：${fmtProg(prog.b)}</span>
         </div>
-        <span class="pill">${form.short || form.id}</span>
       </div>
-      <p class="progress" style="margin:12px 0 6px">${nameA}：${fmtProg(prog.a)}</p>
-      <p class="progress" style="margin:0 0 12px">${nameB}：${fmtProg(prog.b)}</p>
-      <div class="actions">
+      <div class="form-actions">
         <div class="actions-main">
-          <a class="btn primary" href="${offlineHref("fill", { form: form.id, person: "a" })}">填 · ${nameA}</a>
-          <a class="btn primary" href="${offlineHref("fill", { form: form.id, person: "b" })}">填 · ${nameB}</a>
+          <a class="btn" href="${offlineHref("fill", { form: form.id, person: "a" })}">填写 ${nameA}</a>
+          <a class="btn btn-secondary" href="${offlineHref("fill", { form: form.id, person: "b" })}">填写 ${nameB}</a>
           ${
             form.compare
-              ? `<a class="btn" href="${offlineHref("compare", { form: form.id })}">对照</a>`
+              ? `<a class="btn btn-secondary" href="${offlineHref("compare", { form: form.id })}">对照</a>`
               : ""
           }
         </div>
         <div class="actions-tools">
-          <button class="btn ghost" type="button" data-export="${form.id}">导出本表</button>
-          <label class="btn ghost" for="${importId}">导入本表</label>
-          <input id="${importId}" type="file" accept="application/json,.json" hidden data-form="${form.id}" data-title="${form.title}" />
+          <button class="text-btn" type="button" data-export="${form.id}">导出本表</button>
+          <button class="text-btn" type="button" data-import="${importId}">导入本表</button>
+          <input id="${importId}" type="file" accept="application/json,.json" hidden />
         </div>
       </div>
     `;
@@ -1387,16 +2175,20 @@ async function bootHome() {
       const text = await file.text();
       const parsed = parseImport(text);
       const warn = importConflict(loadRoot(), parsed);
+      const form = catalog.forms.find(item => item.id === (parsed.formId || "assessment"));
       const label =
         parsed.kind === "root"
-          ? "全部导入包中的表单"
-          : `表单 ${parsed.formId || "assessment"}（${describeImport(parsed)}）`;
+          ? "备份中的表单"
+          : `${form?.title || "导入的表单"}（${describeImport(parsed)}）`;
       if (!confirm(`将覆盖本地「${label}」答案，确认？` + (warn ? `\n\n${warn}` : ""))) return;
       const { root, forms } = applyImport(loadRoot(), parsed);
       const r = saveRoot(root);
-      if (!r.ok) showError(r.message);
-      else showError("");
-      alert(`导入完成：${forms.join(", ")}`);
+      if (!r.ok) {
+        showError(r.message);
+        return;
+      }
+      showError("");
+      alert(`已导入 ${forms.length} 张表单。`);
       location.reload();
     } catch (e) {
       showError(e.message || String(e));
@@ -1426,13 +2218,7 @@ const $ = (id) => {
 };
 
 function qs() {
-  let search = location.search;
-  if (location.hash.includes("?")) {
-    search = "?" + location.hash.split("?")[1];
-  } else if (location.hash.startsWith("#/fill")) {
-    search = "";
-  }
-  const u = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  const u = viewParams();
   const form = u.get("form") || "assessment";
   const person = u.get("person") === "b" ? "b" : "a";
   return { form, person };
@@ -1460,54 +2246,23 @@ async function bootFill() {
   try {
     ({ meta, bank } = await loadCatalogForm(formId));
   } catch (e) {
-    showError("题库加载失败：" + (e.message || e));
+    showError("问卷加载失败，请返回全部表单重试。");
+    $("items").closest(".card").hidden = true;
+    $("person-name").closest(".fill-toolbar").hidden = true;
+    $("save-notice").hidden = true;
+    $("link-compare").hidden = true;
     return;
   }
 
   let state = loadState(formId);
-  let chapterIndex = 0;
+  const chapter = Number(viewParams().get("chapter"));
+  let chapterIndex = Number.isInteger(chapter) && bank.chapters[chapter - 1] ? chapter - 1 : 0;
   const defaultLikertLabels =
     bank.scale?.labels || ["非常同意", "同意", "中立", "不同意", "非常不同意"];
 
-  function scaleLegendHtml(kind) {
-    if (kind === "choice") {
-      // use first choice item options if any
-      for (const ch of bank.chapters) {
-        for (const it of ch.items) {
-          if (it.type === "choice" && it.options?.length) {
-            const parts = it.options.map((o) => `${o.value}=${o.label}`);
-            return `选项含义：${parts.join("　")}`;
-          }
-        }
-      }
-      return "选项含义：见各题下方说明";
-    }
-    // likert
-    const parts = defaultLikertLabels.map((lab, i) => `${i + 1}=${lab}`);
-    return `程度含义：${parts.join("　")}`;
-  }
-
-  function updateScaleLegend() {
-    const el = $("scale-legend");
-    if (!el) return;
-    const ch = bank.chapters[chapterIndex];
-    const hasLikert = ch.items.some((it) => it.type === "likert");
-    const hasChoice = ch.items.some((it) => it.type === "choice");
-    const lines = [];
-    if (hasLikert) lines.push(scaleLegendHtml("likert"));
-    if (hasChoice) lines.push(scaleLegendHtml("choice"));
-    if (!lines.length) {
-      el.hidden = true;
-      el.textContent = "";
-      return;
-    }
-    el.hidden = false;
-    el.innerHTML = lines.map((x) => `<div>${x}</div>`).join("");
-  }
-
-  $("title").textContent = `${meta.short || meta.title} · ${
+  $("title").textContent = `${meta.short || meta.title}（${
     state.people[person].displayName || (person === "a" ? "丈夫" : "妻子")
-  }`;
+  }）`;
   $("link-compare").href = offlineHref("compare", { form: formId });
   $("link-compare").hidden = meta.compare === false;
 
@@ -1524,7 +2279,7 @@ async function bootFill() {
     }
     nameInput.value = r.name;
     state.people[person].displayName = r.name;
-    $("title").textContent = `${meta.short || meta.title} · ${r.name}`;
+    $("title").textContent = `${meta.short || meta.title}（${r.name}）`;
     $("btn-export-form").textContent = `导出本表（${r.name}）`;
   });
   $("btn-export-form").textContent = `导出本表（${whoLabel()}）`;
@@ -1567,7 +2322,7 @@ async function bootFill() {
 
   const persist = () => {
     const r = saveState(formId, state);
-    if (!r.ok) showError(r.message);
+    showError(r.ok ? "" : r.message);
   };
 
   const chapterDone = (ch) => {
@@ -1584,15 +2339,21 @@ async function bootFill() {
   const renderNav = () => {
     const nav = $("chapters-nav");
     nav.innerHTML = "";
+    nav.hidden = bank.chapters.length < 2;
     bank.chapters.forEach((ch, idx) => {
       const b = document.createElement("button");
       b.type = "button";
       b.textContent = `${idx + 1}`;
       b.title = ch.title;
-      if (idx === chapterIndex) b.classList.add("active");
+      b.setAttribute("aria-label", `第 ${idx + 1} 章 ${ch.title}`);
+      if (idx === chapterIndex) {
+        b.classList.add("active");
+        b.setAttribute("aria-current", "step");
+      }
       b.addEventListener("click", () => {
         chapterIndex = idx;
         render();
+        $("chapters-nav").children[idx].focus({ preventScroll: true });
       });
       nav.appendChild(b);
     });
@@ -1601,6 +2362,8 @@ async function bootFill() {
   const renderChoiceOrLikert = (it, div) => {
     const scale = document.createElement("div");
     scale.className = "scale";
+    scale.setAttribute("role", "group");
+    scale.setAttribute("aria-labelledby", div.firstElementChild.id);
     const cur = getAnswer(state, person, it.id);
     let options;
     if (it.type === "choice" && it.options) {
@@ -1620,37 +2383,27 @@ async function bootFill() {
       const meaning = opt.hint || opt.label;
       btn.title = `${opt.value}：${meaning}`;
       btn.setAttribute("aria-label", `${opt.value} ${meaning}`);
-      btn.innerHTML = `<span class="scale-num">${opt.value}</span><span class="scale-mean">${meaning}</span>`;
+      const number = document.createElement("span");
+      number.className = "scale-num";
+      number.textContent = opt.value;
+      const label = document.createElement("span");
+      label.className = "scale-mean";
+      label.textContent = meaning;
+      btn.append(number, label);
+      btn.setAttribute("aria-pressed", String(cur === opt.value));
       if (cur === opt.value) btn.classList.add("selected");
       btn.addEventListener("click", () => {
         state = setAnswer(state, person, it.id, opt.value, it.type);
         persist();
-        renderItems();
+        for (const option of scale.children) {
+          option.classList.toggle("selected", option === btn);
+          option.setAttribute("aria-pressed", String(option === btn));
+        }
         $("chapter-progress").textContent = `本章 ${chapterDone(bank.chapters[chapterIndex])}`;
       });
       scale.appendChild(btn);
     }
     div.appendChild(scale);
-    if (it.type === "choice" && it.options) {
-      const labs = document.createElement("div");
-      labs.className = "scale-labels";
-      labs.style.gridTemplateColumns = `repeat(${it.options.length}, 1fr)`;
-      for (const o of it.options) {
-        const s = document.createElement("span");
-        s.textContent = o.label;
-        labs.appendChild(s);
-      }
-      div.appendChild(labs);
-    } else if (it.type === "likert") {
-      const labs = document.createElement("div");
-      labs.className = "scale-labels";
-      for (const lab of defaultLikertLabels) {
-        const s = document.createElement("span");
-        s.textContent = lab;
-        labs.appendChild(s);
-      }
-      div.appendChild(labs);
-    }
   };
 
   const renderItems = () => {
@@ -1664,13 +2417,14 @@ async function bootFill() {
       div.className = "item";
       const prompt = document.createElement("div");
       prompt.className = "prompt";
+      prompt.id = "prompt-" + it.id;
       prompt.textContent = it.prompt;
       div.appendChild(prompt);
       if (it.type === "likert" || it.type === "choice") {
         renderChoiceOrLikert(it, div);
       } else {
         const ta = document.createElement("textarea");
-        ta.placeholder = "在此填写…";
+        ta.setAttribute("aria-labelledby", prompt.id);
         ta.value = getAnswer(state, person, it.id) || "";
         ta.addEventListener("input", () => {
           state = setAnswer(state, person, it.id, ta.value, "open");
@@ -1686,7 +2440,7 @@ async function bootFill() {
   const render = () => {
     renderNav();
     renderItems();
-    updateScaleLegend();
+    if (chapterIndex || viewParams().has("chapter")) setViewParam("chapter", chapterIndex + 1);
     $("prev").disabled = chapterIndex <= 0;
     $("next").textContent =
       chapterIndex >= bank.chapters.length - 1
@@ -1700,7 +2454,7 @@ async function bootFill() {
     if (chapterIndex > 0) {
       chapterIndex--;
       render();
-      window.scrollTo(0, 0);
+      $("chapter-title").focus();
     }
   });
   $("next").addEventListener("click", () => {
@@ -1711,7 +2465,7 @@ async function bootFill() {
     }
     chapterIndex++;
     render();
-    window.scrollTo(0, 0);
+    $("chapter-title").focus();
   });
 
   render();
@@ -1754,16 +2508,14 @@ function tagLabel(kind) {
 }
 
 function formId() {
-  let search = location.search;
-  if (location.hash.includes("?")) search = "?" + location.hash.split("?")[1];
-  return new URLSearchParams(search.startsWith("?") ? search.slice(1) : search).get("form") || "assessment";
+  return viewParams().get("form") || "assessment";
 }
 
 async function loadCatalogForm(id) {
   return loadForm(id);
 }
 
-function labelValue(it, v, bank) {
+function labelValue(it, v) {
   if (v == null) return "—";
   if (it.type === "choice" && it.options) {
     const o = it.options.find((x) => x.value === v);
@@ -1779,11 +2531,14 @@ async function bootCompare() {
   try {
     ({ meta, bank } = await loadCatalogForm(fid));
   } catch (e) {
-    showError("题库加载失败：" + (e.message || e));
+    showError("问卷加载失败，请返回全部表单重试。");
+    $("link-fill-a").hidden = true;
+    $("link-fill-b").hidden = true;
+    pageRoot().querySelectorAll(".card").forEach(card => { card.hidden = true; });
     return;
   }
 
-  $("page-title").textContent = `对照 · ${meta.title}`;
+  $("page-title").textContent = `${meta.title}对照`;
   {
     const nm = loadState(fid).people;
     $("link-fill-a").textContent = `填 ${nm.a.displayName || "丈夫"}`;
@@ -1827,8 +2582,8 @@ async function bootCompare() {
   });
 
   const state = loadState(fid);
-  const nameA = state.people.a.displayName || "丈夫";
-  const nameB = state.people.b.displayName || "妻子";
+  const nameA = escapeAnswer(state.people.a.displayName || "丈夫");
+  const nameB = escapeAnswer(state.people.b.displayName || "妻子");
 
   const scoreItems = [];
   const openItems = [];
@@ -1866,20 +2621,17 @@ async function bootCompare() {
       <span class="pill match">一致 ${stats.match}</span>
       <span class="pill near">差1 ${stats.near}</span>
       <span class="pill far">差≥2 ${stats.far}</span>
-      <span class="pill missing">未答 ${stats.missing}</span>
+      <span class="pill missing">单方已答 ${stats.missing}</span>
     `;
-    if (!scoreItems.some((it) => !isMissing(it))) {
-      $("filters").hidden = true;
-      $("list").innerHTML =
-        '<p class="muted">此表单无可数值对照题，请看下方开放题并排。</p>';
-    }
+    $("summary").hidden = !pairs.length;
+    $("filters").hidden = !pairs.length;
   };
 
   const currentFilter = () =>
     pageRoot().querySelector('input[name="filter"]:checked')?.value || "diff_only";
 
   const renderList = () => {
-    if (!scoreItems.length) return;
+    if (!pairs.length) return;
     const filter = currentFilter();
     const list = $("list");
     list.innerHTML = "";
@@ -1896,17 +2648,17 @@ async function bootCompare() {
       const row = document.createElement("div");
       row.className = "compare-row";
       row.innerHTML = `
-        <div class="prompt">${it.prompt}<div class="muted">${it.chapter}</div></div>
-        <div>${nameA}：<strong>${labelValue(it, a, bank)}</strong></div>
-        <div>${nameB}：<strong>${labelValue(it, b, bank)}</strong></div>
-        <div><span class="tag ${kind}">${tagLabel(kind)}</span></div>
+        <div class="prompt">${escapeAnswer(it.prompt)}<div class="muted">${escapeAnswer(it.chapter)}</div></div>
+        <div class="value-a">${nameA}：<strong>${escapeAnswer(labelValue(it, a))}</strong></div>
+        <div class="value-b">${nameB}：<strong>${escapeAnswer(labelValue(it, b))}</strong></div>
+        <div class="tag-cell"><span class="tag ${kind}">${tagLabel(kind)}</span></div>
       `;
       list.appendChild(row);
     }
     if (!shown) {
       const empty = document.createElement("p");
       empty.className = "muted";
-      empty.textContent = "当前过滤下没有题目。可切换过滤或先去填写。";
+      empty.textContent = "没有符合条件的题目，请调整筛选。";
       list.appendChild(empty);
     }
   };
@@ -1925,46 +2677,60 @@ async function bootCompare() {
       const card = document.createElement("div");
       card.className = "item";
       card.innerHTML = `
-        <div class="prompt">${it.prompt}</div>
-        <div class="muted" style="margin-bottom:6px">${it.chapter}</div>
+        <div class="prompt">${escapeAnswer(it.prompt)}</div>
+        <div class="muted">${escapeAnswer(it.chapter)}</div>
         <div class="open-grid">
-          <div><div class="muted">${nameA}</div><div class="open-box">${hasA ? a : "（未填）"}</div></div>
-          <div><div class="muted">${nameB}</div><div class="open-box">${hasB ? b : "（未填）"}</div></div>
+          <div><div class="muted">${nameA}</div><div class="open-box">${hasA ? escapeAnswer(a) : "（未填）"}</div></div>
+          <div><div class="muted">${nameB}</div><div class="open-box">${hasB ? escapeAnswer(b) : "（未填）"}</div></div>
         </div>
       `;
       box.appendChild(card);
     }
-    if (!shown) {
-      box.innerHTML = `<p class="muted">双方开放题都未填写。</p>`;
-    }
+    $("open-section").hidden = !shown;
+    $("print-include-open").closest("label").hidden = !shown;
   };
 
   const missingCount = () => openItems.filter((it) => isMissing(it)).length;
   const renderGaps = () => {
     const box = $("gap-list");
     const gaps = openItems.filter((it) => isMissing(it));
-    $("gap-count").textContent = gaps.length
-      ? `${gaps.length} 题双方都没答`
-      : "开放题都有人答了";
+    $("gap-section").hidden = !gaps.length;
+    $("print-include-gaps").closest("label").hidden = !gaps.length;
+    $("gap-count").textContent = `${gaps.length} 题`;
     box.innerHTML = gaps
       .map(
         (it) =>
-          `<div class="item"><div class="prompt">${it.prompt}</div><div class="muted">${it.chapter} · 双方未答</div></div>`
+          `<div class="item"><div class="prompt">${escapeAnswer(it.prompt)}</div><div class="muted">${escapeAnswer(it.chapter)}</div></div>`
       )
       .join("");
+    const more = $("show-gaps");
+    more.hidden = gaps.length <= 3;
+    if (more.hidden) return;
+    more.textContent = `查看其余 ${gaps.length - 3} 题`;
+    more.addEventListener("click", () => {
+      box.classList.remove("collapsed");
+      more.hidden = true;
+      const firstNew = box.children[3];
+      firstNew.tabIndex = -1;
+      firstNew.focus();
+    });
   };
 
   pageRoot().querySelectorAll('input[name="filter"]').forEach((el) => {
-    el.addEventListener("change", renderList);
+    if (el.value === viewParams().get("filter")) el.checked = true;
+    el.addEventListener("change", () => {
+      setViewParam("filter", currentFilter());
+      renderList();
+    });
   });
 
   const filterLabel = () => {
     const v = currentFilter();
     return {
-      all_answered: "全部已填（含未答一侧）",
-      diff_only: "仅差异（双方已答）",
-      far_only: "仅红（差≥2）",
-      missing_only: "仅未齐（单侧未答）",
+      all_answered: "全部已答",
+      diff_only: "有差异",
+      far_only: "相差至少 2 分",
+      missing_only: "仅一方已答",
     }[v] || v;
   };
 
@@ -1977,7 +2743,7 @@ async function bootCompare() {
     metaEl.hidden = false;
     metaEl.innerHTML = `
       <h1 class="print-title">婚前辅导对照报告</h1>
-      <p><strong>表单：</strong>${meta.title}</p>
+      <p><strong>表单：</strong>${escapeAnswer(meta.title)}</p>
       <p><strong>双方：</strong>${nameA} / ${nameB}</p>
       <p><strong>筛选：</strong>${filterLabel()} · 一致 ${stats.match} · 差1 ${stats.near} · 差≥2 ${stats.far} · 未齐 ${stats.missing}</p>
       <p><strong>开放题：</strong>${openItems.length - missingCount()} 题已答 · ${missingCount()} 题双方未答</p>
@@ -2001,6 +2767,10 @@ async function bootCompare() {
   renderList();
   renderOpen();
   renderGaps();
+  $("print-hint").hidden = !pairs.length;
+  if ($("open-section").hidden && !pairs.length) {
+    $("list").textContent = "请先选择上方的填写入口，填写后即可对照。";
+  }
 }
 
 
@@ -2035,6 +2805,7 @@ async function route() {
   }
   // reset DOM so re-entering a page does not stack listeners
   views[name].innerHTML = templates[name];
+  applyTheme(currentTheme());
   try {
     if (name === "home") await bootHome();
     else if (name === "fill") await bootFill();

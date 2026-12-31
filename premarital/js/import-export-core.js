@@ -108,7 +108,7 @@ export function parseImport(text) {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error("JSON 解析失败，请检查文件内容。");
+    throw new Error("无法读取文件，请选择从婚前辅导导出的备份。");
   }
   if (data?.version === 2 && data.forms && typeof data.forms === "object") {
     return { kind: "root", data };
@@ -122,7 +122,7 @@ export function parseImport(text) {
   if (data?.people?.a && data?.people?.b && data.formId) {
     return { kind: "form", data, formId: data.formId };
   }
-  throw new Error("格式不正确：需要 v2 forms 或单表单 people。");
+  throw new Error("请选择从婚前辅导导出的单张表单或完整备份。");
 }
 
 function mergePerson(localPerson, importedPerson, fallbackName) {
@@ -179,7 +179,7 @@ export function applyImport(root, parsed, formIdFilter = null, mode = "merge") {
   if (parsed.kind === "root") {
     const ids = Object.keys(parsed.data.forms || {});
     const use = formIdFilter ? ids.filter((id) => id === formIdFilter) : ids;
-    if (!use.length) throw new Error("导入包中没有可覆盖的表单。");
+    if (!use.length) throw new Error("备份中没有匹配的表单，请检查文件。");
     for (const id of use) {
       next.forms[id] = mergeFormState(
         next.forms[id],

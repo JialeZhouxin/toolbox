@@ -14,7 +14,7 @@ import {
   getAnswer,
   setAnswer,
 } from "./form-logic.js";
-import { loadForm, offlineHref, rewireHomeLinks, isOfflinePack } from "./data-loader.js";
+import { viewParams, setViewParam, loadForm, offlineHref, rewireHomeLinks, isOfflinePack } from "./data-loader.js";
 
 function pageRoot() {
   if (typeof isOfflinePack === "function" && isOfflinePack()) {
@@ -30,13 +30,7 @@ const $ = (id) => {
 };
 
 function qs() {
-  let search = location.search;
-  if (location.hash.includes("?")) {
-    search = "?" + location.hash.split("?")[1];
-  } else if (location.hash.startsWith("#/fill")) {
-    search = "";
-  }
-  const u = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  const u = viewParams();
   const form = u.get("form") || "assessment";
   const person = u.get("person") === "b" ? "b" : "a";
   return { form, person };
@@ -64,54 +58,23 @@ async function main() {
   try {
     ({ meta, bank } = await loadCatalogForm(formId));
   } catch (e) {
-    showError("题库加载失败：" + (e.message || e));
+    showError("问卷加载失败，请返回全部表单重试。");
+    $("items").closest(".card").hidden = true;
+    $("person-name").closest(".fill-toolbar").hidden = true;
+    $("save-notice").hidden = true;
+    $("link-compare").hidden = true;
     return;
   }
 
   let state = loadState(formId);
-  let chapterIndex = 0;
+  const chapter = Number(viewParams().get("chapter"));
+  let chapterIndex = Number.isInteger(chapter) && bank.chapters[chapter - 1] ? chapter - 1 : 0;
   const defaultLikertLabels =
     bank.scale?.labels || ["非常同意", "同意", "中立", "不同意", "非常不同意"];
 
-  function scaleLegendHtml(kind) {
-    if (kind === "choice") {
-      // use first choice item options if any
-      for (const ch of bank.chapters) {
-        for (const it of ch.items) {
-          if (it.type === "choice" && it.options?.length) {
-            const parts = it.options.map((o) => `${o.value}=${o.label}`);
-            return `选项含义：${parts.join("　")}`;
-          }
-        }
-      }
-      return "选项含义：见各题下方说明";
-    }
-    // likert
-    const parts = defaultLikertLabels.map((lab, i) => `${i + 1}=${lab}`);
-    return `程度含义：${parts.join("　")}`;
-  }
-
-  function updateScaleLegend() {
-    const el = $("scale-legend");
-    if (!el) return;
-    const ch = bank.chapters[chapterIndex];
-    const hasLikert = ch.items.some((it) => it.type === "likert");
-    const hasChoice = ch.items.some((it) => it.type === "choice");
-    const lines = [];
-    if (hasLikert) lines.push(scaleLegendHtml("likert"));
-    if (hasChoice) lines.push(scaleLegendHtml("choice"));
-    if (!lines.length) {
-      el.hidden = true;
-      el.textContent = "";
-      return;
-    }
-    el.hidden = false;
-    el.innerHTML = lines.map((x) => `<div>${x}</div>`).join("");
-  }
-
-  $("title").textContent = `${meta.short || meta.title} · ${
+  $("title").textContent = `${meta.short || meta.title}（${
     state.people[person].displayName || (person === "a" ? "丈夫" : "妻子")
-  }`;
+  }）`;
   $("link-compare").href = offlineHref("compare", { form: formId });
   $("link-compare").hidden = meta.compare === false;
 
@@ -128,7 +91,7 @@ async function main() {
     }
     nameInput.value = r.name;
     state.people[person].displayName = r.name;
-    $("title").textContent = `${meta.short || meta.title} · ${r.name}`;
+    $("title").textContent = `${meta.short || meta.title}（${r.name}）`;
     $("btn-export-form").textContent = `导出本表（${r.name}）`;
   });
   $("btn-export-form").textContent = `导出本表（${whoLabel()}）`;
@@ -171,7 +134,7 @@ async function main() {
 
   const persist = () => {
     const r = saveState(formId, state);
-    if (!r.ok) showError(r.message);
+    showError(r.ok ? "" : r.message);
   };
 
   const chapterDone = (ch) => {
@@ -188,15 +151,21 @@ async function main() {
   const renderNav = () => {
     const nav = $("chapters-nav");
     nav.innerHTML = "";
+    nav.hidden = bank.chapters.length < 2;
     bank.chapters.forEach((ch, idx) => {
       const b = document.createElement("button");
       b.type = "button";
       b.textContent = `${idx + 1}`;
       b.title = ch.title;
-      if (idx === chapterIndex) b.classList.add("active");
+      b.setAttribute("aria-label", `第 ${idx + 1} 章 ${ch.title}`);
+      if (idx === chapterIndex) {
+        b.classList.add("active");
+        b.setAttribute("aria-current", "step");
+      }
       b.addEventListener("click", () => {
         chapterIndex = idx;
         render();
+        $("chapters-nav").children[idx].focus({ preventScroll: true });
       });
       nav.appendChild(b);
     });
@@ -205,6 +174,8 @@ async function main() {
   const renderChoiceOrLikert = (it, div) => {
     const scale = document.createElement("div");
     scale.className = "scale";
+    scale.setAttribute("role", "group");
+    scale.setAttribute("aria-labelledby", div.firstElementChild.id);
     const cur = getAnswer(state, person, it.id);
     let options;
     if (it.type === "choice" && it.options) {
@@ -224,37 +195,27 @@ async function main() {
       const meaning = opt.hint || opt.label;
       btn.title = `${opt.value}：${meaning}`;
       btn.setAttribute("aria-label", `${opt.value} ${meaning}`);
-      btn.innerHTML = `<span class="scale-num">${opt.value}</span><span class="scale-mean">${meaning}</span>`;
+      const number = document.createElement("span");
+      number.className = "scale-num";
+      number.textContent = opt.value;
+      const label = document.createElement("span");
+      label.className = "scale-mean";
+      label.textContent = meaning;
+      btn.append(number, label);
+      btn.setAttribute("aria-pressed", String(cur === opt.value));
       if (cur === opt.value) btn.classList.add("selected");
       btn.addEventListener("click", () => {
         state = setAnswer(state, person, it.id, opt.value, it.type);
         persist();
-        renderItems();
+        for (const option of scale.children) {
+          option.classList.toggle("selected", option === btn);
+          option.setAttribute("aria-pressed", String(option === btn));
+        }
         $("chapter-progress").textContent = `本章 ${chapterDone(bank.chapters[chapterIndex])}`;
       });
       scale.appendChild(btn);
     }
     div.appendChild(scale);
-    if (it.type === "choice" && it.options) {
-      const labs = document.createElement("div");
-      labs.className = "scale-labels";
-      labs.style.gridTemplateColumns = `repeat(${it.options.length}, 1fr)`;
-      for (const o of it.options) {
-        const s = document.createElement("span");
-        s.textContent = o.label;
-        labs.appendChild(s);
-      }
-      div.appendChild(labs);
-    } else if (it.type === "likert") {
-      const labs = document.createElement("div");
-      labs.className = "scale-labels";
-      for (const lab of defaultLikertLabels) {
-        const s = document.createElement("span");
-        s.textContent = lab;
-        labs.appendChild(s);
-      }
-      div.appendChild(labs);
-    }
   };
 
   const renderItems = () => {
@@ -268,13 +229,14 @@ async function main() {
       div.className = "item";
       const prompt = document.createElement("div");
       prompt.className = "prompt";
+      prompt.id = "prompt-" + it.id;
       prompt.textContent = it.prompt;
       div.appendChild(prompt);
       if (it.type === "likert" || it.type === "choice") {
         renderChoiceOrLikert(it, div);
       } else {
         const ta = document.createElement("textarea");
-        ta.placeholder = "在此填写…";
+        ta.setAttribute("aria-labelledby", prompt.id);
         ta.value = getAnswer(state, person, it.id) || "";
         ta.addEventListener("input", () => {
           state = setAnswer(state, person, it.id, ta.value, "open");
@@ -290,7 +252,7 @@ async function main() {
   const render = () => {
     renderNav();
     renderItems();
-    updateScaleLegend();
+    if (chapterIndex || viewParams().has("chapter")) setViewParam("chapter", chapterIndex + 1);
     $("prev").disabled = chapterIndex <= 0;
     $("next").textContent =
       chapterIndex >= bank.chapters.length - 1
@@ -304,7 +266,7 @@ async function main() {
     if (chapterIndex > 0) {
       chapterIndex--;
       render();
-      window.scrollTo(0, 0);
+      $("chapter-title").focus();
     }
   });
   $("next").addEventListener("click", () => {
@@ -315,7 +277,7 @@ async function main() {
     }
     chapterIndex++;
     render();
-    window.scrollTo(0, 0);
+    $("chapter-title").focus();
   });
 
   render();

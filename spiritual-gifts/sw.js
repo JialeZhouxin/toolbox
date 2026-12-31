@@ -3,7 +3,7 @@
    否则会把同站其它工具（bible / heart-talk / premarital）的缓存一起删掉。 */
 const CACHE_PREFIX = "spiritual-gifts-";
 /* 由 scripts/bump_sw_cache.py 按 ASSETS 内容算出，勿手改。 */
-const CACHE = "spiritual-gifts-b7ed9b94";
+const CACHE = "spiritual-gifts-8a5a79c2";
 const ASSETS = [
   "./",
   "./index.html",
@@ -40,7 +40,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
+    caches.match(event.request, { cacheName: CACHE, ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
       return fetch(event.request)
         .then((res) => {

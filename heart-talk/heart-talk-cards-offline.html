@@ -3,13 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#c27a3a">
+    <meta name="theme-color" content="#a86428">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="心语卡牌">
+    <link rel="icon" href="./icons/icon-192.png">
     <title>心语卡牌（离线包）</title>
     <script>
-        // 首屏防闪：主题必须在 CSS 生效前定好，否则深色用户会先看到一帧暖色。
+        // 首屏防闪：主题必须在 CSS 生效前定好，否则深色用户会先看到一帧浅色。
         // 这里只设 data-theme，业务逻辑仍由 src/main.js 负责。
         (function () {
             var t = null;
@@ -20,78 +21,74 @@
         })();
     </script>
 </head>
-<body>
-
-    <div class="container" style="padding-bottom:0">
-      <div style="background:#e8f0ff;border:1px solid #b7c9ef;color:#1e2f5c;padding:10px 12px;border-radius:12px;margin:12px 0 0;font-size:14px;">
-        离线单文件包：可直接双击打开，无需联网。对话历史仍只保存在本机浏览器。
-      </div>
-    </div>
-<div class="container">
-        <header>
-            <div class="theme-switch-wrap">
-                <button class="filter-btn theme-toggle-btn" id="themeToggleBtn" type="button" aria-label="切换夜间护眼模式" aria-pressed="false">夜间护眼</button>
+<body class="card-app">
+    <div class="container">
+        <div class="topbar">
+            <div class="topbar-actions">
+                <button class="theme-toggle-btn" id="themeToggleBtn" type="button" aria-pressed="false">深色模式</button>
             </div>
+        </div>
+        <header class="page-head">
             <h1>心语卡牌</h1>
-            <p>用问题打开话匣子，让彼此更靠近一点</p>
         </header>
 
-        <div class="filter-section">
-            <h3>选择卡牌类型</h3>
-            <div class="filter-buttons" id="categoryFilters">
-                <button class="filter-btn active" data-category="all" aria-pressed="true">全部</button>
-                <button class="filter-btn" data-category="couple" aria-pressed="false">情侣</button>
-                <button class="filter-btn" data-category="friend" aria-pressed="false">朋友</button>
-                <button class="filter-btn" data-category="family" aria-pressed="false">家庭</button>
-                <button class="filter-btn" data-category="self" aria-pressed="false">自我</button>
+        <div class="filters" aria-label="筛选卡牌">
+            <div class="filter-row">
+                <span class="filter-label" id="categoryLabel">对象</span>
+                <div class="filter-buttons" id="categoryFilters" role="group" aria-labelledby="categoryLabel">
+                    <button class="filter-btn active" data-category="all" aria-pressed="true">全部</button>
+                    <button class="filter-btn" data-category="couple" aria-pressed="false">情侣</button>
+                    <button class="filter-btn" data-category="friend" aria-pressed="false">朋友</button>
+                    <button class="filter-btn" data-category="family" aria-pressed="false">家庭</button>
+                    <button class="filter-btn" data-category="self" aria-pressed="false">自我</button>
+                </div>
             </div>
-            <div class="filter-buttons level-filters" id="levelFilters">
-                <button class="filter-btn active" data-level="all" aria-pressed="true">全部难度</button>
-                <button class="filter-btn" data-level="1" aria-pressed="false">一级</button>
-                <button class="filter-btn" data-level="2" aria-pressed="false">二级</button>
-                <button class="filter-btn" data-level="3" aria-pressed="false">三级</button>
-            </div>
-        </div>
-
-        <div class="card-container" id="cardContainer">
-            <div class="empty-state" id="emptyState">
-                <p>点击“抽取卡牌”开始对话</p>
-                <p>适合情侣、朋友、家庭与自我探索场景</p>
-            </div>
-            <div id="cardContent" class="card-content" hidden>
-                <div class="card-category" id="cardCategory"></div>
-                <div class="card-level" id="cardLevel"></div>
-                <div class="card-question" id="cardQuestion"></div>
-                <div class="card-progress" id="cardProgress"></div>
-            </div>
-        </div>
-
-        <div class="controls">
-            <button class="btn" id="drawBtn">抽取卡牌</button>
-            <button class="btn btn-secondary" id="saveBtn" hidden>保存回答</button>
-            <button class="btn btn-secondary" id="shareBtn" hidden>分享</button>
-        </div>
-
-        <div class="history-section">
-            <h3>
-                对话历史
-                <button class="filter-btn clear-history-btn" id="clearHistoryBtn" type="button">清空</button>
-            </h3>
-            <div class="history-list" id="historyList" aria-live="polite">
-                <div class="empty-state">
-                    <p>暂无对话记录</p>
+            <div class="filter-row">
+                <span class="filter-label" id="levelLabel">难度</span>
+                <div class="filter-buttons" id="levelFilters" role="group" aria-labelledby="levelLabel">
+                    <button class="filter-btn active" data-level="all" aria-pressed="true">全部</button>
+                    <button class="filter-btn" data-level="1" aria-pressed="false">一级</button>
+                    <button class="filter-btn" data-level="2" aria-pressed="false">二级</button>
+                    <button class="filter-btn" data-level="3" aria-pressed="false">三级</button>
                 </div>
             </div>
         </div>
+
+        <section class="card-container" id="cardContainer" aria-live="polite" hidden>
+            <div id="cardContent" hidden>
+                <div class="card-meta">
+                    <span class="card-category" id="cardCategory"></span>
+                    <span class="card-level" id="cardLevel"></span>
+                </div>
+                <div class="card-question" id="cardQuestion"></div>
+                <div class="card-progress" id="cardProgress"></div>
+            </div>
+        </section>
+
+        <div class="controls">
+            <button class="btn" id="drawBtn" type="button">抽取卡牌</button>
+            <button class="btn btn-secondary" id="saveBtn" type="button" hidden>保存回答</button>
+            <button class="btn btn-secondary" id="shareBtn" type="button" hidden>分享</button>
+        </div>
+
+        <section class="history-section" id="historySection" hidden>
+            <div class="section-head">
+                <h2>对话历史</h2>
+                <button class="text-btn" id="clearHistoryBtn" type="button">清空</button>
+            </div>
+            <div class="history-list" id="historyList" aria-live="polite"></div>
+        </section>
     </div>
 
     <div class="modal" id="saveModal" role="dialog" aria-modal="true" aria-labelledby="saveModalTitle">
         <div class="modal-content">
             <h3 id="saveModalTitle">你的回答</h3>
             <p class="modal-subtitle" id="saveModalQuestion"></p>
-            <textarea id="answerInput" placeholder="写下你的思考和感受..." aria-label="你的回答"></textarea>
-            <button class="btn" id="confirmSaveBtn">保存</button>
-            <button class="btn btn-secondary" id="cancelSaveBtn">取消</button>
+            <textarea id="answerInput" aria-label="你的回答"></textarea>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" id="cancelSaveBtn" type="button">取消</button>
+                <button class="btn" id="confirmSaveBtn" type="button">保存回答</button>
+            </div>
         </div>
     </div>
 
@@ -102,8 +99,10 @@
                 <div class="question" id="shareQuestion"></div>
                 <div class="answer" id="shareAnswer"></div>
             </div>
-            <button class="btn" id="copyShareBtn">复制内容</button>
-            <button class="btn btn-secondary" id="closeShareBtn">关闭</button>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" id="closeShareBtn" type="button">关闭</button>
+                <button class="btn" id="copyShareBtn" type="button">复制文字</button>
+            </div>
         </div>
     </div>
 
@@ -112,8 +111,8 @@
             <h3 id="confirmModalTitle">请确认操作</h3>
             <p class="modal-subtitle" id="confirmMessage"></p>
             <div class="modal-actions">
-                <button class="btn btn-secondary" id="confirmCancelBtn">取消</button>
-                <button class="btn" id="confirmOkBtn">确认</button>
+                <button class="btn btn-secondary" id="confirmCancelBtn" type="button">取消</button>
+                <button class="btn" id="confirmOkBtn" type="button">清空记录</button>
             </div>
         </div>
     </div>
@@ -123,49 +122,80 @@
     
 <style>
 /* ============================================================
-   共享主题：暖色调 + 夜间模式
+   共享主题：暖纸与深色模式
    所有工具页面统一引用：<link rel="stylesheet" href="../shared/theme.css">
    （根聚合首页用 href="./shared/theme.css"）
+
+   这是全站唯一的共享设计层：颜色、字体、间距、圆角、控件高度
+   与基础交互状态都从这里取，工具页面只写自己的布局。
    ============================================================ */
 
-/* ---- 基础变量（全工具共用调色板） ---- */
+/* ---- 基础变量（全工具共用） ---- */
 :root {
-    --bg-main: #f6ecdf;
-    --bg-secondary: #efe1cd;
-    --paper: #fff9f1;
-    --paper-strong: #fff5e8;
-    --text-primary: #3d2c1f;
-    --text-secondary: #715740;
-    --text-muted: #9a7f67;
-    --accent: #c27a3a;
-    --accent-strong: #a86428;
-    --accent-soft: #e7c6a2;
-    --line: #e4ccb0;
-    --success: #357a4c;
-    --danger: #a54a2a;
-    --shadow-soft: 0 10px 30px rgba(95, 60, 25, 0.12);
-    --shadow-card: 0 16px 34px rgba(95, 60, 25, 0.16);
-    --radius-xl: 26px;
-    --radius-lg: 18px;
-    --radius-md: 12px;
+    --bg-main: #f7f0e6;
+    --bg-secondary: #efe5d7;
+    --paper: #fffdf9;
+    --paper-strong: #f8f1e7;
+    --text-primary: #302318;
+    --text-secondary: #5f4938;
+    --text-muted: #725b48;
+    --accent: #95541f;
+    --accent-strong: #864a1a;
+    --accent-soft: #ecd9c3;
+    --line: #e2d3c1;
+    --line-strong: #cdb9a2;
+    --success: #2f6f48;
+    --danger: #a24028;
+    --input-bg: #fffdf9;
+    --surface-hover: #f3e9dc;
+    --selected-text: #ffffff;
+
+    --shadow-soft: 0 1px 2px rgba(56, 38, 20, 0.05);
+    --shadow-card: 0 12px 32px rgba(56, 38, 20, 0.12);
+
+    --radius-xl: 16px;
+    --radius-lg: 14px;
+    --radius-md: 10px;
+    --radius-sm: 6px;
+    --radius-pill: 999px;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --control-height: 44px;
+
+    --font-sans: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --font-serif: 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'STSong', serif;
+    --focus-ring: #8a4e1c;
 }
 
-/* ---- 夜间模式变量 ---- */
+/* ---- 深色模式变量 ---- */
 :root[data-theme='dark'] {
-    --bg-main: #1f1b17;
-    --bg-secondary: #2b241e;
-    --paper: #2f2821;
-    --paper-strong: #3a3027;
-    --text-primary: #f5e9d9;
-    --text-secondary: #e3ccb2;
-    --text-muted: #c1a88d;
-    --accent: #d69a5c;
-    --accent-strong: #ba7e40;
-    --accent-soft: #8a6a45;
-    --line: #5a4a3a;
+    color-scheme: dark;
+    --bg-main: #1b1713;
+    --bg-secondary: #241f1a;
+    --paper: #262019;
+    --paper-strong: #2e2620;
+    --text-primary: #f2e7d8;
+    --text-secondary: #d9c5ae;
+    --text-muted: #b09a84;
+    --accent: #d79b5f;
+    --accent-strong: #c2854a;
+    --accent-soft: #5a4634;
+    --line: #3e342b;
+    --line-strong: #5b4a3b;
     --success: #79b489;
     --danger: #d37f63;
-    --shadow-soft: 0 12px 30px rgba(0, 0, 0, 0.3);
+    --input-bg: #211b16;
+    --surface-hover: #31281f;
+    --selected-text: #1b1713;
+    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-card: 0 16px 40px rgba(0, 0, 0, 0.45);
+    --focus-ring: #e2b27e;
 }
 
 /* ---- 别名（premarital 短变量名 → 共享名） ---- */
@@ -179,757 +209,404 @@
 }
 
 /* ---- 全局 reset ---- */
-* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+    display: none !important;
+}
 
 /* ---- 基础排版 ---- */
 body {
-    font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+    font-family: var(--font-sans);
     color: var(--text-primary);
-    line-height: 1.55;
-    transition: background 0.26s ease, color 0.2s ease;
+    background: var(--bg-main);
+    line-height: 1.6;
+    transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* ---- 共享组件：夜间模式适配 ---- */
-:root[data-theme='dark'] header h1 { color: #f7e8d5; }
-:root[data-theme='dark'] .btn-secondary {
-    background: var(--paper-strong);
-    color: #ecd2b5;
-    border-color: #6a523b;
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.25);
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
 }
 
-
-body {
-    font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
-    color: var(--text-primary);
-    background:
-        radial-gradient(circle at 12% 14%, rgba(255, 240, 220, 0.9) 0%, rgba(255, 240, 220, 0) 36%),
-        radial-gradient(circle at 86% 18%, rgba(244, 216, 183, 0.75) 0%, rgba(244, 216, 183, 0) 34%),
-        linear-gradient(160deg, var(--bg-main) 0%, var(--bg-secondary) 100%);
-    /* 背景画在 body 上，min-height:100% 在 html 高度为 auto 时解析成 auto，
-       内容比视口矮时下方会露白出现横向接缝，改用视口单位撑满 */
-    min-height: 100vh;
-    min-height: 100dvh;
-    display: flex;
-    justify-content: center;
-    padding: 28px 18px calc(40px + env(safe-area-inset-bottom));
-    line-height: 1.55;
-    -webkit-tap-highlight-color: transparent;
-    transition: background 0.26s ease, color 0.2s ease;
+button {
+    color: inherit;
 }
 
-.container {
-    width: 100%;
-    max-width: 760px;
-    position: relative;
+:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
 }
 
-header {
-    text-align: center;
-    margin-bottom: 26px;
-    animation: rise-in 0.5s ease-out both;
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
 }
 
-/* 返回工具箱：与其它工具页保持一致，触控目标不小于 44px */
-.back-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 6px 10px;
-    color: var(--text-muted);
-    text-decoration: none;
-    font-size: 0.9rem;
-    border-radius: 999px;
-    transition: color 0.2s ease;
-}
-.back-link:hover { color: var(--accent-strong); }
-
-.theme-switch-wrap {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
-}
-.theme-toggle-btn {
-    min-width: 104px;
-    padding-inline: 14px;
-}
-/* 「下载离线包」是个 <a>，共用 .filter-btn 外观 */
-.download-offline {
-    display: inline-flex;
-    align-items: center;
-    text-decoration: none;
-}
-
-/* 难度筛选与类型筛选之间的间距（原先是行内 style） */
-.level-filters {
-    margin-top: 15px;
-}
-
-/* 历史区的「清空」比普通筛选按钮小一号 */
-.clear-history-btn {
-    font-size: 0.8rem;
-    padding: 5px 12px;
-    min-height: 32px;
-}
-
-.modal-subtitle {
-    margin-bottom: 15px;
-    color: var(--text-muted);
-}
-
-header h1 {
-    font-family: 'Noto Serif SC', 'Songti SC', serif;
-    font-size: clamp(2rem, 4.3vw, 2.8rem);
-    letter-spacing: 0.04em;
-    color: #5c3d24;
-    margin-bottom: 8px;
-}
-
-header p {
-    color: var(--text-secondary);
-    font-size: 1.02rem;
-}
-
-.filter-section,
-.history-section,
-.card-container,
-.modal-content {
-    background: var(--paper);
-    border: 1px solid rgba(228, 204, 176, 0.78);
-    box-shadow: var(--shadow-soft);
-}
-
-.filter-section,
-.history-section {
-    border-radius: var(--radius-lg);
-    padding: 18px 18px 16px;
-}
-
-.filter-section {
-    margin-bottom: 18px;
-    animation: rise-in 0.55s ease-out both;
-}
-
-.filter-section h3,
-.history-section h3 {
-    font-family: 'Noto Serif SC', 'Songti SC', serif;
-    color: #69462c;
-    margin-bottom: 14px;
-    font-size: 1.06rem;
-}
-
-.filter-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-.filter-btn {
-    border: 1px solid #d6b58f;
-    background: #fff7ee;
-    color: #80583a;
-    border-radius: 999px;
-    padding: 9px 15px;
-    font-size: 0.9rem;
-    min-height: 40px;
-    cursor: pointer;
-    transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.18s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-}
-
-/* JS 按「该类别下有没有三级卡」隐藏按钮，需要能盖过 flex 布局 */
-.filter-btn[hidden] {
-    display: none;
-}
-
-.filter-btn:hover,
-.filter-btn.active {
-    background: linear-gradient(160deg, #d3955a 0%, #be7736 100%);
-    color: #fff;
-    border-color: #b46a2d;
-    box-shadow: 0 7px 14px rgba(167, 101, 44, 0.24);
-    transform: translateY(-1px);
-}
-
-.filter-btn:active {
-    transform: scale(0.98);
-}
-
-.card-container {
-    border-radius: var(--radius-xl);
-    padding: 34px 28px;
-    min-height: 312px;
-    margin-bottom: 18px;
-    position: relative;
-    overflow: hidden;
-    animation: rise-in 0.6s ease-out both;
-}
-
-.card-container::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background:
-        linear-gradient(130deg, rgba(255, 244, 228, 0.75) 0%, rgba(255, 244, 228, 0) 46%),
-        repeating-linear-gradient(0deg, rgba(191, 147, 107, 0.035) 0, rgba(191, 147, 107, 0.035) 1px, transparent 1px, transparent 6px);
-}
-
-#cardContent,
-#emptyState {
-    position: relative;
-    z-index: 1;
-}
-
-.empty-state {
-    text-align: center;
-    color: var(--text-secondary);
-    padding: 24px 12px;
-}
-
-.empty-state p + p {
-    margin-top: 10px;
-}
-
-.card-category {
-    font-size: 0.9rem;
-    color: #896a4d;
-    margin-bottom: 12px;
-    text-transform: none;
-}
-
-.card-level,
-.history-item .level-badge {
-    display: inline-flex;
-    align-items: center;
-    border-radius: 999px;
-    padding: 5px 13px;
-    font-size: 0.8rem;
-    font-weight: 700;
-    border: 1px solid transparent;
-    margin-bottom: 16px;
-}
-
-.level-1 {
-    background: #f7ecdc;
-    color: #8f5d2f;
-    border-color: #e6c9a7;
-}
-
-.level-2 {
-    background: #f4e2cf;
-    color: #7b4625;
-    border-color: #dfbb93;
-}
-
-.level-3 {
-    background: #f0d9c7;
-    color: #6e2f1e;
-    border-color: #d8ab8d;
-}
-
-.card-question {
-    font-family: 'Noto Serif SC', 'Songti SC', serif;
-    font-size: clamp(1.28rem, 2.7vw, 1.68rem);
-    line-height: 1.75;
-    color: #422c1a;
-}
-
-/* 本轮进度：让「不重复抽完一轮」这件事可见 */
-.card-progress {
-    margin-top: 14px;
-    font-size: 0.82rem;
-    color: var(--text-muted);
-}
-
-.controls {
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 20px;
-    animation: rise-in 0.65s ease-out both;
-}
-
-.btn {
-    border: none;
-    border-radius: 999px;
-    min-height: 44px;
-    padding: 12px 28px;
-    font-size: 0.98rem;
-    font-weight: 600;
-    cursor: pointer;
-    letter-spacing: 0.02em;
-    background: linear-gradient(160deg, var(--accent) 0%, var(--accent-strong) 100%);
-    color: #fff;
-    box-shadow: 0 8px 18px rgba(166, 98, 38, 0.3);
-    transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease, filter 0.2s ease;
-}
-
-.btn:hover {
-    transform: translateY(-1px);
-}
-
-.btn:active {
-    transform: translateY(0) scale(0.98);
-}
-
-.btn-secondary {
-    background: #fff3e5;
-    color: #875734;
-    border: 1px solid #e0bf9b;
-    box-shadow: 0 8px 16px rgba(113, 76, 40, 0.12);
-}
-
-.history-section {
-    margin-top: 4px;
-    animation: rise-in 0.7s ease-out both;
-}
-
-.history-section h3 {
+/* ---- 共享顶栏与页头 ----
+   所有工具页用同一套结构：
+   <div class="topbar"><a class="back-link">← 工具箱</a><div class="topbar-actions">…</div></div>
+   <header class="page-head"><h1>…</h1></header>                */
+.topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
 }
 
-.history-list {
-    max-height: 420px;
-    overflow-y: auto;
-    padding-right: 4px;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
 }
 
-.history-item {
-    background: var(--paper-strong);
-    border: 1px solid #ecd4b8;
-    border-left: 4px solid #c68449;
-    border-radius: var(--radius-md);
-    padding: 13px;
-    margin-bottom: 10px;
-}
-
-.history-item .timestamp {
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-height);
+    padding: 0 var(--space-2);
+    margin-left: calc(var(--space-2) * -1);
     color: var(--text-muted);
-    font-size: 0.78rem;
-    margin-bottom: 6px;
+    font-size: 0.9rem;
+    text-decoration: none;
+    border-radius: var(--radius-md);
+    transition: color 0.15s ease, background-color 0.15s ease;
 }
 
-.history-item .question {
-    color: #4d331f;
+.back-link:hover {
+    color: var(--accent-strong);
+    background: var(--surface-hover);
+}
+
+.page-head {
+    margin-bottom: var(--space-5);
+}
+
+.page-head h1 {
+    font-family: var(--font-serif);
+    font-size: clamp(1.65rem, 2.6vw, 2rem);
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.01em;
+    color: var(--text-primary);
+}
+
+/* 仅用于需要视觉隐藏但保留给读屏的文本 */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* ---- 共享控件：尺寸、描边、状态 ---- */
+.theme-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.theme-toggle-btn:hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+    border-color: var(--line-strong);
+}
+
+.theme-toggle-btn[aria-pressed='true'] {
+    background: var(--accent-soft);
+    border-color: var(--accent-soft);
+    color: var(--text-primary);
+}
+
+/* ---- 共享按钮 ---- */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: var(--control-height);
+    padding: 0 var(--space-5);
+    border: 1px solid var(--accent-strong);
+    border-radius: var(--radius-md);
+    background: var(--accent);
+    color: #ffffff;
+    font-family: var(--font-sans);
+    font-size: 0.95rem;
     font-weight: 600;
-    margin-bottom: 8px;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.history-item .answer {
-    background: #fffcf7;
-    border: 1px solid #edd9c3;
-    border-radius: 10px;
-    color: #65472f;
-    padding: 11px;
-    white-space: pre-wrap;
+.btn:hover {
+    background: var(--accent-strong);
+    border-color: var(--accent-strong);
 }
 
+.btn:active {
+    background: var(--accent-strong);
+}
+
+.btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.btn-secondary,
+.btn.ghost {
+    background: transparent;
+    color: var(--text-primary);
+    border-color: var(--line-strong);
+}
+
+.btn-secondary:hover,
+.btn.ghost:hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+    border-color: var(--line-strong);
+}
+
+.btn.ghost {
+    border-color: transparent;
+    color: var(--text-secondary);
+    font-weight: 500;
+    padding-inline: var(--space-3);
+}
+
+:root[data-theme='dark'] .btn {
+    color: #1b1713;
+}
+
+:root[data-theme='dark'] .btn-secondary,
+:root[data-theme='dark'] .btn.ghost {
+    color: var(--text-primary);
+}
+
+/* ---- 共享筛选按钮 ---- */
+.filter-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.filter-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.88rem;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.filter-btn:hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+}
+
+.filter-btn.active,
+.filter-btn[aria-pressed='true'] {
+    background: var(--paper);
+    border-color: var(--accent-strong);
+    color: var(--accent-strong);
+    box-shadow: inset 0 0 0 1px var(--accent-strong);
+}
+
+.empty-state {
+    color: var(--text-secondary);
+    text-align: center;
+    padding: var(--space-4) 0;
+}
+
+/* 心语与经文共用记录、编辑和分享 */
+.history-section { margin-top: 32px; overflow-wrap: anywhere; }
+.history-section h3, .history-header-actions, .history-item-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+.history-header-actions, .history-section button { font: 500 .9375rem/1.4 var(--font-sans); }
+.history-item { padding-block: var(--space-4); }
+.history-item { border-top: 1px solid var(--line); }
+.history-item .question { font-weight: 600; margin-block: var(--space-2); }
+.history-item .answer, .share-preview .answer { white-space: pre-wrap; }
+.history-item .timestamp, .empty-state { font-size: .875rem; color: var(--text-secondary); }
+.card-app #clearHistoryBtn, .delete-btn { color: var(--danger); }
+.card-app #confirmOkBtn { background: var(--danger); border-color: transparent; }
 .modal {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(74, 51, 33, 0.42);
-    backdrop-filter: blur(2px);
+    background: rgb(26 20 16 / 45%);
     align-items: center;
     justify-content: center;
     z-index: 999;
-    padding: 20px;
+    padding: var(--space-4);
 }
-
-.modal.active {
-    display: flex;
-}
-
+.modal.active { display: flex; }
+body:has(.modal.active) { overflow: hidden; }
 .modal-content {
-    border-radius: 20px;
+    background: var(--paper);
+    border-radius: var(--radius-lg);
     width: min(540px, 100%);
-    padding: 24px 20px;
-    animation: pop-in 0.24s ease-out;
+    padding: clamp(16px, 4vw, 24px);
+    max-height: 90dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
 }
-
-.modal-content h3 {
-    font-family: 'Noto Serif SC', 'Songti SC', serif;
-    color: #664327;
-    margin-bottom: 16px;
-}
-
+.modal-content h3, .modal-subtitle, .share-preview { margin-bottom: var(--space-4); }
+.modal-subtitle, .share-preview .answer { color: var(--text-secondary); }
 .modal-content textarea {
     width: 100%;
     min-height: 140px;
-    border: 1px solid #d7ba97;
-    border-radius: 10px;
-    background: #fffbf6;
-    color: #4c3422;
-    padding: 11px 12px;
+    border: 1px solid var(--text-muted);
+    border-radius: var(--radius-md);
+    background: var(--paper-strong);
+    padding: var(--space-3);
     resize: vertical;
-    margin-bottom: 14px;
-    font: inherit;
+    margin-bottom: var(--space-3);
 }
-
-.modal-content textarea:focus-visible,
-.btn:focus-visible,
-.filter-btn:focus-visible {
-    outline: 2px solid #b96a2b;
-    outline-offset: 2px;
-}
-
-.modal-actions {
-    display: flex;
-    gap: 10px;
-    justify-content: flex-end;
-}
-
-.modal-actions .btn {
-    min-width: 92px;
-}
-
-.share-preview {
-    border: 1px solid #e4c9a9;
-    border-radius: 14px;
-    background: linear-gradient(150deg, #fff5e7 0%, #f8e7d2 100%);
-    padding: 16px;
-    text-align: left;
-    margin-bottom: 16px;
-}
-
-.share-preview .question {
-    font-family: 'Noto Serif SC', 'Songti SC', serif;
-    color: #50341f;
-    font-size: 1.05rem;
-    margin-bottom: 9px;
-}
-
-.share-preview .answer {
-    color: #6a4a2f;
-    background: rgba(255, 255, 255, 0.65);
-    border-radius: 10px;
-    padding: 10px;
-    border: 1px solid #ead2b6;
-}
-
+.modal-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.share-preview .question { font: 500 1.125rem/1.65 var(--font-serif); margin-bottom: var(--space-2); }
 #toastContainer {
     position: fixed;
-    right: 18px;
-    bottom: 20px;
+    right: var(--space-4);
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    display: grid;
+    gap: var(--space-2);
+    z-index: 1200;
+    pointer-events: none;
+}
+.toast {
+    max-width: min(88vw, 320px);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    padding: var(--space-3);
+    box-shadow: var(--shadow-soft);
+    transition: opacity .18s;
+}
+.toast-with-action { pointer-events: auto; display: flex; align-items: center; gap: var(--space-2); }
+.toast-error { color: var(--danger); border-color: currentColor; }
+.toast-success { border-color: var(--success); }
+.toast-hide { opacity: 0; pointer-events: none; }
+
+/* 题卡与经文 */
+.card-app {
+    padding: var(--space-6) var(--space-5) calc(32px + env(safe-area-inset-bottom));
+}
+.card-app .container { max-width: 880px; margin: auto; }
+.back-link { white-space: nowrap; }
+.card-app .progress, .card-progress {
+    margin-block: var(--space-4) var(--space-2);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    font-size: .875rem;
+}
+.card-container {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    z-index: 1200;
+    justify-content: center;
+    min-height: 232px;
+    padding: var(--space-8);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xl);
+    overflow-wrap: anywhere;
 }
-
-.toast {
-    min-width: 220px;
-    max-width: min(88vw, 320px);
-    background: #fff8ee;
-    border: 1px solid #e7c8a4;
-    color: #6b4a2d;
-    border-left: 4px solid var(--accent);
-    border-radius: 10px;
-    padding: 10px 12px;
-    box-shadow: 0 8px 22px rgba(95, 60, 25, 0.18);
-    opacity: 0;
-    transform: translateY(6px);
-    animation: toast-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+.card-content, .card-question, .card-container .question {
+    font: 500 clamp(1.25rem, 2.4vw, 1.625rem)/1.65 var(--font-serif);
+    text-wrap: pretty;
 }
-
-.toast.toast-error {
-    border-left-color: var(--danger);
+.card-source { margin-top: var(--space-2); font-size: .9375rem; color: var(--text-muted); }
+.card-hint { margin-top: var(--space-4); color: var(--text-secondary); }
+.controls, .daily-card-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
 }
-
-.toast.toast-success {
-    border-left-color: var(--success);
-}
-
-.toast.toast-hide {
-    animation: toast-out 0.18s ease forwards;
-}
-
-@keyframes rise-in {
-    from {
-        opacity: 0;
-        transform: translateY(14px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@keyframes pop-in {
-    from {
-        opacity: 0;
-        transform: translateY(10px) scale(0.98);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
-}
-
-@keyframes toast-in {
-    from {
-        opacity: 0;
-        transform: translateY(6px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@keyframes toast-out {
-    from {
-        opacity: 1;
-        transform: translateY(0);
-    }
-    to {
-        opacity: 0;
-        transform: translateY(4px);
-    }
-}
-
+.filter-buttons + .filter-buttons { margin-top: var(--space-2); }
 @media (max-width: 600px) {
-    body {
-        padding: 16px 12px calc(26px + env(safe-area-inset-bottom));
-    }
-
-    header {
-        margin-bottom: 18px;
-    }
-
-    header p {
-        font-size: 0.95rem;
-    }
-
-    .card-container {
-        padding: 26px 18px;
-        min-height: 280px;
-    }
-
-    .card-question {
-        font-size: clamp(1.12rem, 4.7vw, 1.35rem);
-        line-height: 1.66;
-    }
-
-    .btn {
-        width: 100%;
-        min-height: 46px;
-        padding-top: 11px;
-        padding-bottom: 11px;
-    }
-
-    .controls {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 8px;
-    }
-
-    .filter-btn {
-        min-height: 44px;
-        padding: 8px 14px;
-    }
-
-    .filter-buttons {
-        gap: 8px;
-    }
-
-    .history-list {
-        max-height: 300px;
-    }
-
-    .modal-content {
-        padding: 20px 16px;
-    }
-
-    .modal-content textarea {
-        min-height: 120px;
-    }
-
-    #toastContainer {
-        left: 12px;
-        right: 12px;
-        bottom: 14px;
-    }
-
-    .modal-actions {
-        flex-direction: column-reverse;
-    }
+    .card-app { padding: var(--space-3) var(--space-3) calc(24px + env(safe-area-inset-bottom)); }
+    .topbar { margin-bottom: var(--space-3); gap: var(--space-2); }
+    .topbar-actions, .filter-buttons { gap: var(--space-1); }
+    .filter-btn { font-size: .875rem; padding-inline: var(--space-2); }
+    .card-container { min-height: 208px; padding: var(--space-5); }
+    .controls .btn, .daily-card-actions .btn { padding-inline: var(--space-3); }
 }
 
-@media (max-width: 360px) {
-    body {
-        padding: 14px 10px calc(20px + env(safe-area-inset-bottom));
-    }
-
-    header h1 {
-        font-size: 1.82rem;
-        letter-spacing: 0.02em;
-    }
-
-    header p {
-        font-size: 0.9rem;
-    }
-
-    .filter-section,
-    .history-section {
-        padding: 14px 12px;
-    }
-
-    .card-container {
-        min-height: 248px;
-        padding: 20px 14px;
-    }
-
-    .card-question {
-        font-size: 1.05rem;
-        line-height: 1.62;
-    }
-
-    .history-list {
-        max-height: 240px;
-    }
-
-    .btn {
-        min-height: 46px;
-        font-size: 0.94rem;
-    }
+.download-offline {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    color: var(--text-secondary);
+    font-size: .875rem;
+    text-underline-offset: 4px;
+    margin-right: var(--space-2);
 }
-
-@media (min-width: 361px) and (max-width: 390px) {
-    body {
-        padding: 16px 12px calc(24px + env(safe-area-inset-bottom));
-    }
-
-    header h1 {
-        font-size: 2.02rem;
-    }
-
-    .card-container {
-        min-height: 268px;
-        padding: 24px 16px;
-    }
-
-    .card-question {
-        font-size: 1.12rem;
-        line-height: 1.64;
-    }
-
-    .history-list {
-        max-height: 276px;
-    }
+.filters { display: grid; gap: var(--space-2); }
+.filter-row, .card-meta, .section-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
 }
-
-@media (min-width: 391px) and (max-width: 430px) {
-    body {
-        padding: 18px 14px calc(24px + env(safe-area-inset-bottom));
-    }
-
-    header h1 {
-        font-size: 2.14rem;
-    }
-
-    .card-container {
-        min-height: 286px;
-        padding: 26px 18px;
-    }
-
-    .card-question {
-        font-size: 1.18rem;
-        line-height: 1.66;
-    }
-
-    .history-list {
-        max-height: 304px;
-    }
+.filter-label, .card-meta { font-size: .9375rem; color: var(--text-secondary); }
+.filter-label { flex: none; }
+.card-container, .card-question { margin-top: var(--space-4); }
+.section-head { justify-content: space-between; margin-bottom: var(--space-2); }
+.section-head h2 { font: 600 1.125rem/1.5 var(--font-serif); }
+.text-btn {
+    min-height: 40px;
+    padding: 0 var(--space-2);
+    border: none;
+    background: transparent;
+    cursor: pointer;
 }
-
-@media (max-width: 430px) and (max-height: 844px) {
-    .history-list {
-        max-height: 250px;
-    }
-}
-
-@media (max-width: 430px) and (min-height: 932px) {
-    .card-container {
-        min-height: 300px;
-    }
-
-    .history-list {
-        max-height: 340px;
-    }
-}
-
-@media (max-width: 420px) {
-    .filter-buttons .filter-btn {
-        flex: 1 1 calc(50% - 8px);
-        text-align: center;
-    }
-
-    .history-item {
-        padding: 11px;
-    }
-
-    .history-item .answer {
-        padding: 9px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-        animation: none !important;
-        transition: none !important;
-        scroll-behavior: auto !important;
-    }
-}
-
-:root[data-theme='dark'] header h1 { color: #f7e8d5; }
-:root[data-theme='dark'] .filter-section h3,
-:root[data-theme='dark'] .history-section h3 { color: #ecd2b5; }
-:root[data-theme='dark'] .card-category { color: #d4b493; }
-:root[data-theme='dark'] .card-question { color: #f7e7d2; }
-:root[data-theme='dark'] .card-progress { color: #c1a88d; }
-:root[data-theme='dark'] .download-offline {
-    background: #3a3027;
-    color: #ecd2b5;
-    border-color: #6a523b;
-}
-:root[data-theme='dark'] .download-offline:hover {
-    background: linear-gradient(160deg, #d3955a 0%, #be7736 100%);
-    color: #fff;
-}
-:root[data-theme='dark'] .history-item { border-color: #66513d; }
-:root[data-theme='dark'] .history-item .question { color: #efd9bf; }
-:root[data-theme='dark'] .history-item .answer {
-    background: #32281f;
-    border-color: #5b4835;
-    color: #e8d4bd;
-}
-:root[data-theme='dark'] .modal-content h3 { color: #f0d8bc; }
-:root[data-theme='dark'] .modal-content textarea {
-    background: #2b221a;
-    border-color: #69533d;
-    color: #f4e5d3;
-}
-:root[data-theme='dark'] .share-preview .question { color: #efd9bf; }
-:root[data-theme='dark'] .share-preview .answer {
-    background: rgba(42, 33, 25, 0.7);
-    border-color: #6e563f;
-    color: #f2dfc8;
-}
-:root[data-theme='dark'] .toast {
-    background: #32281f;
-    border-color: #6a523b;
-    color: #f3dfc8;
-}
-
+.text-btn:hover { text-decoration: underline; }
 
 </style>
 <script>
@@ -1343,31 +1020,33 @@ function createElement(tag, className, text) {
 
 function renderCard({ currentCard, categoryNames, levelNames, progress, elements }) {
     const {
-        emptyState,
+        cardContainer,
         cardContent,
         cardCategory,
         cardLevel,
         cardQuestion,
+        drawBtn,
         saveBtn,
         shareBtn
     } = elements;
 
     if (!currentCard) {
-        emptyState.hidden = false;
+        cardContainer.hidden = true;
         cardContent.hidden = true;
         saveBtn.hidden = true;
         shareBtn.hidden = true;
+        if (drawBtn) drawBtn.textContent = '抽取卡牌';
         return;
     }
 
-    emptyState.hidden = true;
+    cardContainer.hidden = false;
     cardContent.hidden = false;
     cardCategory.textContent = categoryNames[currentCard.category] || currentCard.category;
     cardLevel.textContent = levelNames[String(currentCard.level)] || `第${currentCard.level}级`;
-    cardLevel.className = `card-level level-${currentCard.level}`;
     cardQuestion.textContent = currentCard.question;
     saveBtn.hidden = false;
     shareBtn.hidden = false;
+    if (drawBtn) drawBtn.textContent = '再抽一张';
 
     renderProgress(progress, elements);
 }
@@ -1384,30 +1063,32 @@ function renderProgress(progress, elements) {
     node.textContent = `本轮第 ${progress.drawn} / ${progress.total} 张`;
 }
 
-function renderHistory({ history, levelNames, historyList }) {
+function renderHistory(options) {
+    const { history, historyList, limit = 10 } = options;
     historyList.replaceChildren();
 
-    if (!history.length) {
-        const empty = createElement('div', 'empty-state');
-        empty.appendChild(createElement('p', '', '暂无对话记录'));
-        historyList.appendChild(empty);
-        return;
-    }
+    if (!history.length) return;
 
     const fragment = document.createDocumentFragment();
-    history.forEach((item) => {
+    history.slice(0, limit).forEach((item) => {
         const wrapper = createElement('div', 'history-item');
         wrapper.appendChild(createElement('div', 'timestamp', item.timestamp));
-
-        const badge = createElement('span', `level-badge level-${item.card.level}`);
-        badge.textContent = levelNames[String(item.card.level)] || `第${item.card.level}级`;
-        wrapper.appendChild(badge);
 
         wrapper.appendChild(createElement('div', 'question', item.card.question));
         wrapper.appendChild(createElement('div', 'answer', item.answer));
         fragment.appendChild(wrapper);
     });
 
+    if (history.length > limit) {
+        const more = createElement('button', 'btn btn-secondary', '查看更多记录');
+        more.addEventListener('click', () => {
+            renderHistory({ ...options, limit: limit + 10 });
+            const firstNew = historyList.children[limit];
+            firstNew.tabIndex = -1;
+            firstNew.focus({ preventScroll: true });
+        });
+        fragment.appendChild(more);
+    }
     historyList.appendChild(fragment);
 }
 
@@ -1432,7 +1113,6 @@ const SHARED_THEME_KEY = 'toolbox-theme';
 
 const elements = {
     cardContainer: document.getElementById('cardContainer'),
-    emptyState: document.getElementById('emptyState'),
     cardContent: document.getElementById('cardContent'),
     cardCategory: document.getElementById('cardCategory'),
     cardLevel: document.getElementById('cardLevel'),
@@ -1442,6 +1122,7 @@ const elements = {
     saveBtn: document.getElementById('saveBtn'),
     shareBtn: document.getElementById('shareBtn'),
     historyList: document.getElementById('historyList'),
+    historySection: document.getElementById('historySection'),
     saveModal: document.getElementById('saveModal'),
     shareModal: document.getElementById('shareModal'),
     saveModalQuestion: document.getElementById('saveModalQuestion'),
@@ -1497,16 +1178,20 @@ function refreshCardView() {
 }
 
 function refreshHistoryView() {
+    // 没有记录时不占页面空间：历史区只在有内容时出现。
+    if (elements.historySection) elements.historySection.hidden = state.history.length === 0;
     renderHistory({
         history: state.history,
-        levelNames,
         historyList: elements.historyList
     });
 }
 
 function getStoredTheme() {
     try {
-        return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+        // 本工具键优先；没有时跟随工具箱共享键（只会是 dark / light）
+        const own = localStorage.getItem(THEME_KEY);
+        if (own === 'dark' || own === 'light') return own;
+        return localStorage.getItem(SHARED_THEME_KEY) === 'dark' ? 'dark' : 'light';
     } catch {
         return 'light';
     }
@@ -1524,9 +1209,7 @@ function persistTheme(theme) {
 
 function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
-    const isDark = theme === 'dark';
-    elements.themeToggleBtn.textContent = isDark ? '暖色模式' : '夜间护眼';
-    elements.themeToggleBtn.setAttribute('aria-pressed', String(isDark));
+    elements.themeToggleBtn.setAttribute('aria-pressed', String(theme === 'dark'));
 }
 
 function toggleTheme() {
@@ -1534,15 +1217,10 @@ function toggleTheme() {
     const next = current === 'dark' ? 'light' : 'dark';
     persistTheme(next);
     applyTheme(next);
-    showToast(next === 'dark' ? '已切换到夜间护眼模式。' : '已切换到暖色模式。', 'success');
 }
 
 function showToast(message, type = 'info') {
-    const oldToasts = elements.toastContainer.querySelectorAll('.toast');
-    if (oldToasts.length >= 2) {
-        oldToasts[0].remove();
-    }
-
+    elements.toastContainer.replaceChildren();
     const toast = document.createElement('div');
     toast.className = `toast ${type === 'error' ? 'toast-error' : type === 'success' ? 'toast-success' : ''}`.trim();
     toast.textContent = message;
@@ -1667,12 +1345,7 @@ function drawCard() {
     if (result.restarted) {
         showToast('本轮已抽完，重新开始一轮。', 'info');
     }
-    // CSS 的 prefers-reduced-motion 管不到 JS 指定的 behavior，这里自己判断
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    elements.cardContainer.scrollIntoView({
-        behavior: reduceMotion ? 'auto' : 'smooth',
-        block: 'center'
-    });
+    elements.cardContainer.scrollIntoView({ block: 'nearest' });
 }
 
 /* ---- 保存 ---- */
@@ -1693,7 +1366,7 @@ function closeSaveModal() {
 }
 
 function saveAnswer() {
-    if (!state.currentCard) return;
+    if (!state.currentCard || !elements.saveModal.classList.contains('active')) return;
 
     const answer = elements.answerInput.value.trim();
     if (!answer) {
@@ -1736,7 +1409,8 @@ function openShareModal() {
 
     elements.shareQuestion.textContent = state.currentCard.question;
     const saved = getSavedItemForCurrentCard();
-    elements.shareAnswer.textContent = saved ? saved.answer : '（点击“保存回答”后可展示你的回答）';
+    elements.shareAnswer.textContent = saved?.answer || '';
+    elements.shareAnswer.hidden = !saved;
 
     openModal(elements.shareModal, closeShareModal);
     elements.copyShareBtn.focus();
@@ -1844,6 +1518,16 @@ function pruneLevelFilters() {
     }
 }
 
+function updateFilterUrl() {
+    if (location.protocol === 'file:') return;
+    const url = new URL(location.href);
+    for (const [key, value] of [['category', state.currentCategory], ['level', state.currentLevel]]) {
+        if (value === 'all') url.searchParams.delete(key);
+        else url.searchParams.set(key, value);
+    }
+    window.history.replaceState(window.history.state, '', url);
+}
+
 function setupEventListeners() {
     elements.drawBtn.addEventListener('click', drawCard);
     elements.saveBtn.addEventListener('click', openSaveModal);
@@ -1860,6 +1544,7 @@ function setupEventListeners() {
         if (event.target.dataset.category) {
             state.currentCategory = event.target.dataset.category;
             pruneLevelFilters();
+            updateFilterUrl();
         }
     });
 
@@ -1867,6 +1552,7 @@ function setupEventListeners() {
         setActiveFilterButton(elements.levelFilters, event.target);
         if (event.target.dataset.level) {
             state.currentLevel = event.target.dataset.level;
+            updateFilterUrl();
         }
     });
 
@@ -1885,6 +1571,17 @@ function setupEventListeners() {
 
 function init() {
     applyTheme(getStoredTheme());
+    const params = new URLSearchParams(location.search);
+    const category = [...elements.categoryFilters.children].find(btn => btn.dataset.category === params.get('category'));
+    const level = [...elements.levelFilters.children].find(btn => btn.dataset.level === params.get('level'));
+    if (category) {
+        state.currentCategory = category.dataset.category;
+        setActiveFilterButton(elements.categoryFilters, category);
+    }
+    if (level) {
+        state.currentLevel = level.dataset.level;
+        setActiveFilterButton(elements.levelFilters, level);
+    }
     pruneLevelFilters();
     refreshCardView();
     refreshHistoryView();

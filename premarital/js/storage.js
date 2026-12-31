@@ -126,7 +126,7 @@ export function saveRoot(root) {
     }
     return {
       ok: false,
-      message: "本地存储不可用或已满，请立刻导出 JSON 备份，否则关闭页面会丢失。",
+      message: "保存失败，请在关闭页面前导出备份。",
     };
   }
 }

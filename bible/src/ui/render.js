@@ -10,10 +10,9 @@ function createElement(tag, className, text) {
 
 export function renderCard({ currentCard, categoryNames, elements }) {
     const {
-        emptyState,
+        cardContainer,
         cardContent,
         cardCategory,
-        cardLevel,
         cardQuestion,
         saveBtn,
         contextBtn,
@@ -21,7 +20,7 @@ export function renderCard({ currentCard, categoryNames, elements }) {
     } = elements;
 
     if (!currentCard) {
-        emptyState.style.display = 'block';
+        cardContainer.hidden = true;
         cardContent.style.display = 'none';
         saveBtn.style.display = 'none';
         if (contextBtn) contextBtn.style.display = 'none';
@@ -29,14 +28,10 @@ export function renderCard({ currentCard, categoryNames, elements }) {
         return;
     }
 
-    emptyState.style.display = 'none';
+    cardContainer.hidden = false;
     cardContent.style.display = 'block';
     const themeId = getCardThemeId(currentCard);
     cardCategory.textContent = categoryNames[themeId] || currentCard.category || '';
-
-    // 副标题显示经文出处
-    cardLevel.textContent = currentCard.reference || '';
-    cardLevel.className = 'card-level verse-reference-label';
 
     // 正文显示经文原文；〔…〕编者注只在显示层剥离，数据源不动
     cardQuestion.innerHTML = `
@@ -60,18 +55,19 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
-export function renderHistory({ history, categoryNames, historyList, onEdit, onDelete }) {
+export function renderHistory(options) {
+    const { history, categoryNames, historyList, onEdit, onDelete, limit = 10 } = options;
     historyList.replaceChildren();
 
     if (!history.length) {
         const empty = createElement('div', 'empty-state');
-        empty.appendChild(createElement('p', '', '暂无灵修记录'));
+        empty.appendChild(createElement('p', '', options.filtered ? '没有符合条件的记录，请调整筛选。' : '写下感受后，记录会保存在此设备上。'));
         historyList.appendChild(empty);
         return;
     }
 
     const fragment = document.createDocumentFragment();
-    history.forEach((item) => {
+    history.slice(0, limit).forEach((item) => {
         const wrapper = createElement('div', 'history-item');
         wrapper.dataset.id = item.id;
 
@@ -82,13 +78,13 @@ export function renderHistory({ history, categoryNames, historyList, onEdit, onD
         // 操作按钮组
         const actions = createElement('div', 'history-item-actions');
         
-        const editBtn = createElement('button', 'history-action-btn edit-btn', '✏️');
-        editBtn.title = '编辑';
+        const editBtn = createElement('button', 'history-action-btn edit-btn', '编辑');
+        editBtn.setAttribute('aria-label', '编辑这条记录');
         editBtn.dataset.action = 'edit';
         editBtn.dataset.id = item.id;
         
-        const deleteBtn = createElement('button', 'history-action-btn delete-btn', '🗑️');
-        deleteBtn.title = '删除';
+        const deleteBtn = createElement('button', 'history-action-btn delete-btn', '删除');
+        deleteBtn.setAttribute('aria-label', '删除这条记录');
         deleteBtn.dataset.action = 'delete';
         deleteBtn.dataset.id = item.id;
         
@@ -99,16 +95,15 @@ export function renderHistory({ history, categoryNames, historyList, onEdit, onD
 
         // 主题标签 + 来源 + 经文出处（容忍旧数据里缺失 card 的记录）
         const card = item.card || {};
-        const SOURCE_LABELS = { draw: '抽卡', daily: '每日', note: '手记' };
+        const SOURCE_LABELS = { draw: '抽取金句', daily: '今日经文', note: '手记' };
         const source = item.source || 'draw';
         const tagsRow = createElement('div', 'history-item-tags');
-        const sourceTag = createElement('span', `source-tag source-${source}`, SOURCE_LABELS[source] || source);
+        const sourceTag = createElement('span', 'source-tag', SOURCE_LABELS[source] || source);
         tagsRow.appendChild(sourceTag);
         if (card.category && card.category !== 'note') {
-            // CSS 类名与显示名都按主题 id 取，不能拿中文 category 拼类名
             const themeId = getCardThemeId(card);
             const categoryName = categoryNames[themeId] || card.category;
-            const categoryTag = createElement('span', `category-tag category-${themeId || 'unknown'}`, categoryName);
+            const categoryTag = createElement('span', 'category-tag', categoryName);
             tagsRow.appendChild(categoryTag);
         }
 
@@ -125,11 +120,6 @@ export function renderHistory({ history, categoryNames, historyList, onEdit, onD
         }
         wrapper.appendChild(createElement('div', 'answer', item.answer));
         
-        // 如果有更新时间，显示
-        if (item.updatedAt) {
-            wrapper.appendChild(createElement('div', 'updated-at', `编辑于 ${item.updatedAt}`));
-        }
-
         // 绑定事件
         if (onEdit) {
             editBtn.addEventListener('click', () => onEdit(item));
@@ -141,6 +131,16 @@ export function renderHistory({ history, categoryNames, historyList, onEdit, onD
         fragment.appendChild(wrapper);
     });
 
+    if (history.length > limit) {
+        const more = createElement('button', 'btn btn-secondary', '查看更多记录');
+        more.addEventListener('click', () => {
+            renderHistory({ ...options, limit: limit + 10 });
+            const firstNew = historyList.children[limit];
+            firstNew.tabIndex = -1;
+            firstNew.focus({ preventScroll: true });
+        });
+        fragment.appendChild(more);
+    }
     historyList.appendChild(fragment);
 }
 
@@ -158,9 +158,10 @@ export function renderHistoryFilters({ container, categoryNames, onFilterChange 
     
     // 日期筛选
     const dateFilterGroup = createElement('div', 'filter-group');
-    dateFilterGroup.appendChild(createElement('label', '', '时间：'));
+    dateFilterGroup.appendChild(createElement('label', '', '时间')).htmlFor = 'history-date';
     
     const dateSelect = createElement('select', 'filter-select');
+    dateSelect.id = 'history-date';
     dateSelect.dataset.filterType = 'date';
     const dateOptions = [
         { value: 'all', label: '全部时间' },
@@ -180,9 +181,10 @@ export function renderHistoryFilters({ container, categoryNames, onFilterChange 
     
     // 主题筛选
     const categoryFilterGroup = createElement('div', 'filter-group');
-    categoryFilterGroup.appendChild(createElement('label', '', '主题：'));
+    categoryFilterGroup.appendChild(createElement('label', '', '主题')).htmlFor = 'history-category';
     
     const categorySelect = createElement('select', 'filter-select');
+    categorySelect.id = 'history-category';
     categorySelect.dataset.filterType = 'category';
     const categoryOptions = [
         { value: 'all', label: '全部主题' },
@@ -200,9 +202,10 @@ export function renderHistoryFilters({ container, categoryNames, onFilterChange 
 
     // 来源筛选
     const sourceFilterGroup = createElement('div', 'filter-group');
-    sourceFilterGroup.appendChild(createElement('label', '', '来源：'));
+    sourceFilterGroup.appendChild(createElement('label', '', '来源')).htmlFor = 'history-source';
 
     const sourceSelect = createElement('select', 'filter-select');
+    sourceSelect.id = 'history-source';
     sourceSelect.dataset.filterType = 'source';
     [
         { value: 'all', label: '全部来源' },
@@ -233,107 +236,49 @@ export function renderHistoryFilters({ container, categoryNames, onFilterChange 
     container.appendChild(wrapper);
 }
 
-/**
- * 渲染导出控件
- * @param {Object} params - 参数对象
- * @param {HTMLElement} params.container - 容器元素
- * @param {Function} params.onExportJSON - 导出JSON回调
- * @param {Function} params.onImportJSON - 导入JSON回调
- * @param {Function} params.onExportImage - 导出图片回调
- * @param {Function} params.onExportAlbum - 导出纪念册回调
- * @param {Function} params.onShowStats - 显示统计回调
- * @param {Function} params.onShowReport - 显示报告回调
- */
-export function renderExportControls({ container, onExportJSON, onImportJSON, onExportImage, onExportAlbum, onShowStats, onShowReport }) {
-    container.replaceChildren();
-
+export function renderExportControls({ container, onExportJSON, onImportJSON, onExportImage }) {
     const wrapper = createElement('div', 'export-controls');
-
-    const exportBtn = createElement('button', 'btn btn-secondary export-btn', '📤 导出/导入');
-    exportBtn.title = '导出或导入历史记录';
-
+    const toggle = createElement('button', 'filter-btn', '导入与导出');
     const dropdown = createElement('div', 'export-dropdown');
-    dropdown.style.display = 'none';
-
-    const jsonOption = createElement('div', 'export-option', '📄 导出为 JSON');
-    jsonOption.dataset.exportType = 'json';
-
-    const importOption = createElement('div', 'export-option export-option-import', '📥 导入 JSON');
-    importOption.dataset.exportType = 'import';
-    importOption.title = '从导出的 JSON 文件恢复或合并记录';
-    
-    const imageOption = createElement('div', 'export-option', '🖼️ 导出为图片');
-    imageOption.dataset.exportType = 'image';
-    
-    const albumOption = createElement('div', 'export-option', '📖 生成纪念册');
-    albumOption.dataset.exportType = 'album';
-    
-    const statsOption = createElement('div', 'export-option', '📊 数据统计');
-    statsOption.dataset.exportType = 'stats';
-    
-    const reportOption = createElement('div', 'export-option', '📋 我的报告');
-    reportOption.dataset.exportType = 'report';
-    
-    dropdown.appendChild(jsonOption);
-    dropdown.appendChild(importOption);
-    dropdown.appendChild(imageOption);
-    dropdown.appendChild(albumOption);
-    dropdown.appendChild(statsOption);
-    dropdown.appendChild(reportOption);
-    
-    wrapper.appendChild(exportBtn);
-    wrapper.appendChild(dropdown);
-    
-    // 切换下拉菜单显示
-    exportBtn.addEventListener('click', () => {
-        const isVisible = dropdown.style.display !== 'none';
-        dropdown.style.display = isVisible ? 'none' : 'block';
-    });
-    
-    // 点击外部关闭下拉菜单
-    document.addEventListener('click', (e) => {
-        if (!wrapper.contains(e.target)) {
-            dropdown.style.display = 'none';
+    function setOpen(open) {
+        toggle.setAttribute('aria-expanded', String(open));
+        dropdown.hidden = !open;
+    }
+    setOpen(false);
+    for (const [type, label, action] of [
+        ['import', '导入记录', onImportJSON],
+        ['json', '导出记录', onExportJSON],
+        ['image', '导出纪念册图片', onExportImage]
+    ]) {
+        const option = createElement('button', 'export-option', label);
+        option.dataset.exportType = type;
+        option.addEventListener('click', async () => {
+            setOpen(false);
+            toggle.focus();
+            option.disabled = true;
+            try {
+                await action();
+            } finally {
+                option.disabled = false;
+            }
+        });
+        dropdown.appendChild(option);
+    }
+    toggle.addEventListener('click', () => setOpen(dropdown.hidden));
+    wrapper.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            setOpen(false);
+            toggle.focus();
         }
     });
-    
-    // 绑定导出事件
-    if (onExportJSON) {
-        jsonOption.addEventListener('click', () => {
-            onExportJSON();
-            dropdown.style.display = 'none';
-        });
-    }
-    if (onImportJSON) {
-        importOption.addEventListener('click', () => {
-            onImportJSON();
-            dropdown.style.display = 'none';
-        });
-    }
-    if (onExportImage) {
-        imageOption.addEventListener('click', () => {
-            onExportImage();
-            dropdown.style.display = 'none';
-        });
-    }
-    if (onExportAlbum) {
-        albumOption.addEventListener('click', () => {
-            onExportAlbum();
-            dropdown.style.display = 'none';
-        });
-    }
-    if (onShowStats) {
-        statsOption.addEventListener('click', () => {
-            onShowStats();
-            dropdown.style.display = 'none';
-        });
-    }
-    if (onShowReport) {
-        reportOption.addEventListener('click', () => {
-            onShowReport();
-            dropdown.style.display = 'none';
-        });
-    }
-    
-    container.appendChild(wrapper);
+    wrapper.addEventListener('focusout', event => {
+        if (event.relatedTarget && !wrapper.contains(event.relatedTarget)) setOpen(false);
+    });
+    document.addEventListener('click', event => {
+        if (!wrapper.contains(event.target)) setOpen(false);
+    });
+    wrapper.append(toggle, dropdown);
+    const directImport = createElement('button', 'filter-btn import-only', '导入记录');
+    directImport.addEventListener('click', onImportJSON);
+    container.replaceChildren(directImport, wrapper);
 }

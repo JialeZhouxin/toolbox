@@ -1,7 +1,7 @@
 import { cards } from './data/cards.js';
 import { filterCards, createDeck } from './core/card-service.js';
 import { loadHistory, saveHistory, clearHistoryStore } from './core/history-store.js';
-import { renderCard, renderHistory, renderProgress } from './ui/render.js';
+import { renderCard, renderHistory } from './ui/render.js';
 
 const state = {
     currentCard: null,
@@ -23,7 +23,6 @@ const SHARED_THEME_KEY = 'toolbox-theme';
 
 const elements = {
     cardContainer: document.getElementById('cardContainer'),
-    emptyState: document.getElementById('emptyState'),
     cardContent: document.getElementById('cardContent'),
     cardCategory: document.getElementById('cardCategory'),
     cardLevel: document.getElementById('cardLevel'),
@@ -33,6 +32,7 @@ const elements = {
     saveBtn: document.getElementById('saveBtn'),
     shareBtn: document.getElementById('shareBtn'),
     historyList: document.getElementById('historyList'),
+    historySection: document.getElementById('historySection'),
     saveModal: document.getElementById('saveModal'),
     shareModal: document.getElementById('shareModal'),
     saveModalQuestion: document.getElementById('saveModalQuestion'),
@@ -88,9 +88,10 @@ function refreshCardView() {
 }
 
 function refreshHistoryView() {
+    // 没有记录时不占页面空间：历史区只在有内容时出现。
+    if (elements.historySection) elements.historySection.hidden = state.history.length === 0;
     renderHistory({
         history: state.history,
-        levelNames,
         historyList: elements.historyList
     });
 }
@@ -118,9 +119,7 @@ function persistTheme(theme) {
 
 function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
-    const isDark = theme === 'dark';
-    elements.themeToggleBtn.textContent = isDark ? '暖色模式' : '夜间护眼';
-    elements.themeToggleBtn.setAttribute('aria-pressed', String(isDark));
+    elements.themeToggleBtn.setAttribute('aria-pressed', String(theme === 'dark'));
 }
 
 function toggleTheme() {
@@ -128,15 +127,10 @@ function toggleTheme() {
     const next = current === 'dark' ? 'light' : 'dark';
     persistTheme(next);
     applyTheme(next);
-    showToast(next === 'dark' ? '已切换到夜间护眼模式。' : '已切换到暖色模式。', 'success');
 }
 
 function showToast(message, type = 'info') {
-    const oldToasts = elements.toastContainer.querySelectorAll('.toast');
-    if (oldToasts.length >= 2) {
-        oldToasts[0].remove();
-    }
-
+    elements.toastContainer.replaceChildren();
     const toast = document.createElement('div');
     toast.className = `toast ${type === 'error' ? 'toast-error' : type === 'success' ? 'toast-success' : ''}`.trim();
     toast.textContent = message;
@@ -261,12 +255,7 @@ function drawCard() {
     if (result.restarted) {
         showToast('本轮已抽完，重新开始一轮。', 'info');
     }
-    // CSS 的 prefers-reduced-motion 管不到 JS 指定的 behavior，这里自己判断
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    elements.cardContainer.scrollIntoView({
-        behavior: reduceMotion ? 'auto' : 'smooth',
-        block: 'center'
-    });
+    elements.cardContainer.scrollIntoView({ block: 'nearest' });
 }
 
 /* ---- 保存 ---- */
@@ -287,7 +276,7 @@ function closeSaveModal() {
 }
 
 function saveAnswer() {
-    if (!state.currentCard) return;
+    if (!state.currentCard || !elements.saveModal.classList.contains('active')) return;
 
     const answer = elements.answerInput.value.trim();
     if (!answer) {
@@ -330,7 +319,8 @@ function openShareModal() {
 
     elements.shareQuestion.textContent = state.currentCard.question;
     const saved = getSavedItemForCurrentCard();
-    elements.shareAnswer.textContent = saved ? saved.answer : '（点击“保存回答”后可展示你的回答）';
+    elements.shareAnswer.textContent = saved?.answer || '';
+    elements.shareAnswer.hidden = !saved;
 
     openModal(elements.shareModal, closeShareModal);
     elements.copyShareBtn.focus();
@@ -438,6 +428,16 @@ function pruneLevelFilters() {
     }
 }
 
+function updateFilterUrl() {
+    if (location.protocol === 'file:') return;
+    const url = new URL(location.href);
+    for (const [key, value] of [['category', state.currentCategory], ['level', state.currentLevel]]) {
+        if (value === 'all') url.searchParams.delete(key);
+        else url.searchParams.set(key, value);
+    }
+    window.history.replaceState(window.history.state, '', url);
+}
+
 function setupEventListeners() {
     elements.drawBtn.addEventListener('click', drawCard);
     elements.saveBtn.addEventListener('click', openSaveModal);
@@ -454,6 +454,7 @@ function setupEventListeners() {
         if (event.target.dataset.category) {
             state.currentCategory = event.target.dataset.category;
             pruneLevelFilters();
+            updateFilterUrl();
         }
     });
 
@@ -461,6 +462,7 @@ function setupEventListeners() {
         setActiveFilterButton(elements.levelFilters, event.target);
         if (event.target.dataset.level) {
             state.currentLevel = event.target.dataset.level;
+            updateFilterUrl();
         }
     });
 
@@ -479,6 +481,17 @@ function setupEventListeners() {
 
 function init() {
     applyTheme(getStoredTheme());
+    const params = new URLSearchParams(location.search);
+    const category = [...elements.categoryFilters.children].find(btn => btn.dataset.category === params.get('category'));
+    const level = [...elements.levelFilters.children].find(btn => btn.dataset.level === params.get('level'));
+    if (category) {
+        state.currentCategory = category.dataset.category;
+        setActiveFilterButton(elements.categoryFilters, category);
+    }
+    if (level) {
+        state.currentLevel = level.dataset.level;
+        setActiveFilterButton(elements.levelFilters, level);
+    }
     pruneLevelFilters();
     refreshCardView();
     refreshHistoryView();

@@ -3,7 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>你的属灵恩赐测试表</title>
+  <title>属灵恩赐测试</title>
+  <meta name="theme-color" content="#a86428" />
+  <script>
+    /* 首屏防闪：在样式生效前套用深色模式（与 setup() 的读取优先级一致） */
+    (function () {
+      try {
+        var saved = localStorage.getItem('spiritual_gifts_dark');
+        var dark;
+        if (saved !== null) {
+          dark = saved === 'true';
+        } else {
+          var shared = localStorage.getItem('toolbox-theme');
+          dark = shared ? shared === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        }
+        if (dark) document.documentElement.classList.add('dark');
+      } catch (e) {}
+    })();
+  </script>
   <!-- 依赖已本地化到 vendor/（Tailwind 3、Vue 3.5.44、Chart.js 4.5.1、Geist Sans），断网可用。
        升级：重新下载同路径文件覆盖 vendor/ 下同名文件即可。 -->
     <style>
@@ -22,7 +39,7 @@
         extend: {
           colors: {
             /* 暖棕/琥珀色阶，锚定工具箱共享主题 --accent #c27a3a 与 --accent-strong #a86428。
-               500/600/700 都保证白字对比度 ≥4.5，用于 Hero 与实心按钮。 */
+               500/600/700 都保证白字对比度 ≥4.5，用于实心按钮。 */
             primary: {
               50: "#fdf4e9", 100: "#f9e7d2", 200: "#f0cca4", 300: "#e0a86e",
               400: "#c9823f", 500: "#a86428", 600: "#8a4f1d", 700: "#6d3d15",
@@ -35,291 +52,67 @@
               800: "#3d2c1f", 900: "#241a12"
             },
           },
-          animation: {
-            "float": "float 6s ease-in-out infinite",
-            "float-slow": "float 8s ease-in-out infinite",
-            "pulse-glow": "pulseGlow 2s ease-in-out infinite",
-            "bounce-in": "bounceIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards",
-            "scale-check": "scaleCheck 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)",
-            "fade-slide-up": "fadeSlideUp 0.5s ease-out forwards",
-            "slide-down": "slideDown 0.3s ease-out forwards",
-            "progress-pulse": "progressPulse 0.4s ease-out"
-          },
-          keyframes: {
-            float: {
-              "0%, 100%": { transform: "translateY(0) rotate(0deg)" },
-              "33%": { transform: "translateY(-15px) rotate(1deg)" },
-              "66%": { transform: "translateY(-8px) rotate(-0.5deg)" }
-            },
-            pulseGlow: {
-              "0%, 100%": { boxShadow: "0 0 20px rgba(168, 100, 40, 0.3)" },
-              "50%": { boxShadow: "0 0 40px rgba(168, 100, 40, 0.45)" }
-            },
-            bounceIn: {
-              "0%": { opacity: "0", transform: "scale(0.8)" },
-              "60%": { transform: "scale(1.05)" },
-              "100%": { opacity: "1", transform: "scale(1)" }
-            },
-            scaleCheck: {
-              "0%": { transform: "scale(1)" },
-              "50%": { transform: "scale(1.15)" },
-              "100%": { transform: "scale(1)" }
-            },
-            fadeSlideUp: {
-              from: { opacity: "0", transform: "translateY(20px)" },
-              to: { opacity: "1", transform: "translateY(0)" }
-            },
-            slideDown: {
-              from: { opacity: "0", transform: "translateY(-10px)" },
-              to: { opacity: "1", transform: "translateY(0)" }
-            },
-            progressPulse: {
-              "0%": { transform: "scaleX(1)" },
-              "50%": { transform: "scaleX(1.03)" },
-              "100%": { transform: "scaleX(1)" }
-            }
-          },
         },
       },
     }
   </script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body { font-family: 'Geist Sans', 'Inter', -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif; background: #f6ecdf; color: #3d2c1f; }
-
-    .option-btn { transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1); cursor: pointer; user-select: none; position: relative; }
-    .option-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(168, 100, 40, 0.22); }
-    .option-btn.selected { transform: translateY(-2px) scale(1.02); box-shadow: 0 6px 20px rgba(168, 100, 40, 0.3); }
-    .option-btn:active:not(.selected) { transform: scale(0.96); }
-
-    .q-nav-dot { width: 20px; height: 20px; border-radius: 4px; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; }
-    .q-nav-dot:hover { transform: scale(1.2); }
-
-    @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
-    .fade-in-up { animation: fadeInUp 0.5s ease forwards; }
-
-    @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
-    .slide-down { animation: slideDown 0.3s ease forwards; }
-
-    @keyframes scaleIn { from { opacity: 0; transform: scale(0.92) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
-    .scale-in { animation: scaleIn 0.3s ease forwards; }
-
-    .bar-fill { transition: width 1s ease-out; }
-
-
-
-    .modal-overlay { background: rgba(61, 44, 31, 0.5); backdrop-filter: blur(4px); }
-
-    .result-card { transition: all 0.3s ease; }
-    .result-card:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(168, 100, 40, 0.16); }
-
-    .category-label { font-size: 11px; fill: #5a4230; }
-
-    .chart-wrapper { position: relative; width: 100%; max-width: 500px; margin: 0 auto; }
-  
-.glass {
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-}
-.glass-card {
-  background: rgba(255, 255, 255, 0.6);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-}
-.text-gradient {
-  background: linear-gradient(135deg, #a86428, #c9823f);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-.animate-slide-down { animation: slideDown 0.3s ease-out forwards; }
-.count-up { animation: fadeSlideUp 0.3s ease-out; }
-.card-enter { opacity: 0; transform: translateY(16px); }
-.card-enter-active { transition: all 0.4s ease-out; }
-.card-enter-done { opacity: 1; transform: translateY(0); }
-
-.medal-gold {
-  filter: drop-shadow(0 0 20px rgba(255, 200, 0, 0.4));
-}
-.medal-silver {
-  filter: drop-shadow(0 0 16px rgba(180, 180, 200, 0.4));
-}
-.medal-bronze {
-  filter: drop-shadow(0 0 16px rgba(205, 127, 50, 0.35));
-}
-.result-card-glow {
-  transition: all 0.3s ease;
-}
-.result-card-glow:hover {
-  transform: translateY(-6px);
-  box-shadow: 0 16px 48px rgba(168, 100, 40, 0.22);
-}
-
-.def-content {
-  max-height: 0;
-  overflow: hidden;
-  transition: max-height 0.35s ease-out, opacity 0.25s ease-out;
-  opacity: 0;
-}
-.def-content.open {
-  max-height: 500px;
-  opacity: 1;
-}
-
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #c8c4be; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #a4a097; }
-
-::selection { background: rgba(168, 100, 40, 0.22); color: #4f2c10; }
+    [v-cloak] { display: none; }
+    @media screen { .def-content:not(.open) { display: none; } }
+    body { font-family: 'Geist Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; background: #f7f0e6; color: #302318; }
+    h1, h2, h3 { font-family: 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC', serif; }
+    button, a, textarea { font-family: inherit; }
+    :focus-visible { outline: 3px solid #864a1a; outline-offset: 2px; }
+    .dark :focus-visible { outline-color: #e2b27e; }
+    body:has(.modal-overlay) { overflow: hidden; }
+    .q-nav-dot { min-height: 36px; font-size: .875rem; border-radius: 6px; }
+    .q-nav-dot:hover { outline: 1px solid currentColor; }
+    .modal-overlay { background: rgb(40 30 20 / 50%); }
+    .modal-overlay button[aria-label="关闭"] { min-width: 44px; height: 44px; }
+    .chart-wrapper { max-width: 520px; margin-inline: auto; }
+    .toolbar button, .toolbar a, .export-btn {
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      border-radius: 10px;
+      min-height: 42px;
+      padding: 0 12px;
+      font-size: .9375rem;
+    }
+    .toolbar button:hover, .toolbar a:hover, .export-btn:not(.bg-primary-500):hover { background: rgb(168 100 40 / 12%); }
+    .toolbar button:disabled { opacity: .5; cursor: not-allowed; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .toolbar .danger { color: #963b22; }
+    .dark .toolbar .danger { color: #efad96; }
+    .toolbar, .scores { font-variant-numeric: tabular-nums; }
+    [id^="q"], #results, #exports { scroll-margin-top: 90px; }
+    @media (max-width: 520px) {
+      .toolbar button, .toolbar a { padding-inline: 7px; font-size: .875rem; }
+    }
 
 /* ===== PRINT STYLES ===== */
 @media print {
   @page { margin: 1.5cm; size: A4; }
   body { font-size: 11pt; color: #000; background: #fff; }
   .fixed, .sticky, .modal-overlay, .q-nav-dot, #app > div > button.fixed { display: none !important; }
-  .def-content { max-height: none !important; opacity: 1 !important; overflow: visible !important; }
-  .result-card-glow, .result-card, [class*="rounded-2xl"] { break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; }
+  [id^="q"] { break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; }
   .bg-white, .bg-primary-50, .bg-neutral-50 { background: #fff !important; }
-  .ring-2 { ring: none !important; }
-  .no-print { display: none !important; }
+  header button, header .toolbar, #exports { display: none !important; }
 }
 
-/* ===== DARK MODE OVERRIDES ===== */
-/* 暖黑底色（不再用蓝紫 #0b0b14 / #14142a），与工具箱夜间 --bg-main #1f1b17 同族 */
-.dark body { background: #14100c !important; color: #f3e0cb !important; }
-.dark .bg-white { background-color: #2a2019 !important; }
-.dark .bg-white\/80 { background-color: rgba(42,32,25,0.8) !important; }
-.dark .bg-primary-50 { background-color: #2e2116 !important; }
-.dark .bg-primary-100 { background-color: #3a2a1a !important; }
-.dark .bg-primary-50\/50 { background-color: rgba(46,33,22,0.5) !important; }
-.dark .bg-neutral-100 { background-color: #2b2118 !important; }
-.dark .bg-neutral-50 { background-color: #1e1710 !important; }
-.dark .bg-neutral-50\/80 { background-color: rgba(30,23,16,0.8) !important; }
-.dark .from-white { --tw-gradient-from: #241c15 !important; }
-.dark .to-primary-50\/50 { --tw-gradient-to: rgba(46,33,22,0.5) !important; }
-.dark .to-primary-100\/50 { --tw-gradient-to: rgba(58,42,26,0.5) !important; }
-.dark .from-primary-50 { --tw-gradient-from: #2e2116 !important; }
-.dark .from-primary-100\/50 { --tw-gradient-from: rgba(58,42,26,0.5) !important; }
-.dark \[class*="from-primary-"] { --tw-gradient-from: #2e2116 !important; }
-.dark .text-neutral-700 { color: #dcb98e !important; }
-.dark .text-neutral-600 { color: #c8a276 !important; }
-/* 500 与 400 分开：原两档同色会把「标签/分值」的主次抹平。
-   400 用在 /15 后缀、说明文字等小字上，必须对卡片 #2a2019 ≥4.5，
-   之前设成 #8a6d52 只有 3.33:1，小字读起来发暗像禁用。 */
-.dark .text-neutral-500 { color: #b08f6e !important; }
-.dark .text-neutral-400 { color: #b8987a !important; }
-.dark .text-neutral-300 { color: #8a6d52 !important; }
-.dark .text-primary-700 { color: #dcb98e !important; }
-.dark .text-primary-800 { color: #eed6b7 !important; }
-.dark .text-primary-600 { color: #c8a276 !important; }
-.dark .text-primary-500 { color: #c9823f !important; }
-.dark .text-primary-400 { color: #a86428 !important; }
-.dark .text-primary-100 { color: #f9e7d2 !important; }
-.dark .text-primary-200 { color: #e3c8a6 !important; }
-.dark .border-neutral-100 { border-color: #3d2f22 !important; }
-.dark .border-neutral-200 { border-color: #4a3826 !important; }
-.dark .border-primary-100 { border-color: #4a3826 !important; }
-.dark .border-primary-200 { border-color: #6d4f2e !important; }
-.dark .shadow-sm { box-shadow: 0 1px 3px rgba(0,0,0,0.35) !important; }
-.dark .shadow-md { box-shadow: 0 4px 20px rgba(0,0,0,0.45) !important; }
-.dark .shadow-lg { box-shadow: 0 10px 40px rgba(0,0,0,0.55) !important; }
-.dark .shadow-2xl { box-shadow: 0 25px 60px rgba(0,0,0,0.65) !important; }
-.dark .shadow-primary-200 { box-shadow: 0 4px 14px rgba(201,130,63,0.18) !important; }
-.dark .ring-primary-300 { --tw-ring-color: rgba(201,130,63,0.4) !important; }
-.dark .border-b { border-bottom-color: #3d2f22 !important; }
-.dark .border-t { border-top-color: #3d2f22 !important; }
-.dark .ring-2 { --tw-ring-color: rgba(201,130,63,0.5) !important; }
-.dark .bg-primary-500 { background-color: #a86428 !important; }
-.dark .bg-primary-400 { background-color: #c9823f !important; }
-.dark .bg-primary-400\/20 { background-color: rgba(201,130,63,0.2) !important; }
-.dark .bg-primary-300\/15 { background-color: rgba(224,168,110,0.15) !important; }
-.dark .bg-primary-200\/10 { background-color: rgba(240,204,164,0.1) !important; }
-.dark .from-primary-400 { --tw-gradient-from: #c9823f !important; }
-.dark .via-primary-500 { --tw-gradient-via: #a86428 !important; }
-.dark .to-primary-700 { --tw-gradient-to: #6d3d15 !important; }
-.dark .from-primary-300 { --tw-gradient-from: #e0a86e !important; }
-.dark .to-primary-400 { --tw-gradient-to: #c9823f !important; }
-.dark .to-primary-500 { --tw-gradient-to: #a86428 !important; }
-/* 导出按钮四色系：紫→暖棕，绿/黄/玫红保留语义但压成暖底 */
-.dark .from-amber-50 { --tw-gradient-from: #2e2410 !important; }
-.dark .to-amber-100\/50 { --tw-gradient-to: rgba(46,36,16,0.5) !important; }
-.dark .text-amber-700 { color: #d4a84b !important; }
-.dark .text-amber-400 { color: #f0c050 !important; }
-.dark .text-amber-500 { color: #e0b040 !important; }
-.dark .border-amber-200 { border-color: #4a3a1a !important; }
-/* 导出按钮另两档：emerald/rose 已换成 orange/yellow，同步给夜间值，别留死规则 */
-.dark .from-orange-50 { --tw-gradient-from: #2e1c0e !important; }
-.dark .to-orange-100\/50 { --tw-gradient-to: rgba(46,28,14,0.5) !important; }
-.dark .text-orange-700 { color: #e08a50 !important; }
-.dark .border-orange-200 { border-color: #4a2c16 !important; }
-.dark .from-yellow-50 { --tw-gradient-from: #2a2410 !important; }
-.dark .to-yellow-100\/50 { --tw-gradient-to: rgba(42,36,16,0.5) !important; }
-.dark .text-yellow-700 { color: #d4b04b !important; }
-.dark .border-yellow-200 { border-color: #453c18 !important; }
-.dark .from-primary-200 { --tw-gradient-from: #6d4f2e !important; }
-.dark .to-primary-300 { --tw-gradient-to: #8a6a45 !important; }
-.dark .glass { background: rgba(255,244,229,0.07) !important; border-color: rgba(255,244,229,0.09) !important; }
-.dark .glass-card { background: rgba(36,28,21,0.6) !important; border-color: rgba(255,244,229,0.08) !important; }
-.dark .modal-overlay { background: rgba(10,7,4,0.7) !important; }
-/* 夜间未选中选项：填充比卡片更暗（内凹感），边框提到 #8a6a45（对填充 3.57:1），
-   否则 #241c15 与卡片同色、边框 1.18:1，四个按钮看不出是可点控件。 */
-.dark .option-btn { background-color: #1e1710 !important; border-color: #8a6a45 !important; color: #b08f6e !important; }
-.dark .option-btn.selected { background-color: #2e2116 !important; border-color: #c9823f !important; color: #e3c8a6 !important; }
-.dark .option-btn:hover:not(.selected) { border-color: #6d4f2e !important; background-color: rgba(46,33,22,0.6) !important; }
-.dark .selected .text-neutral-300 { color: #c9823f !important; }
-.dark .q-nav-dot\:not(\.bg-primary-500) { background-color: #2b2118 !important; color: #8a6d52 !important; }
-.dark .q-nav-dot:hover { background-color: #3d2f22 !important; }
-/* Hero 夜间渐变：原写法把 .from-x.via-y.to-z 转义成一个类名，永远匹配不到（死规则）。
-   直接按元素选，section.bg-gradient-to-br 在本页只有 Hero 一处。夜间比浅色再暗，
-   但留出与页面底 #14100c 的差别，避免 Hero 糊成一片。 */
-.dark section.bg-gradient-to-br { background: linear-gradient(135deg, #4a2a12, #3a2009, #2a1708) !important; }
-.dark .sticky { background-color: rgba(36,28,21,0.95) !important; }
-.dark .def-content .bg-primary-50\/50 { background-color: rgba(46,33,22,0.5) !important; }
-.dark \[class*="result-card"] { background-color: #241c15 !important; border-color: #3d2f22 !important; }
-
-/* ===== EXPORT BUTTONS ===== */
-.export-btn {
-  transition: all 0.2s ease;
-  cursor: pointer;
-  user-select: none;
-}
-.export-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(168, 100, 40, 0.26);
-}
-.export-btn:active {
-  transform: translateY(0);
-}
-
-.fade-enter-active, .fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-.fade-enter-from, .fade-leave-to {
-  opacity: 0;
-}
-
-/* 返回工具箱链接（与其它工具一致）；本页无 data-theme，固定浅色底 */
-.back-link {
-  position: fixed;
-  top: 12px;
-  left: 12px;
-  z-index: 60;
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 0.85rem;
-  color: #a86428;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(168, 100, 40, 0.22);
-  text-decoration: none;
-}
-.back-link:hover { background: #fff; }
-.dark .back-link { color: #dcb98e; background: rgba(36, 28, 21, 0.85); border-color: rgba(201, 130, 63, 0.35); }
+.dark body { background: #1b1713; color: #f2e7d8; }
+.dark .bg-white, .dark .sticky, .dark textarea { background-color: #262019; color: #f2e7d8; }
+.dark .bg-neutral-100, .dark .bg-neutral-50 { background-color: #35291e; }
+.dark .bg-primary-50, .dark .bg-primary-100 { background-color: #473423; }
+.dark .text-neutral-700, .dark .text-primary-800 { color: #f2e7d8; }
+.dark .text-neutral-400, .dark .text-neutral-500, .dark .text-neutral-600 { color: #d9c5ae; }
+.dark .text-primary-500, .dark .text-primary-600, .dark .text-primary-700 { color: #edb678; }
+.dark .border-neutral-100, .dark .border-neutral-200, .dark .border-primary-100 { border-color: #574634; }
+.dark .option-btn { border-color: #a38a70; }
+.dark .option-btn.selected { border-color: #edb678; background: #503922; }
+.dark .option-btn:hover, .dark .q-nav-dot:hover, .dark .def-content div { background-color: #433324; }
+.dark .modal-overlay { background: rgb(10 7 4 / 70%); }
 </style>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png">
@@ -327,218 +120,98 @@
 </head>
 <body>
 
-  <a class="back-link" href="../">← 返回工具箱</a>
-
-  <div id="app">
-    <!-- ========== RESTORE DIALOG ========== -->
-    <transition name="fade">
-      <div v-if="showRestoreDialog" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-overlay" @click.self="showRestoreDialog = false">
-        <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full scale-in">
-          <div class="text-center">
-            <div class="text-4xl mb-4">📋</div>
-            <h2 class="text-xl font-bold text-primary-800 mb-2">检测到上次作答记录</h2>
-            <p class="text-neutral-500 mb-6">你之前已经完成了 <strong class="text-primary-600">{{ savedCount }}</strong> 道题，是否继续上次的作答？</p>
-            <div class="flex gap-3 justify-center">
-              <button @click="restoreAnswers" class="px-6 py-3 bg-primary-500 text-white rounded-xl font-semibold hover:bg-primary-600 transition">继续作答</button>
-              <button @click="clearAndStart" class="px-6 py-3 bg-neutral-100 text-neutral-600 rounded-xl font-semibold hover:bg-neutral-200 transition">重新开始</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </transition>
-
+  <div id="app" v-cloak>
     <!-- ========== JUMP MODAL (mobile) ========== -->
-    <transition name="fade">
-      <div v-if="showJumpModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-overlay" @click.self="showJumpModal = false">
-        <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-lg max-h-[80vh] overflow-y-auto scale-in" @click.stop>
+      <div role="dialog" aria-modal="true" aria-label="选择题目" v-if="showJumpModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-overlay" @click.self="showJumpModal = false">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-lg max-h-[80vh] overflow-y-auto" @click.stop>
           <div class="flex justify-between items-center mb-4">
             <h3 class="text-lg font-bold text-primary-800">跳转至题目</h3>
-            <button @click="showJumpModal = false" class="text-neutral-400 hover:text-neutral-600 text-2xl">&times;</button>
+            <button aria-label="关闭" @click="showJumpModal = false" class="text-neutral-600 hover:text-neutral-600 text-2xl">&times;</button>
           </div>
-          <div class="grid grid-cols-10 gap-1.5">
+          <div class="grid grid-cols-7 sm:grid-cols-10 gap-1.5">
             <template v-for="q in questions" :key="q.id">
-              <div @click="jumpTo(q.id); showJumpModal = false"
-                class="q-nav-dot w-full aspect-square text-xs"
-                :class="answers[q.id] !== undefined ? 'bg-primary-500 text-white' : 'bg-neutral-100 text-neutral-400 hover:bg-neutral-200'">
+              <button @click="jumpTo(q.id)" :aria-label="q.id + (answers[q.id] === undefined ? ' 题未答' : ' 题已答')"
+                class="q-nav-dot w-full"
+                :class="answers[q.id] !== undefined ? 'bg-primary-500 text-white' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'">
                 {{ q.id }}
-              </div>
+              </button>
             </template>
           </div>
         </div>
       </div>
-    </transition>
 
     <!-- ========== SCORE PREVIEW MODAL ========== -->
-    <transition name="fade">
-      <div v-if="showScorePreview" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-overlay" @click.self="showScorePreview = false">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col scale-in" @click.stop>
+      <div role="dialog" aria-modal="true" aria-label="得分预览" v-if="showScorePreview" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-overlay" @click.self="showScorePreview = false">
+        <div class="bg-white rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col" @click.stop>
           <!-- header -->
           <div class="flex items-center justify-between p-5 border-b border-neutral-100">
             <h3 class="text-lg font-bold text-primary-800 flex items-center gap-2">
-              📊 实时得分预览
-              <span class="text-sm font-normal text-neutral-400">({{ answeredCount }}/125 已答)</span>
+              得分预览
+              <span class="text-sm font-normal text-neutral-600">({{ answeredCount }}/125 已答)</span>
             </h3>
-            <button @click="showScorePreview = false" class="text-neutral-400 hover:text-neutral-600 text-2xl leading-none">&times;</button>
+            <button aria-label="关闭" @click="showScorePreview = false" class="text-neutral-600 hover:text-neutral-600 text-2xl leading-none">&times;</button>
           </div>
-          <!-- body -->
-          <div class="flex-1 overflow-y-auto p-5 space-y-2">
-            <div v-for="item in liveScores" :key="item.key"
-              class="flex items-center gap-3 py-2 px-3 rounded-xl transition"
-              :class="item.answered === 5 ? 'bg-primary-50' : 'bg-neutral-50'">
-              <!-- rank badge -->
-              <div class="w-6 text-center flex-shrink-0">
-                <span v-if="item.rank <= 3" class="text-sm">{{ ['🥇','🥈','🥉'][item.rank-1] }}</span>
-                <span v-else-if="item.rank <= 6" class="text-xs font-bold text-amber-500">#{{ item.rank }}</span>
-                <span v-else class="text-xs text-neutral-500">{{ item.rank }}</span>
-              </div>
-              <!-- category name -->
-              <div class="w-16 text-sm font-medium text-neutral-600 flex-shrink-0">{{ item.key }}.{{ item.name }}</div>
-              <!-- progress dots -->
-              <div class="flex gap-1 flex-shrink-0">
-                <div v-for="i in 5" :key="i" class="w-2.5 h-2.5 rounded-full"
-                  :class="i <= getAnsweredInCategory(item.key) ? 'bg-primary-400' : 'bg-neutral-200'"></div>
-              </div>
-              <!-- score bar -->
-              <div class="flex-1 h-3 bg-neutral-100 rounded-full overflow-hidden min-w-[40px]">
-                <div class="h-full rounded-full transition-all duration-300"
-                  :class="item.score >= 12 ? 'bg-gradient-to-r from-primary-400 to-primary-500' : item.score >= 8 ? 'bg-gradient-to-r from-primary-300 to-primary-400' : 'bg-gradient-to-r from-primary-200 to-primary-300'"
-                  :style="{ width: Math.max(item.score/15*100, 4) + '%' }"></div>
-              </div>
-              <!-- score number -->
-              <div class="w-10 text-right text-sm font-bold flex-shrink-0"
-                :class="item.answered === 5 ? 'text-primary-600' : 'text-neutral-500'">
-                {{ item.score }}<span class="text-xs text-neutral-500">/15</span>
-              </div>
+          <div class="scores overflow-y-auto px-5 pb-4">
+            <div v-for="item in liveScores" :key="item.key" class="flex items-center gap-3 py-2 border-b border-neutral-100 text-sm">
+              <span class="w-6 text-neutral-500">{{ item.rank }}</span>
+              <span class="flex-1">{{ item.name }}</span>
+              <span class="text-neutral-500">已答 {{ item.answered }}/5</span>
+              <span class="w-12 text-right">{{ item.score }}/15</span>
             </div>
-            <!-- empty state -->
-            <div v-if="answeredCount === 0" class="text-center py-16 text-neutral-400">
-              <div class="text-5xl mb-4 opacity-50">📝</div>
-              <p class="text-base font-medium text-neutral-500">还没有作答任何题目</p>
-              <p class="text-sm mt-2 text-neutral-400">选择答案后，这里会实时更新得分</p>
-            </div>
-          </div>
-          <!-- footer -->
-          <div class="p-4 border-t border-neutral-100 text-center text-xs text-neutral-400">
-            已完成的类别显示为 <span class="inline-block w-2.5 h-2.5 rounded-full bg-primary-400 align-middle"></span> 琥珀色圆点
           </div>
         </div>
       </div>
-    </transition>
 
-    <!-- ========== MAIN LAYOUT ========== -->
-    <div class="flex">
-
-      <!-- ===== MOBILE FLOAT BUTTON ===== -->
-      <button @click="showJumpModal = true" title="跳转题目"
-        class="fixed right-4 bottom-24 z-40 w-14 h-auto pt-2 pb-1.5 bg-primary-500 text-white rounded-2xl shadow-lg flex flex-col items-center justify-center gap-0.5 hover:bg-primary-600 transition shadow-primary-200">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7" /></svg>
-        <span class="text-[10px] leading-none font-medium">跳转</span>
-      </button>
-
-      <!-- ===== MAIN CONTENT ===== -->
-      <main class="flex-1">
-
-        <!-- ===== HERO ===== -->
-        <!-- Hero 渐变收轻一档（原 primary-600→800 对页面底 8.54:1，比首页任何色块都重）。
-             取 500→600→700，最浅端 primary-500 仍保证白字 4.65、#fffbf5 4.51。 -->
-        <section class="relative overflow-hidden bg-gradient-to-br from-primary-500 via-primary-600 to-primary-700 text-white px-6 py-16 md:py-24">
-          <div class="absolute inset-0 overflow-hidden">
-            <div class="absolute -top-40 -left-40 w-80 h-80 bg-primary-400/20 rounded-full blur-3xl animate-float"></div>
-            <div class="absolute -bottom-20 -right-20 w-60 h-60 bg-primary-300/15 rounded-full blur-3xl animate-float-slow" style="animation-delay: -3s;"></div>
-            <div class="absolute top-1/3 right-1/4 w-40 h-40 bg-primary-200/10 rounded-full blur-2xl animate-float" style="animation-delay: -1.5s;"></div>
-            <div class="absolute inset-0 opacity-[0.04]"
-              style="background-image: radial-gradient(circle at 1px 1px, white 1px, transparent 0); background-size: 40px 40px;">
-            </div>
+    <div :inert="showJumpModal || showScorePreview">
+      <main>
+        <header class="max-w-3xl mx-auto px-4 md:px-6 py-4">
+          <div class="toolbar justify-between text-neutral-600 mb-4">
+            <a class="back-link" href="../">← 返回工具箱</a>
+            <button @click="toggleDarkMode" :aria-pressed="isDark" class="border border-neutral-200">深色模式</button>
           </div>
-          <div class="relative max-w-3xl mx-auto text-center">
-            <div class="text-5xl mb-6">✨</div>
-            <h1 class="text-3xl md:text-5xl font-bold mb-4 tracking-tight [text-shadow:0_0_40px_rgba(168,100,40,0.3)]">你的属灵恩赐测试表</h1>
-            <p class="text-lg md:text-xl text-primary-100 max-w-2xl mx-auto leading-relaxed">
-              完成125道题目，发现神赐给你的属灵恩赐。每道题根据你的真实经历，
-              选择「许多」「有些」「少少」「没有」之一。
-            </p>
-            <div class="mt-8 flex flex-wrap gap-3 justify-center text-sm text-primary-100">
-              <span class="px-3 py-1 glass rounded-full backdrop-blur-md text-primary-100">📝 125 道题</span>
-              <span class="px-3 py-1 glass rounded-full backdrop-blur-md text-primary-100">🎯 25 类恩赐</span>
-              <span class="px-3 py-1 glass rounded-full backdrop-blur-md text-primary-100">⏱ 约 15-20 分钟</span>
-              <span class="px-3 py-1 glass rounded-full backdrop-blur-md text-primary-100">💾 自动保存进度</span>
-            </div>
-          </div>
-        </section>
-
-        <!-- ===== PROGRESS BAR ===== -->
-        <div class="sticky top-0 z-30 bg-white/80 backdrop-blur-lg border-b border-neutral-100 shadow-sm">
-          <div class="max-w-3xl mx-auto px-6 py-3 relative">
-            <div class="flex items-center justify-between text-sm">
-              <span class="text-neutral-500 font-medium">完成进度</span>
-              <div class="flex items-center gap-2">
-                <span class="text-primary-600 font-bold count-up" :key="answeredCount">{{ answeredCount }} / 125</span>
-                <button @click="showScorePreview = true" class="text-xs px-3 py-1.5 rounded-lg bg-primary-50 text-primary-600 hover:bg-primary-100 hover:text-primary-700 hover:shadow-sm hover:shadow-primary-100 transition-all duration-200 font-medium">
-                  📊 得分
-                </button>
-                <button @click="toggleDarkMode" class="text-xs px-3 py-1.5 rounded-lg transition-all duration-200 font-medium"
-                  :class="isDark ? 'bg-primary-100 text-primary-600' : 'bg-neutral-100 text-neutral-500 hover:bg-neutral-200'">
-                  {{ isDark ? '☀️' : '🌙' }}
-                </button>
-                <button @click="resetAll" class="text-xs px-3 py-1.5 rounded-lg bg-neutral-100 text-neutral-500 hover:bg-red-50 hover:text-red-500 hover:ring-1 hover:ring-red-200 transition-all font-medium">
-                  ↺
-                </button>
-              </div>
-            </div>
-            <div class="w-full h-2.5 bg-neutral-100 rounded-full mt-1.5 overflow-hidden">
-              <div class="h-full bg-gradient-to-r from-primary-400 to-primary-500 rounded-full transition-all duration-500" :style="{ width: progressPercent + '%' }"></div>
-            </div>
-            <!-- 分段指示器 -->
-            <div class="flex items-center gap-1 mt-1.5">
-              <template v-for="seg in 5" :key="seg">
-                <div class="flex-1 h-1 rounded-full transition-all duration-300"
-                  :class="answeredCount >= seg * 25 ? 'bg-primary-400' : answeredCount >= (seg-1) * 25 ? 'bg-primary-200' : 'bg-neutral-200'">
-                </div>
-              </template>
-            <!-- 里程碑提示 -->
-            <transition name="fade">
-              <div v-if="showMilestone"
-                class="absolute -bottom-12 left-1/2 -translate-x-1/2 bg-white rounded-xl px-5 py-2.5 shadow-lg border border-primary-100 text-sm font-semibold text-primary-700 whitespace-nowrap z-50 animate-slide-down">
-                {{ milestoneText }}
-              </div>
-            </transition>
+          <h1 class="text-2xl md:text-3xl font-bold text-primary-800 mb-2">属灵恩赐测试</h1>
+          <p class="text-sm text-neutral-600">按实际经历作答，约需 15–20 分钟。进度保存在此设备上。</p>
+          <button v-if="canResume" @click="resumeAnswers"
+            class="mt-3 px-4 py-3 bg-primary-500 text-white rounded-xl">{{ allAnswered ? '查看结果' : '继续作答' }}</button>
+        </header>
+        <div class="sticky top-0 z-30 bg-white border-b border-neutral-100">
+          <div class="max-w-3xl mx-auto px-3 md:px-6 py-2">
+            <nav class="toolbar text-neutral-600" aria-label="测试操作">
+              <span class="mr-auto text-sm text-primary-700" aria-live="polite">{{ answeredCount }}/125</span>
+              <button @click="showJumpModal = true">跳题</button>
+              <button @click="showScorePreview = true" :disabled="!answeredCount">得分</button>
+              <a v-if="allAnswered" href="#results">结果</a>
+              <a href="#exports">导出</a>
+              <button @click="resetAll" class="danger" :disabled="!answeredCount && !reflection1 && !reflection2 && !reflection3 && !reflection4">重置</button>
+            </nav>
+            <p v-if="storageError" role="alert" class="text-sm mb-2">{{ storageError }}</p>
+            <div class="h-1 bg-neutral-100" role="progressbar" aria-label="已答题数" :aria-valuenow="answeredCount" aria-valuemax="125">
+              <div class="h-full bg-primary-500" :style="{ width: progressPercent + '%' }"></div>
             </div>
           </div>
         </div>
 
         <!-- ===== QUESTIONS ===== -->
-        <section class="max-w-3xl mx-auto px-6 py-8">
-          <div v-for="(q, index) in questions" :key="q.id" :id="'q' + q.id" class="mb-4">
-            <div class="bg-white rounded-2xl p-5 md:p-6 shadow-sm border border-neutral-100 transition-all duration-200"
-              :class="{ 'ring-2 ring-primary-300 shadow-md': focusedQuestion === q.id }">
-              <div class="flex items-start gap-4">
-                <!-- 颜色条 -->
-                <div class="flex-shrink-0 w-1 self-stretch rounded-full mt-3 mb-3" :class="(getCategoryColor(q.id) || {}).bar || ''"></div>
-                <div class="flex-shrink-0 w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold transition-all duration-300"
-                  :class="answers[q.id] !== undefined ? 'bg-primary-500 text-white shadow-sm shadow-primary-200' : 'bg-neutral-100 text-neutral-400'">
-                  {{ q.id }}
-                </div>
+        <section class="max-w-3xl mx-auto px-3 md:px-6 py-4">
+          <div v-for="q in questions" :key="q.id" :id="'q' + q.id" class="border-b border-neutral-200 last:border-0">
+            <div class="py-4 md:py-5"
+              :class="{ 'bg-primary-50': focusedQuestion === q.id }">
+              <div class="flex items-start gap-2 md:gap-4">
+                <span class="text-neutral-600 text-sm w-6 pt-1 text-right tabular-nums">{{ q.id }}</span>
                 <div class="flex-1 min-w-0">
                   <p :id="'qtext' + q.id" class="text-base md:text-lg leading-relaxed text-neutral-700 font-medium">{{ q.text }}</p>
-                  <div class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-2"
+                  <div class="mt-3 grid grid-cols-4 gap-1 md:gap-2"
                     role="group" :aria-labelledby="'qtext' + q.id">
                     <template v-for="opt in options" :key="opt.value">
                       <button @click="setAnswer(q.id, opt.value)"
                         type="button"
                         :aria-pressed="answers[q.id] === opt.value ? 'true' : 'false'"
                         :aria-label="q.id + ' 题：' + opt.label + '，' + opt.value + ' 分'"
-                        class="option-btn px-4 py-3 rounded-xl text-sm font-medium border-2 text-center transition-all relative overflow-hidden"
+                        class="option-btn py-2 rounded-lg text-sm font-medium border-2 text-center relative"
                         :class="answers[q.id] === opt.value
                           ? 'border-primary-500 bg-primary-50 text-primary-700 selected'
                           : 'border-neutral-400 bg-white text-neutral-500 hover:border-primary-400 hover:bg-primary-50/50'">
-                        <div v-if="answers[q.id] === opt.value" 
-                          class="absolute -top-1 -right-1 w-5 h-5 bg-primary-500 rounded-full flex items-center justify-center text-white text-xs animate-scale-check shadow-sm shadow-primary-200">
-                          ✓
-                        </div>
-                        <!-- 语义在前、分值在后：原来标签 12px 灰(1.74:1) 比数字 18px 淡(1.28:1) 更难读，
-                             四个按钮看着像禁用态。改为标签加粗深色、数字降级为辅助。
-                             未选中边框用 neutral-400(#9a7f67)——原 neutral-200 对白底仅 1.55:1，
-                             看不出是按钮；WCAG 1.4.11 要求非文本控件边界 ≥3:1。 -->
+                        <span v-if="answers[q.id] === opt.value" aria-hidden="true" class="absolute top-0 right-1 text-primary-600 text-xs">✓</span>
                         <span class="block text-sm font-semibold text-neutral-700 mb-0.5">{{ opt.label }}</span>
                         <span class="block text-xs font-medium" :class="answers[q.id] === opt.value ? 'text-primary-600' : 'text-neutral-500'">{{ opt.value }} 分</span>
                       </button>
@@ -551,222 +224,79 @@
         </section>
 
         <!-- ===== RESULTS SECTION ===== -->
-        <section v-if="allAnswered" id="results" class="bg-gradient-to-b from-white to-primary-50/50 border-t border-primary-100">
-          <div class="max-w-3xl mx-auto px-6 py-16">
-            <div class="text-center mb-12">
-              <div class="text-4xl mb-4">🎉</div>
-              <h2 class="text-3xl md:text-4xl font-bold text-primary-800 mb-2">你的测试结果</h2>
-              <p class="text-neutral-500">以下是根据你的作答计算出的属灵恩赐分析</p>
+        <section v-if="allAnswered" id="results" class="bg-white">
+          <div class="max-w-3xl mx-auto px-4 md:px-6 py-6">
+            <h2 class="text-2xl font-bold text-primary-800 mb-4">测试结果</h2>
+            <p v-if="equalScores">各项得分相同，均为 {{ topGifts[0].score }} 分。</p>
+            <div v-else class="space-y-2 text-neutral-700">
+              <p>主要恩赐　{{ topGifts.slice(0, 3).map(item => item.name).join('、') }}</p>
+              <p>次要恩赐　{{ topGifts.slice(3, 6).map(item => item.name).join('、') }}</p>
             </div>
-
-            <!-- Top 3 Primary -->
-            <div class="mb-10">
-              <h3 class="text-lg font-bold text-primary-700 mb-4 flex items-center gap-2">
-                <span class="text-2xl">🏆</span> 主要恩赐（前三）
-              </h3>
-              <div class="grid md:grid-cols-3 gap-4">
-                <template v-for="(item, idx) in topGifts.slice(0,3)" :key="item.key">
-                  <div class="result-card-glow bg-white rounded-2xl p-6 shadow-md border border-primary-100 text-center relative overflow-hidden">
-                    <div class="absolute -top-10 -right-10 w-32 h-32 opacity-20 rounded-full"
-                      :class="idx === 0 ? 'bg-yellow-300' : idx === 1 ? 'bg-neutral-300' : 'bg-orange-300'"
-                      style="filter: blur(30px);">
-                    </div>
-                    <div class="relative">
-                      <div class="text-3xl mb-2" :class="['medal-gold','medal-silver','medal-bronze'][idx]">
-                        {{ ['🥇','🥈','🥉'][idx] }}
-                      </div>
-                      <div class="text-xl font-bold text-primary-700 mb-1">{{ item.name }}</div>
-                      <div class="text-3xl font-black text-primary-500 mb-2">{{ animatedScores[item.key] ?? 0 }}<span class="text-lg text-neutral-400">/15</span></div>
-                    <div class="w-full h-3 bg-primary-50 rounded-full overflow-hidden">
-                      <div class="h-full bg-gradient-to-r from-primary-400 to-primary-500 rounded-full bar-fill" :style="{ width: (item.score/15*100) + '%' }"></div>
-                    </div>
-                  </div>
-                </template>
-              </div>
-            </div>
-
-            <!-- Next 3 Secondary -->
-            <div class="mb-10">
-              <h3 class="text-lg font-bold text-primary-700 mb-4 flex items-center gap-2">
-                <span class="text-2xl">🎗️</span> 次要恩赐（第四至六）
-              </h3>
-              <div class="grid md:grid-cols-3 gap-4">
-                <template v-for="(item, idx) in topGifts.slice(3,6)" :key="item.key">
-                  <div class="result-card bg-white rounded-2xl p-5 shadow-sm border border-neutral-100 text-center">
-                    <div class="text-lg font-bold text-neutral-600 mb-1">{{ item.name }}</div>
-                    <div class="text-2xl font-black text-primary-500 mb-2">{{ animatedScores[item.key] ?? 0 }}<span class="text-base text-neutral-400">/15</span></div>
-                    <div class="w-full h-2.5 bg-primary-50 rounded-full overflow-hidden">
-                      <div class="h-full bg-gradient-to-r from-primary-300 to-primary-400 rounded-full bar-fill" :style="{ width: (item.score/15*100) + '%' }"></div>
-                    </div>
-                  </div>
-                </template>
-              </div>
-            </div>
-
-            <!-- All Categories Bar Chart -->
-            <div class="bg-white rounded-2xl p-6 shadow-md border border-neutral-100 mb-10">
-              <h3 class="text-lg font-bold text-primary-700 mb-6 flex items-center gap-2">
-                <span class="text-2xl">📊</span> 全部恩赐得分一览
-              </h3>
-              <div class="space-y-3">
-                <div v-for="(item, index) in sortedGifts" :key="item.key" class="flex items-center gap-3 animate-fade-slide-up" :style="{ animationDelay: index * 30 + 'ms' }">
-                  <div class="w-16 text-right text-sm font-medium text-neutral-500 flex-shrink-0">{{ item.key }}</div>
-                  <div class="w-20 text-sm text-neutral-700 flex-shrink-0 truncate" :title="item.name">{{ item.name }}</div>
-                  <div class="flex-1 h-6 bg-primary-50 rounded-full overflow-hidden relative">
-                    <div class="h-full rounded-full bar-fill flex items-center justify-end px-2 text-xs font-bold text-white"
-                      :class="item.score >= 12 ? 'bg-gradient-to-r from-primary-400 to-primary-500' : item.score >= 8 ? 'bg-gradient-to-r from-primary-300 to-primary-400' : 'bg-gradient-to-r from-primary-200 to-primary-300'"
-                      :style="{ width: Math.max((animatedScores[item.key] ?? 0)/15*100, 8) + '%' }">
-                      <span v-if="item.score >= 3">{{ item.score }}</span>
-                    </div>
-                  </div>
-                  <div class="w-8 text-right text-sm font-bold text-neutral-400 flex-shrink-0">{{ animatedScores[item.key] ?? 0 }}</div>
+            <h3 class="text-lg font-bold text-primary-700 mt-6 mb-3">各项得分（满分 15）</h3>
+            <div class="scores space-y-2 mb-6">
+              <div v-for="item in sortedGifts" :key="item.key" class="flex items-center gap-3 text-sm">
+                <span class="w-24 text-neutral-700">{{ item.name }}</span>
+                <div class="flex-1 h-2 bg-neutral-100">
+                  <div class="h-full bg-primary-500" :style="{ width: item.score / 15 * 100 + '%' }"></div>
                 </div>
+                <span class="w-6 text-right">{{ item.score }}</span>
               </div>
             </div>
 
             <!-- Radar Chart -->
-            <div class="bg-white rounded-2xl p-6 shadow-md border border-neutral-100 mb-10">
+            <div class="mb-6">
               <h3 class="text-lg font-bold text-primary-700 mb-6 flex items-center gap-2">
-                <span class="text-2xl">🕸️</span> 恩赐雷达图
+                恩赐雷达图
               </h3>
               <div class="chart-wrapper">
-                <canvas id="radarChart"></canvas>
+                <canvas id="radarChart" role="img" aria-label="恩赐雷达图，各项分数见上方列表"></canvas>
               </div>
             </div>
 
-            <!-- Gift Definitions -->
-            <div class="bg-white rounded-2xl p-6 md:p-8 shadow-md border border-neutral-100 mb-10">
-              <h3 class="text-lg font-bold text-primary-700 mb-2 flex items-center gap-2">
-                <span class="text-2xl">📖</span> 恩赐定义与经文参考
-              </h3>
-              <p class="text-sm text-neutral-400 mb-6">点击展开查看每种恩赐的详细定义和圣经出处</p>
-              <div class="space-y-2">
-                <div v-for="g in giftDefinitionsWithScores" :key="g.key"
-                  class="border border-neutral-100 rounded-xl overflow-hidden transition-all"
-                  :class="{
-                'ring-2 ring-primary-200 border-primary-200': expandedDef === g.key || g.key === topGifts[0]?.key || g.key === topGifts[1]?.key || g.key === topGifts[2]?.key
-              }">
-                  <button @click="toggleDef(g.key)"
-                    class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-primary-50/50 transition"
-                    :class="expandedDef === g.key ? 'bg-primary-50' : ''">
-                    <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                      :class="g.score > 0 ? 'bg-primary-500 text-white' : 'bg-neutral-100 text-neutral-400'">{{ g.key }}</div>
-                    <div class="flex-1 min-w-0">
-                      <span class="text-sm font-semibold text-neutral-700">{{ g.name }}</span>
-                      <span v-if="g.score > 0" class="ml-2 text-xs font-medium"
-                        :class="g.score >= 12 ? 'text-primary-600' : g.score >= 8 ? 'text-primary-500' : 'text-neutral-400'">
-                        {{ g.score }}分
-                      </span>
-                    </div>
-                    <div class="flex items-center gap-2 flex-shrink-0">
-                      <div class="flex gap-0.5">
-                        <div v-for="i in 5" :key="i" class="w-1.5 h-1.5 rounded-full"
-                          :class="i <= g.answered ? 'bg-primary-400' : 'bg-neutral-200'"></div>
-                      </div>
-                      <span class="text-neutral-400 transition-transform duration-200"
-                        :class="expandedDef === g.key ? 'rotate-180' : ''">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                      </span>
-                    </div>
-                  </button>
-                  <div class="def-content" :class="expandedDef === g.key ? 'open' : ''">
-                  <div class="px-4 pb-4 pt-1 text-sm text-neutral-600 leading-relaxed border-t border-neutral-50">
-                    <p class="mb-2">{{ g.def }}</p>
-                    <div class="flex items-start gap-2 text-primary-700 bg-primary-50/50 rounded-lg p-3">
-                      <span class="text-base flex-shrink-0">📖</span>
-                      <span class="text-xs leading-relaxed">{{ g.scriptures }}</span>
-                    </div>
-                  </div>
-                </div>
+            <h3 class="text-lg font-bold text-primary-700 mb-2">恩赐定义与经文参考</h3>
+            <div v-for="g in definitions" :key="g.key" class="border-b border-neutral-100">
+              <button @click="toggleDef(g.key)" :aria-expanded="expandedDef === g.key"
+                class="w-full flex justify-between items-center py-3 text-left text-neutral-700">
+                {{ g.name }} <span aria-hidden="true">{{ expandedDef === g.key ? '−' : '+' }}</span>
+              </button>
+              <div class="def-content pb-4 text-neutral-600" :class="{ open: expandedDef === g.key }">
+                <p>{{ g.def }}</p>
+                <p class="text-sm mt-2">{{ g.scriptures }}</p>
               </div>
             </div>
-
-            <!-- Reflection Questions -->
-            <div class="bg-white rounded-2xl p-6 md:p-8 shadow-md border border-primary-100">
-              <h3 class="text-lg font-bold text-primary-700 mb-6 flex items-center gap-2">
-                <span class="text-2xl">💭</span> 恩赐与事奉反思
-              </h3>
-              <div class="space-y-6">
+            <div class="mt-6">
+              <h3 class="text-lg font-bold text-primary-700 mb-4">事奉反思</h3>
+              <div class="space-y-4">
                 <div>
-                  <label class="block text-sm font-semibold text-neutral-600 mb-2">你的主要恩赐：</label>
-                  <div class="flex flex-wrap gap-2">
-                    <span v-for="(item, idx) in topGifts.slice(0,3)" :key="item.key"
-                      class="px-4 py-2 bg-primary-100 text-primary-700 rounded-lg text-sm font-semibold">
-                      {{ ['🥇','🥈','🥉'][idx] }} {{ item.name }}（{{ item.score }}分）
-                    </span>
-                  </div>
+                  <label for="reflection1" class="block text-sm font-semibold text-neutral-600 mb-2">在基督身体内，你目前担任（正式及非正式）什么事奉？</label>
+                  <textarea id="reflection1" v-model="reflection1" rows="3" class="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none transition resize-none text-sm"></textarea>
                 </div>
                 <div>
-                  <label class="block text-sm font-semibold text-neutral-600 mb-2">你的次要恩赐：</label>
-                  <div class="flex flex-wrap gap-2">
-                    <span v-for="item in topGifts.slice(3,6)" :key="item.key"
-                      class="px-4 py-2 bg-primary-50 text-primary-600 rounded-lg text-sm font-medium">
-                      {{ item.name }}（{{ item.score }}分）
-                    </span>
-                  </div>
+                  <label for="reflection2" class="block text-sm font-semibold text-neutral-600 mb-2">哪项事奉非你恩赐所长？神可能呼召你考虑变换。</label>
+                  <textarea id="reflection2" v-model="reflection2" rows="3" class="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none transition resize-none text-sm"></textarea>
                 </div>
                 <div>
-                  <label class="block text-sm font-semibold text-neutral-600 mb-2">在基督身体内，你目前担任（正式及非正式）什么事奉？</label>
-                  <textarea v-model="reflection1" rows="3" class="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none transition resize-none text-sm"></textarea>
+                  <label for="reflection3" class="block text-sm font-semibold text-neutral-600 mb-2">在职业方面，你是专职事奉者，还是带职事奉信徒？</label>
+                  <textarea id="reflection3" v-model="reflection3" rows="2" class="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none transition resize-none text-sm"></textarea>
                 </div>
                 <div>
-                  <label class="block text-sm font-semibold text-neutral-600 mb-2">哪项事奉非你恩赐所长？神可能呼召你考虑变换。</label>
-                  <textarea v-model="reflection2" rows="3" class="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none transition resize-none text-sm"></textarea>
-                </div>
-                <div>
-                  <label class="block text-sm font-semibold text-neutral-600 mb-2">在职业方面，你是专职事奉者，还是带职事奉信徒？</label>
-                  <textarea v-model="reflection3" rows="2" class="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none transition resize-none text-sm"></textarea>
-                </div>
-                <div>
-                  <label class="block text-sm font-semibold text-neutral-600 mb-2">考虑了你的恩赐组合和职业，你觉得最合宜的事奉模式是什么？按神给你特殊的恩赐，在基督身体内，最合宜的角色是什么？</label>
-                  <textarea v-model="reflection4" rows="3" class="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none transition resize-none text-sm"></textarea>
+                  <label for="reflection4" class="block text-sm font-semibold text-neutral-600 mb-2">考虑了你的恩赐组合和职业，你觉得最合宜的事奉模式是什么？按神给你特殊的恩赐，在基督身体内，最合宜的角色是什么？</label>
+                  <textarea id="reflection4" v-model="reflection4" rows="3" class="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 outline-none transition resize-none text-sm"></textarea>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- ===== EXPORT SECTION ===== -->
-        <div class="border-t border-neutral-100 bg-white">
-          <div class="max-w-3xl mx-auto px-6 py-10 text-center">
-            <h3 class="text-lg font-bold text-neutral-700 mb-2">📥 导出与保存</h3>
-            <p class="text-sm text-neutral-400 mb-6">将你的测试结果导出为文档，方便保存或分享</p>
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <button @click="exportFullReport"
-                class="export-btn flex flex-col items-center gap-2 px-4 py-5 rounded-2xl bg-gradient-to-br from-primary-50 to-primary-100/50 border border-primary-200 text-primary-700 hover:from-primary-100 hover:to-primary-200 transition-all">
-                <span class="text-2xl">📄</span>
-                <span class="text-sm font-semibold">完整报告</span>
-                <span class="text-xs text-primary-700">答案 + 得分 + 反思</span>
-              </button>
-              <button @click="exportScores"
-                class="export-btn flex flex-col items-center gap-2 px-4 py-5 rounded-2xl bg-gradient-to-br from-orange-50 to-orange-100/50 border border-orange-200 text-orange-700 hover:from-orange-100 hover:to-orange-200 transition-all">
-                <span class="text-2xl">📊</span>
-                <span class="text-sm font-semibold">得分结果</span>
-                <span class="text-xs text-orange-700">恩赐得分与排名</span>
-              </button>
-              <button @click="exportAnswers"
-                class="export-btn flex flex-col items-center gap-2 px-4 py-5 rounded-2xl bg-gradient-to-br from-amber-50 to-amber-100/50 border border-amber-200 text-amber-700 hover:from-amber-100 hover:to-amber-200 transition-all">
-                <span class="text-2xl">📝</span>
-                <span class="text-sm font-semibold">作答记录</span>
-                <span class="text-xs text-amber-700">125 道题答案</span>
-              </button>
-              <button @click="exportReflections"
-                class="export-btn flex flex-col items-center gap-2 px-4 py-5 rounded-2xl bg-gradient-to-br from-yellow-50 to-yellow-100/50 border border-yellow-200 text-yellow-700 hover:from-yellow-100 hover:to-yellow-200 transition-all">
-                <span class="text-2xl">💭</span>
-                <span class="text-sm font-semibold">反思</span>
-                <span class="text-xs text-yellow-700">事奉反思内容</span>
-              </button>
-            </div>
-            <p class="text-xs text-neutral-500 mt-4">💡 文档将在新标签页打开，点击「🖨️ 打印 / 另存为 PDF」即可保存</p>
+        <section id="exports" class="max-w-3xl mx-auto px-4 md:px-6 py-6">
+          <h2 class="text-lg font-bold text-neutral-700 mb-3">打印或另存为 PDF</h2>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+            <button @click="exportFullReport" class="export-btn bg-primary-500 text-white">完整报告</button>
+            <button @click="exportScores" class="export-btn bg-white text-primary-700">得分排名</button>
+            <button @click="exportAnswers" class="export-btn bg-white text-primary-700">作答记录</button>
+            <button @click="exportReflections" class="export-btn bg-white text-primary-700">事奉反思</button>
           </div>
-        </div>
-
-        <!-- ===== FOOTER ===== -->
-        <footer class="bg-neutral-50/80 backdrop-blur-sm border-t border-neutral-100 py-10 text-center text-sm text-neutral-400">
-          <p>你的属灵恩赐测试表 &mdash; 免费开源工具</p>
-          <p class="mt-1">所有数据仅保存在你的浏览器本地</p>
-        </footer>
-
+        </section>
       </main>
     </div>
   </div>
@@ -779,22 +309,6 @@
 
   <script>
     // ===================== DATA =====================
-    /* 题目卡左侧 4px 装饰条每 5 题换一档色。原为 primary/emerald/amber/rose/cyan
-       五色循环，其中绿、青、玫红都跑出了暖色系，是原紫色设计的遗留。
-       该色无语义（只是分组节奏），改用单色相深浅梯。 */
-    const CATEGORY_COLORS = [
-      { bar: 'bg-primary-300', bg: 'bg-primary-50', border: 'border-primary-200' },
-      { bar: 'bg-primary-400', bg: 'bg-primary-50', border: 'border-primary-200' },
-      { bar: 'bg-primary-500', bg: 'bg-primary-50', border: 'border-primary-200' },
-      { bar: 'bg-primary-600', bg: 'bg-primary-50', border: 'border-primary-200' },
-      { bar: 'bg-primary-700', bg: 'bg-primary-50', border: 'border-primary-200' },
-    ];
-    function getCategoryColor(id) {
-      const colors = CATEGORY_COLORS || [];
-      const idx = Math.max(0, Math.min(colors.length - 1, Math.floor(((id || 1) - 1) / 5) % 5));
-      return colors[idx] || { bar: "bg-primary-400", bg: "bg-primary-50", border: "border-primary-200" };
-    }
-    
     const CATEGORIES = [
       { key: 'A', name: '预言' },
       { key: 'B', name: '牧养' },
@@ -1015,37 +529,37 @@
         + 'h1 { font-size: 24px; font-weight: 700; margin-bottom: 4px; } '
         + 'h2 { font-size: 18px; font-weight: 600; margin: 24px 0 12px; border-bottom: 2px solid #a86428; padding-bottom: 4px; color: #6d3d15; } '
         + 'h3 { font-size: 15px; font-weight: 600; margin: 20px 0 8px; color: #8a4f1d; } '
-        + '.meta { color: #888; font-size: 12px; margin-bottom: 20px; } '
+        + '.meta { color: #5f4938; font-size: 12px; margin-bottom: 20px; } '
         + '.print-btn { text-align: center; margin: 20px 0; } '
         + '.print-btn button { padding: 10px 24px; background: #a86428; color: #fff; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; } '
-        + 'table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 11pt; } '
+        + 'table { width: 100%; font-variant-numeric: tabular-nums; border-collapse: collapse; margin: 12px 0; font-size: 11pt; } '
         + 'th { background: #f9e7d2; padding: 8px 10px; text-align: left; font-weight: 600; color: #6d3d15; border: 1px solid #ddd; } '
         + 'td { padding: 6px 10px; border: 1px solid #e0e0e0; } '
+        + 'th:nth-child(n+4), td:nth-child(n+4) { text-align: right; white-space: nowrap; } '
+        + '@media screen and (max-width: 520px) { body { padding: 12px; } th, td { padding: 6px 4px; } } '
         + 'tr:nth-child(even) { background: #fafafa; } '
         + '.page-break { page-break-before: always; } '
-        + '.radar-img { max-width: 400px; display: block; margin: 16px auto; } '
+        + '.radar-img { max-width: min(400px, 100%); display: block; margin: 16px auto; } '
         + '.qa-item { margin: 4px 0; padding: 5px 8px; border-bottom: 1px solid #f0f0f0; font-size: 10.5pt; } '
         + '.qa-item .q-text { color: #333; } '
         + '.qa-item .a-text { color: #8a4f1d; font-weight: 600; } '
-        + '.answer-summary { color: #666; font-size: 12px; margin-bottom: 16px; } '
         + '.reflection-item { margin: 12px 0; } '
         + '.reflection-item .label { font-weight: 600; color: #6d3d15; margin-bottom: 4px; } '
-        + '.reflection-item .answer { background: #f9f9f9; padding: 10px 14px; border-radius: 6px; border-left: 3px solid #a86428; white-space: pre-wrap; }';
+        + '.reflection-item .answer { background: #f9f9f9; padding: 10px 14px; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }';
     }
 
     function buildCategoryScoreTable(sortedData) {
       var html = '<table><thead><tr><th>排名</th><th>类别</th><th>恩赐名称</th><th>得分</th><th>进度</th></tr></thead><tbody>';
       sortedData.forEach(function(item, idx) {
-        var rank = idx + 1;
-        var rankStr = rank <= 3 ? ['🥇','🥈','🥉'][rank-1] : '#' + rank;
-        var dots = '';
-        for (var i = 0; i < 5; i++) {
-          dots += i < item.answered ? '●' : '○';
-        }
-        html += '<tr><td>' + rankStr + '</td><td>' + item.key + '</td><td>' + item.name + '</td><td><strong>' + item.score + '</strong>/15</td><td style="font-size:10px;letter-spacing:2px">' + dots + '</td></tr>';
+        html += '<tr><td>' + (idx + 1) + '</td><td>' + item.key + '</td><td>' + item.name
+          + '</td><td>' + item.score + '/15</td><td>' + item.answered + '/5</td></tr>';
       });
       html += '</tbody></table>';
       return html;
+    }
+
+    function describeScores(items) {
+      return items.map(item => item.name + '（' + item.score + '分）').join('、');
     }
 
     function getRadarImageData() {
@@ -1057,10 +571,14 @@
     function openPrintWindow(title, innerHTML) {
       var styleTag = buildStyleTag();
       var fullHtml = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>' + title + '</title><style>' + styleTag + '</style></head><body>'
-        + '<div class="print-btn"><button onclick="window.print()">🖨️ 打印 / 另存为 PDF</button></div>'
+        + '<div class="print-btn"><button onclick="window.print()">打印 / 另存为 PDF</button></div>'
         + innerHTML
         + '</body></html>';
       var win = window.open('', '_blank');
+      if (!win) {
+        alert('请允许打开新窗口后重新导出。');
+        return;
+      }
       win.document.write(fullHtml);
       win.document.close();
       win.focus();
@@ -1070,21 +588,17 @@
     }
 
     // ===================== VUE APP =====================
-    const { createApp, ref, computed, watch, onMounted, nextTick } = Vue;
+    const { createApp, ref, computed, watch, nextTick } = Vue;
 
     const app = createApp({
       setup() {
         const answers = ref({});
         const isDark = ref(false);
-        const showRestoreDialog = ref(false);
+        const canResume = ref(false);
         const showJumpModal = ref(false);
         const showScorePreview = ref(false);
-        const milestoneShown = ref({ 25: false, 50: false, 75: false, 100: false });
-        const showMilestone = ref(false);
-        const milestoneText = ref('');
+        const storageError = ref('');
         const expandedDef = ref(null);
-        const animatedScores = ref({});
-        const scoreTargets = ref({});
         const focusedQuestion = ref(null);
         const reflection1 = ref('');
         const reflection2 = ref('');
@@ -1112,7 +626,7 @@
             const parsed = JSON.parse(saved);
             if (Object.keys(parsed).length > 0) {
               answers.value = parsed;
-              showRestoreDialog.value = true;
+              canResume.value = true;
             }
           } catch (e) {}
         }
@@ -1128,72 +642,45 @@
           } catch (e) {}
         }
 
-        const savedCount = computed(() => Object.keys(answers.value).length);
-
         const answeredCount = computed(() => Object.keys(answers.value).length);
 
         const progressPercent = computed(() => (answeredCount.value / 125) * 100);
 
         const allAnswered = computed(() => answeredCount.value === 125);
 
-        function restoreAnswers() {
-          showRestoreDialog.value = false;
+        function resumeAnswers() {
+          const next = questions.find(q => answers.value[q.id] === undefined);
+          if (next) jumpTo(next.id);
+          else document.getElementById('results')?.scrollIntoView();
         }
 
-        function clearAndStart() {
-          answers.value = {};
-          reflection1.value = '';
-          reflection2.value = '';
-          reflection3.value = '';
-          reflection4.value = '';
-          localStorage.removeItem(STORAGE_KEY);
-          localStorage.removeItem(REFLECTION_KEY);
-          showRestoreDialog.value = false;
+        function persist(key, value) {
+          try {
+            localStorage.setItem(key, JSON.stringify(value));
+            storageError.value = '';
+          } catch {
+            storageError.value = '无法保存到此设备，请导出备份。';
+          }
         }
 
         function setAnswer(id, value) {
+          focusedQuestion.value = null;
           answers.value = { ...answers.value, [id]: value };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(answers.value));
-          // 题号闪烃反馈
-          setTimeout(() => {
-            const el = document.getElementById('q' + id);
-            if (el) {
-              const badge = el.querySelector('.flex-shrink-0.w-8');
-              if (badge) {
-                badge.classList.remove('animate-scale-check');
-                // Force reflow
-                void badge.offsetWidth;
-                badge.classList.add('animate-scale-check');
-              }
-            }
-          }, 50);
+          persist(STORAGE_KEY, answers.value);
         }
 
-        function jumpTo(id) {
+        async function jumpTo(id) {
+          opener = null;
+          showJumpModal.value = false;
+          await nextTick();
           const el = document.getElementById('q' + id);
-          if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            focusedQuestion.value = id;
-            setTimeout(() => { focusedQuestion.value = null; }, 1500);
-          }
+          el.scrollIntoView({ block: 'center' });
+          el.querySelector('button').focus({ preventScroll: true });
+          focusedQuestion.value = id;
         }
 
         function toggleDef(key) {
           expandedDef.value = expandedDef.value === key ? null : key;
-        }
-
-        function getAnsweredInCategory(catKey) {
-          let count = 0;
-          for (let i = 0; i < 5; i++) {
-            const qid = CATEGORIES.findIndex(c => c.key === catKey) + 1 + i * 25;
-            if (answers.value[qid] !== undefined) count++;
-          }
-          return count;
-        }
-
-        function getDotClass(id) {
-          if (answers.value[id] !== undefined) return 'bg-primary-500 text-white hover:bg-primary-600';
-          return 'bg-neutral-100 text-neutral-400 hover:bg-neutral-200';
         }
 
         function getCategoryScore(catKey) {
@@ -1207,20 +694,11 @@
           return score;
         }
 
-        function getCategoryAnswered(catKey) {
-          let count = 0;
-          for (let i = 0; i < 5; i++) {
-            const qid = CATEGORIES.findIndex(c => c.key === catKey) + 1 + i * 25;
-            if (answers.value[qid] !== undefined) count++;
-          }
-          return count;
-        }
-
         const sortedGifts = computed(() => {
           return CATEGORIES.map(cat => ({
             ...cat,
             score: getCategoryScore(cat.key),
-            answered: getCategoryAnswered(cat.key)
+            answered: questions.filter(q => q.category.key === cat.key && answers.value[q.id] !== undefined).length
           }));
         });
 
@@ -1228,62 +706,44 @@
           return [...sortedGifts.value].sort((a, b) => b.score - a.score);
         });
 
+        const equalScores = computed(() => topGifts.value[0].score === topGifts.value.at(-1).score);
+
         const liveScores = computed(() => {
-          return [...sortedGifts.value]
-            .sort((a, b) => b.score - a.score)
-            .map((item, index) => ({ ...item, rank: index + 1 }));
+          return topGifts.value.map((item, index) => ({ ...item, rank: index + 1 }));
         });
 
-        const giftDefinitionsWithScores = computed(() => {
-          return GIFT_DEFINITIONS.map(def => {
-            const scoreData = sortedGifts.value.find(s => s.key === def.key);
-            return { ...def, score: scoreData?.score || 0, answered: scoreData?.answered || 0 };
-          });
+        let opener;
+        watch([showJumpModal, showScorePreview], async ([jump, score]) => {
+          if (jump || score) opener = document.activeElement;
+          await nextTick();
+          if (jump || score) document.querySelector('[role="dialog"] button')?.focus();
+          else opener?.focus({ preventScroll: true });
         });
-
-        // Watch for all answered to render chart
-        watch(allAnswered, async (val) => {
-          if (val) {
-            await nextTick();
-            // Score animation
-            CATEGORIES.forEach(cat => {
-              scoreTargets.value[cat.key] = getCategoryScore(cat.key);
-              animatedScores.value[cat.key] = 0;
-            });
-            animatedScores.value = { ...animatedScores.value };
-            setTimeout(() => {
-              CATEGORIES.forEach(cat => {
-                animateScore(cat.key, scoreTargets.value[cat.key], 1000);
-              });
-            }, 400);
-            setTimeout(() => {
-              renderRadarChart();
-            }, 1200);
-          }
-        }, { immediate: true });
-
-        // Also watch individual answers to update chart when results are visible
-        watch(answers, async () => {
-          if (allAnswered.value) {
-            await nextTick();
-            renderRadarChart();
-          }
-        }, { deep: true });
-
-        // Watch reflections for save
-        // Watch for milestone achievements
-        watch(answeredCount, (val, old) => {
-          const milestones = [25, 50, 75, 100];
-          for (const m of milestones) {
-            if (val >= m && !milestoneShown.value[m] && old < m) {
-              milestoneShown.value[m] = true;
-              milestoneText.value = '🎉 已完成 ' + m + ' 题！';
-              showMilestone.value = true;
-              setTimeout(() => { showMilestone.value = false; }, 2500);
-              break;
+        document.addEventListener('keydown', event => {
+          const dialog = document.querySelector('[role="dialog"]');
+          if (!dialog) return;
+          if (event.key === 'Tab') {
+            const buttons = dialog.querySelectorAll('button');
+            const first = buttons[0];
+            const last = buttons[buttons.length - 1];
+            if (document.activeElement === (event.shiftKey ? first : last)) {
+              event.preventDefault();
+              (event.shiftKey ? last : first).focus();
             }
           }
+          if (event.key !== 'Escape') return;
+          showJumpModal.value = false;
+          showScorePreview.value = false;
         });
+
+        watch([answers, isDark], async () => {
+          await nextTick();
+          if (allAnswered.value) renderRadarChart();
+          else if (radarChartInstance) {
+            radarChartInstance.destroy();
+            radarChartInstance = null;
+          }
+        }, { immediate: true });
 
         // Watch dark mode
         watch(isDark, (val) => {
@@ -1292,7 +752,7 @@
           } else {
             document.documentElement.classList.remove('dark');
           }
-          localStorage.setItem('spiritual_gifts_dark', val);
+          try { localStorage.setItem('spiritual_gifts_dark', val); } catch {}
           // 同步给工具箱其它工具，切主题后回首页颜色一致
           try { localStorage.setItem('toolbox-theme', val ? 'dark' : 'light'); } catch (e) {}
         });
@@ -1302,34 +762,15 @@
         }
 
         watch([reflection1, reflection2, reflection3, reflection4], () => {
-          localStorage.setItem(REFLECTION_KEY, JSON.stringify({
+          persist(REFLECTION_KEY, {
             r1: reflection1.value,
             r2: reflection2.value,
             r3: reflection3.value,
             r4: reflection4.value
-          }));
+          });
         });
 
         
-        // Result score counter animation
-        function animateScore(key, target, duration) {
-          const start = performance.now();
-          function tick(now) {
-            const elapsed = now - start;
-            const progress = Math.min(elapsed / duration, 1);
-            // easeOutCubic
-            const eased = 1 - Math.pow(1 - progress, 3);
-            if (!animatedScores.value[key]) animatedScores.value[key] = 0;
-            animatedScores.value[key] = Math.round(eased * target);
-            // Trigger reactivity
-            animatedScores.value = { ...animatedScores.value };
-            if (progress < 1) {
-              requestAnimationFrame(tick);
-            }
-          }
-          requestAnimationFrame(tick);
-        }
-
         function renderRadarChart() {
           const canvas = document.getElementById('radarChart');
           if (!canvas) return;
@@ -1366,6 +807,7 @@
               }]
             },
             options: {
+              animation: false,
               responsive: true,
               maintainAspectRatio: true,
               plugins: {
@@ -1397,120 +839,91 @@
         }
 
         function resetAll() {
-          if (confirm('确定要重置所有答案吗？此操作不可撤销。')) {
+          if (confirm('清空所有答案和反思？清空后无法恢复。')) {
             answers.value = {};
+            canResume.value = false;
+            focusedQuestion.value = null;
             reflection1.value = '';
             reflection2.value = '';
             reflection3.value = '';
             reflection4.value = '';
             localStorage.removeItem(STORAGE_KEY);
             localStorage.removeItem(REFLECTION_KEY);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (location.hash && location.protocol !== 'file:') history.replaceState(history.state, '', location.pathname + location.search);
+            window.scrollTo(0, 0);
           }
         }
 
-        
-        // Card entrance animation observer
-        function setupCardObserver() {
-          setTimeout(() => {
-            const cards = document.querySelectorAll('[id^="q"] > div');
-            cards.forEach((el, i) => {
-              el.classList.add('card-enter');
-              el.style.transitionDelay = (i * 30) + 'ms';
-            });
-            const observer = new IntersectionObserver((entries) => {
-              entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                  entry.target.classList.remove('card-enter');
-                  entry.target.classList.add('card-enter-done');
-                  observer.unobserve(entry.target);
-                }
-              });
-            }, { threshold: 0.05, rootMargin: '0px 0px -30px 0px' });
-            cards.forEach(el => observer.observe(el));
-          }, 100);
-        }
-        
-        // Call observer after mount
-        setTimeout(setupCardObserver, 200);
-
         // ===== EXPORT FUNCTIONS =====
-        function exportFullReport() {
-          const ansCount = answeredCount.value;
-          const answersData = answers.value;
-          const sorted = [...sortedGifts.value].sort((a, b) => b.score - a.score);
-
-          // Q&A section
-          let qaHtml = '';
-          let count = 0;
-          questions.forEach(q => {
-            if (answersData[q.id] !== undefined) {
-              qaHtml += '<div class="qa-item"><span class="q-text"><strong>' + q.id + '.</strong> ' + q.text + '</span><span class="a-text"> → ' + getOptionLabel(answersData[q.id]) + '</span></div>';
-              count++;
-            }
-          });
-          if (!qaHtml) qaHtml = '<p style="color:#999">暂无作答记录</p>';
-
-          // Scores table
-          const scoresHtml = buildCategoryScoreTable(sorted);
-
-          // Top 3
-          const top3Html = sorted.slice(0, 3).map(function(item, idx) {
-            return '<span style="font-weight:600">' + ['🥇','🥈','🥉'][idx] + ' ' + item.name + '（' + item.score + '分）</span>';
-          }).join(' &nbsp; ');
-
-          // Reflections
-          var reflections = [
+        function reflectionItems() {
+          return [
             { label: '在基督身体内，你目前担任（正式及非正式）什么事奉？', val: reflection1.value },
             { label: '哪项事奉非你恩赐所长？神可能呼召你考虑变换。', val: reflection2.value },
             { label: '在职业方面，你是专职事奉者，还是带职事奉信徒？', val: reflection3.value },
             { label: '考虑了你的恩赐组合和职业，你觉得最合宜的事奉模式是什么？按神给你特殊的恩赐，在基督身体内，最合宜的角色是什么？', val: reflection4.value }
           ];
+        }
+
+        function scoreSummary() {
+          if (!answeredCount.value) return '<p>暂无作答记录</p>';
+          const sorted = topGifts.value;
+          if (equalScores.value) return '<p>各项得分相同，均为 ' + sorted[0].score + ' 分。</p>';
+          return '<p>主要恩赐　' + describeScores(sorted.slice(0, 3)) + '</p>'
+            + '<p>次要恩赐　' + describeScores(sorted.slice(3, 6)) + '</p>';
+        }
+
+        function exportFullReport() {
+          const ansCount = answeredCount.value;
+          const answersData = answers.value;
+          const sorted = topGifts.value;
+
+          // Q&A section
+          let qaHtml = '';
+          questions.forEach(q => {
+            if (answersData[q.id] !== undefined) {
+              qaHtml += '<div class="qa-item"><span class="q-text"><strong>' + q.id + '.</strong> ' + q.text + '</span><span class="a-text"> → ' + getOptionLabel(answersData[q.id]) + '</span></div>';
+            }
+          });
+          if (!qaHtml) qaHtml = '<p style="color:#5f4938">暂无作答记录</p>';
+
+          // Scores table
+          const scoresHtml = buildCategoryScoreTable(sorted);
+
+          // Reflections
+          const reflections = reflectionItems();
           var refHtml = '';
           reflections.forEach(function(r) {
             if (r.val.trim()) {
               refHtml += '<div class="reflection-item"><div class="label">' + r.label + '</div><div class="answer">' + htmlEscape(r.val) + '</div></div>';
             }
           });
-          if (!refHtml) refHtml = '<p style="color:#999">（未填写反思内容）</p>';
+          if (!refHtml) refHtml = '<p style="color:#5f4938">（未填写反思内容）</p>';
 
           // Radar image
           var radarData = getRadarImageData();
-          var radarImg = radarData ? '<div class="page-break"></div><h2>🕸️ 恩赐雷达图</h2><img src="' + radarData + '" class="radar-img" alt="雷达图">' : '';
+          var radarImg = radarData ? '<div class="page-break"></div><h2>恩赐雷达图</h2><img src="' + radarData + '" class="radar-img" alt="雷达图">' : '';
 
           var timestamp = new Date().toLocaleString('zh-CN');
-          var bodyHtml = '<h1>📋 属灵恩赐测试报告</h1><div class="meta">生成时间：' + timestamp + ' | 完成进度：' + ansCount + '/125</div>'
-            + '<h2>📝 作答记录</h2><div class="answer-summary">共 ' + count + ' 道题已作答</div>' + qaHtml
-            + '<div class="page-break"></div><h2>📊 得分结果</h2>'
-            + '<div style="margin:12px 0;padding:12px;background:#fdf4e9;border-radius:8px;border:1px solid #a86428;"><strong>🏆 主要恩赐：</strong> ' + top3Html + '</div>'
+          var bodyHtml = '<h1>属灵恩赐测试报告</h1><div class="meta">生成时间：' + timestamp + '<br>已答 ' + ansCount + '/125</div>'
+            + '<h2>作答记录</h2>' + qaHtml
+            + '<div class="page-break"></div><h2>得分结果</h2>'
+            + scoreSummary()
             + scoresHtml + radarImg
-            + '<div class="page-break"></div><h2>💭 恩赐与事奉反思</h2>' + refHtml;
+            + '<div class="page-break"></div><h2>恩赐与事奉反思</h2>' + refHtml;
 
           openPrintWindow('属灵恩赐测试报告', bodyHtml);
         }
 
         function exportScores() {
-          var sorted = [...sortedGifts.value].sort((a, b) => b.score - a.score);
+          const sorted = topGifts.value;
           var scoresHtml = buildCategoryScoreTable(sorted);
 
-          var top3Html = sorted.slice(0, 3).map(function(item, idx) {
-            return '<span style="font-weight:600">' + ['🥇','🥈','🥉'][idx] + ' ' + item.name + '（' + item.score + '分）</span>';
-          }).join(' &nbsp; ');
-
-          var secondaryHtml = sorted.slice(3, 6).map(function(item) {
-            return item.name + '（' + item.score + '分）';
-          }).join('、');
-
           var radarData = getRadarImageData();
-          var radarImg = radarData ? '<h2>🕸️ 恩赐雷达图</h2><img src="' + radarData + '" class="radar-img" alt="雷达图">' : '';
+          var radarImg = radarData ? '<h2>恩赐雷达图</h2><img src="' + radarData + '" class="radar-img" alt="雷达图">' : '';
 
           var timestamp = new Date().toLocaleString('zh-CN');
-          var bodyHtml = '<h1>📊 属灵恩赐测试 — 得分结果</h1><div class="meta">生成时间：' + timestamp + '</div>'
-            + '<div style="margin:12px 0;padding:16px;background:#fdf4e9;border-radius:8px;border:1px solid #a86428;">'
-            + '<h3 style="margin:0 0 8px;color:#6d3d15">🏆 主要恩赐</h3>'
-            + '<div style="font-size:16px;">' + top3Html + '</div>'
-            + (secondaryHtml ? '<div style="margin-top:8px;font-size:13px;color:#666">🎗️ 次要恩赐：' + secondaryHtml + '</div>' : '')
-            + '</div>'
+          var bodyHtml = '<h1>属灵恩赐测试 — 得分结果</h1><div class="meta">生成时间：' + timestamp + '</div>'
+            + scoreSummary()
             + '<h2>全部恩赐得分一览</h2>' + scoresHtml + radarImg;
 
           openPrintWindow('属灵恩赐测试 - 得分结果', bodyHtml);
@@ -1529,23 +942,13 @@
           });
 
           var timestamp = new Date().toLocaleString('zh-CN');
-          var bodyHtml = '<h1>📝 属灵恩赐测试 — 作答记录</h1><div class="meta">生成时间：' + timestamp + ' | 已答：' + count + '/125 题</div>' + qaHtml;
+          var bodyHtml = '<h1>属灵恩赐测试 — 作答记录</h1><div class="meta">生成时间：' + timestamp + '<br>已答 ' + count + '/125 题</div>' + qaHtml;
 
           openPrintWindow('属灵恩赐测试 - 作答记录', bodyHtml);
         }
 
         function exportReflections() {
-          var reflections = [
-            { label: '在基督身体内，你目前担任（正式及非正式）什么事奉？', val: reflection1.value },
-            { label: '哪项事奉非你恩赐所长？神可能呼召你考虑变换。', val: reflection2.value },
-            { label: '在职业方面，你是专职事奉者，还是带职事奉信徒？', val: reflection3.value },
-            { label: '考虑了你的恩赐组合和职业，你觉得最合宜的事奉模式是什么？按神给你特殊的恩赐，在基督身体内，最合宜的角色是什么？', val: reflection4.value }
-          ];
-
-          var sorted = [...sortedGifts.value].sort((a, b) => b.score - a.score);
-          var giftsContext = sorted.slice(0, 6).map(function(item, idx) {
-            return ['🥇','🥈','🥉','4.','5.','6.'][idx] + ' ' + item.name + '（' + item.score + '分）';
-          }).join('<br>');
+          const reflections = reflectionItems();
 
           var refHtml = '';
           reflections.forEach(function(r) {
@@ -1553,8 +956,8 @@
           });
 
           var timestamp = new Date().toLocaleString('zh-CN');
-          var bodyHtml = '<h1>💭 属灵恩赐测试 — 事奉反思</h1><div class="meta">生成时间：' + timestamp + '</div>'
-            + '<div style="margin:12px 0;padding:12px;background:#fdf4e9;border-radius:8px;border:1px solid #f0cca4;font-size:13px"><strong>📊 你的恩赐得分排名：</strong><br>' + giftsContext + '</div>'
+          var bodyHtml = '<h1>属灵恩赐测试 — 事奉反思</h1><div class="meta">生成时间：' + timestamp + '</div>'
+            + scoreSummary()
             + '<h2>反思记录</h2>' + refHtml;
 
           openPrintWindow('属灵恩赐测试 - 事奉反思', bodyHtml);
@@ -1564,31 +967,25 @@
           questions,
           options: OPTIONS,
           answers,
-          showRestoreDialog,
+          canResume,
           showJumpModal,
           showScorePreview,
-          showMilestone,
-          milestoneText,
+          storageError,
           focusedQuestion,
           reflection1, reflection2, reflection3, reflection4,
-          savedCount,
           answeredCount,
           progressPercent,
           allAnswered,
           sortedGifts,
           topGifts,
+          equalScores,
           liveScores,
-          getAnsweredInCategory,
-          animatedScores,
-          getCategoryColor,
           expandedDef,
-          giftDefinitionsWithScores,
+          definitions: GIFT_DEFINITIONS,
           toggleDef,
-          restoreAnswers,
-          clearAndStart,
+          resumeAnswers,
           setAnswer,
           jumpTo,
-          getDotClass,
           resetAll,
           toggleDarkMode,
           isDark,

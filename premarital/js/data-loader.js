@@ -52,3 +52,29 @@ export function rewireHomeLinks() {
     a.setAttribute("href", offlineHref("home"));
   });
 }
+
+// 离线版的参数在哈希路由中，网页版使用查询参数。
+export function viewParams() {
+  return new URLSearchParams(isOfflinePack() ? location.hash.split("?")[1] : location.search);
+}
+
+export function setViewParam(key, value) {
+  const params = viewParams();
+  params.set(key, value);
+  const url = new URL(location.href);
+  if (isOfflinePack()) url.hash = location.hash.split("?")[0] + "?" + params;
+  else url.search = params;
+  history.replaceState(history.state, "", url);
+}
+
+export function escapeAnswer(value) {
+  const el = document.createElement("span");
+  el.textContent = value;
+  return el.innerHTML;
+}
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-import]");
+  if (!button) return;
+  button.closest(".wrap").querySelector("#" + button.dataset.import).click();
+});

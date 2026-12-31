@@ -10,7 +10,7 @@ import {
   setPersonName,
 } from "./storage.js";
 import { exportOneForm } from "./form-logic.js";
-import { loadForm, offlineHref, rewireHomeLinks, isOfflinePack } from "./data-loader.js";
+import { viewParams, setViewParam, escapeAnswer, loadForm, offlineHref, rewireHomeLinks, isOfflinePack } from "./data-loader.js";
 
 function pageRoot() {
   if (typeof isOfflinePack === "function" && isOfflinePack()) {
@@ -41,16 +41,14 @@ function tagLabel(kind) {
 }
 
 function formId() {
-  let search = location.search;
-  if (location.hash.includes("?")) search = "?" + location.hash.split("?")[1];
-  return new URLSearchParams(search.startsWith("?") ? search.slice(1) : search).get("form") || "assessment";
+  return viewParams().get("form") || "assessment";
 }
 
 async function loadCatalogForm(id) {
   return loadForm(id);
 }
 
-function labelValue(it, v, bank) {
+function labelValue(it, v) {
   if (v == null) return "—";
   if (it.type === "choice" && it.options) {
     const o = it.options.find((x) => x.value === v);
@@ -66,11 +64,14 @@ async function main() {
   try {
     ({ meta, bank } = await loadCatalogForm(fid));
   } catch (e) {
-    showError("题库加载失败：" + (e.message || e));
+    showError("问卷加载失败，请返回全部表单重试。");
+    $("link-fill-a").hidden = true;
+    $("link-fill-b").hidden = true;
+    pageRoot().querySelectorAll(".card").forEach(card => { card.hidden = true; });
     return;
   }
 
-  $("page-title").textContent = `对照 · ${meta.title}`;
+  $("page-title").textContent = `${meta.title}对照`;
   {
     const nm = loadState(fid).people;
     $("link-fill-a").textContent = `填 ${nm.a.displayName || "丈夫"}`;
@@ -114,8 +115,8 @@ async function main() {
   });
 
   const state = loadState(fid);
-  const nameA = state.people.a.displayName || "丈夫";
-  const nameB = state.people.b.displayName || "妻子";
+  const nameA = escapeAnswer(state.people.a.displayName || "丈夫");
+  const nameB = escapeAnswer(state.people.b.displayName || "妻子");
 
   const scoreItems = [];
   const openItems = [];
@@ -153,20 +154,17 @@ async function main() {
       <span class="pill match">一致 ${stats.match}</span>
       <span class="pill near">差1 ${stats.near}</span>
       <span class="pill far">差≥2 ${stats.far}</span>
-      <span class="pill missing">未答 ${stats.missing}</span>
+      <span class="pill missing">单方已答 ${stats.missing}</span>
     `;
-    if (!scoreItems.some((it) => !isMissing(it))) {
-      $("filters").hidden = true;
-      $("list").innerHTML =
-        '<p class="muted">此表单无可数值对照题，请看下方开放题并排。</p>';
-    }
+    $("summary").hidden = !pairs.length;
+    $("filters").hidden = !pairs.length;
   };
 
   const currentFilter = () =>
     pageRoot().querySelector('input[name="filter"]:checked')?.value || "diff_only";
 
   const renderList = () => {
-    if (!scoreItems.length) return;
+    if (!pairs.length) return;
     const filter = currentFilter();
     const list = $("list");
     list.innerHTML = "";
@@ -183,17 +181,17 @@ async function main() {
       const row = document.createElement("div");
       row.className = "compare-row";
       row.innerHTML = `
-        <div class="prompt">${it.prompt}<div class="muted">${it.chapter}</div></div>
-        <div>${nameA}：<strong>${labelValue(it, a, bank)}</strong></div>
-        <div>${nameB}：<strong>${labelValue(it, b, bank)}</strong></div>
-        <div><span class="tag ${kind}">${tagLabel(kind)}</span></div>
+        <div class="prompt">${escapeAnswer(it.prompt)}<div class="muted">${escapeAnswer(it.chapter)}</div></div>
+        <div class="value-a">${nameA}：<strong>${escapeAnswer(labelValue(it, a))}</strong></div>
+        <div class="value-b">${nameB}：<strong>${escapeAnswer(labelValue(it, b))}</strong></div>
+        <div class="tag-cell"><span class="tag ${kind}">${tagLabel(kind)}</span></div>
       `;
       list.appendChild(row);
     }
     if (!shown) {
       const empty = document.createElement("p");
       empty.className = "muted";
-      empty.textContent = "当前过滤下没有题目。可切换过滤或先去填写。";
+      empty.textContent = "没有符合条件的题目，请调整筛选。";
       list.appendChild(empty);
     }
   };
@@ -212,46 +210,60 @@ async function main() {
       const card = document.createElement("div");
       card.className = "item";
       card.innerHTML = `
-        <div class="prompt">${it.prompt}</div>
-        <div class="muted" style="margin-bottom:6px">${it.chapter}</div>
+        <div class="prompt">${escapeAnswer(it.prompt)}</div>
+        <div class="muted">${escapeAnswer(it.chapter)}</div>
         <div class="open-grid">
-          <div><div class="muted">${nameA}</div><div class="open-box">${hasA ? a : "（未填）"}</div></div>
-          <div><div class="muted">${nameB}</div><div class="open-box">${hasB ? b : "（未填）"}</div></div>
+          <div><div class="muted">${nameA}</div><div class="open-box">${hasA ? escapeAnswer(a) : "（未填）"}</div></div>
+          <div><div class="muted">${nameB}</div><div class="open-box">${hasB ? escapeAnswer(b) : "（未填）"}</div></div>
         </div>
       `;
       box.appendChild(card);
     }
-    if (!shown) {
-      box.innerHTML = `<p class="muted">双方开放题都未填写。</p>`;
-    }
+    $("open-section").hidden = !shown;
+    $("print-include-open").closest("label").hidden = !shown;
   };
 
   const missingCount = () => openItems.filter((it) => isMissing(it)).length;
   const renderGaps = () => {
     const box = $("gap-list");
     const gaps = openItems.filter((it) => isMissing(it));
-    $("gap-count").textContent = gaps.length
-      ? `${gaps.length} 题双方都没答`
-      : "开放题都有人答了";
+    $("gap-section").hidden = !gaps.length;
+    $("print-include-gaps").closest("label").hidden = !gaps.length;
+    $("gap-count").textContent = `${gaps.length} 题`;
     box.innerHTML = gaps
       .map(
         (it) =>
-          `<div class="item"><div class="prompt">${it.prompt}</div><div class="muted">${it.chapter} · 双方未答</div></div>`
+          `<div class="item"><div class="prompt">${escapeAnswer(it.prompt)}</div><div class="muted">${escapeAnswer(it.chapter)}</div></div>`
       )
       .join("");
+    const more = $("show-gaps");
+    more.hidden = gaps.length <= 3;
+    if (more.hidden) return;
+    more.textContent = `查看其余 ${gaps.length - 3} 题`;
+    more.addEventListener("click", () => {
+      box.classList.remove("collapsed");
+      more.hidden = true;
+      const firstNew = box.children[3];
+      firstNew.tabIndex = -1;
+      firstNew.focus();
+    });
   };
 
   pageRoot().querySelectorAll('input[name="filter"]').forEach((el) => {
-    el.addEventListener("change", renderList);
+    if (el.value === viewParams().get("filter")) el.checked = true;
+    el.addEventListener("change", () => {
+      setViewParam("filter", currentFilter());
+      renderList();
+    });
   });
 
   const filterLabel = () => {
     const v = currentFilter();
     return {
-      all_answered: "全部已填（含未答一侧）",
-      diff_only: "仅差异（双方已答）",
-      far_only: "仅红（差≥2）",
-      missing_only: "仅未齐（单侧未答）",
+      all_answered: "全部已答",
+      diff_only: "有差异",
+      far_only: "相差至少 2 分",
+      missing_only: "仅一方已答",
     }[v] || v;
   };
 
@@ -264,7 +276,7 @@ async function main() {
     metaEl.hidden = false;
     metaEl.innerHTML = `
       <h1 class="print-title">婚前辅导对照报告</h1>
-      <p><strong>表单：</strong>${meta.title}</p>
+      <p><strong>表单：</strong>${escapeAnswer(meta.title)}</p>
       <p><strong>双方：</strong>${nameA} / ${nameB}</p>
       <p><strong>筛选：</strong>${filterLabel()} · 一致 ${stats.match} · 差1 ${stats.near} · 差≥2 ${stats.far} · 未齐 ${stats.missing}</p>
       <p><strong>开放题：</strong>${openItems.length - missingCount()} 题已答 · ${missingCount()} 题双方未答</p>
@@ -288,6 +300,10 @@ async function main() {
   renderList();
   renderOpen();
   renderGaps();
+  $("print-hint").hidden = !pairs.length;
+  if ($("open-section").hidden && !pairs.length) {
+    $("list").textContent = "请先选择上方的填写入口，填写后即可对照。";
+  }
 }
 
 main();

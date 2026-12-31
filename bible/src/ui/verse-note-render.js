@@ -61,9 +61,9 @@ export function renderVerseNote({ container, onPick }) {
         <div class="verse-note-modal-content">
             <div class="verse-note-status" id="verseNoteStatus"></div>
 
-            <div class="verse-note-tabs" role="tablist">
-                <button class="verse-note-tab active" data-tab="browse" role="tab">按卷查找</button>
-                <button class="verse-note-tab" data-tab="search" role="tab">关键词搜索</button>
+            <div class="verse-note-tabs" role="group" aria-label="查找方式">
+                <button class="verse-note-tab active" data-tab="browse">按卷查找</button>
+                <button class="verse-note-tab" data-tab="search">关键词搜索</button>
             </div>
 
             <div class="verse-note-pane" data-pane="browse">
@@ -83,8 +83,8 @@ export function renderVerseNote({ container, onPick }) {
 
             <div class="verse-note-pane" data-pane="search" style="display: none;">
                 <div class="verse-note-search-row">
-                    <input type="search" id="vnKeyword" placeholder="输入经文中的词句，如「凡事都可行」" autocomplete="off">
-                    <select id="vnScope" title="限定书卷范围"></select>
+                    <input type="search" id="vnKeyword" aria-label="经文关键词" placeholder="输入经文中的词句，如「凡事都可行」" autocomplete="off">
+                    <select id="vnScope" aria-label="书卷范围" title="限定书卷范围"></select>
                     <button class="btn" id="vnSearchBtn">搜索</button>
                 </div>
                 <div class="verse-note-results" id="vnResults"></div>
@@ -118,7 +118,9 @@ export function renderVerseNote({ container, onPick }) {
             return true;
         } catch (error) {
             console.error('经文库加载失败:', error);
-            statusEl.textContent = '经文库加载失败，请检查网络后重试。';
+            statusEl.textContent = location.protocol === 'file:'
+                ? '请打开网页版查找经文。'
+                : '经文加载失败，请检查网络后重试。';
             statusEl.style.display = 'block';
             return false;
         }
@@ -169,7 +171,7 @@ export function renderVerseNote({ container, onPick }) {
         previewEl.innerHTML = `
             <div class="vn-text">${escapeHtml(text)}</div>
             <div class="vn-ref">—— ${escapeHtml(ref)}</div>
-            <button class="btn" id="vnPickBrowse">✍️ 记下这节，写下感受</button>
+            <button class="btn" id="vnPickBrowse">写下感受</button>
         `;
         previewEl.querySelector('#vnPickBrowse').addEventListener('click', () => {
             onPick({ book, chapter, verse, text, reference: ref });
@@ -209,7 +211,7 @@ export function renderVerseNote({ container, onPick }) {
                 const chapter = Number(btn.dataset.chapter);
                 const verse = Number(btn.dataset.verse);
                 const text = await getVerse(book, chapter, verse);
-                if (!text) return;
+                if (!text || !btn.closest('.modal.active')) return;
                 onPick({ book, chapter, verse, text, reference: `${book} ${chapter}:${verse}` });
             });
         });
@@ -266,14 +268,23 @@ export function renderVerseNote({ container, onPick }) {
         }
     }
 
-    // ---- 标签切换 ----
-    container.querySelectorAll('.verse-note-tab').forEach((tab) => {
+    function setTab(value) {
+        container.querySelectorAll('.verse-note-tab').forEach(tab => {
+            const active = tab.dataset.tab === value;
+            tab.classList.toggle('active', active);
+            tab.setAttribute('aria-pressed', String(active));
+        });
+        container.querySelectorAll('.verse-note-pane').forEach(pane => {
+            pane.style.display = pane.dataset.pane === value ? '' : 'none';
+        });
+    }
+    const url = new URL(location.href);
+    setTab(url.searchParams.get('lookup') === 'search' ? 'search' : 'browse');
+    container.querySelectorAll('.verse-note-tab').forEach(tab => {
         tab.addEventListener('click', () => {
-            container.querySelectorAll('.verse-note-tab').forEach((t) => t.classList.remove('active'));
-            tab.classList.add('active');
-            container.querySelectorAll('.verse-note-pane').forEach((pane) => {
-                pane.style.display = pane.dataset.pane === tab.dataset.tab ? '' : 'none';
-            });
+            setTab(tab.dataset.tab);
+            url.searchParams.set('lookup', tab.dataset.tab);
+            if (location.protocol !== 'file:') window.history.replaceState(window.history.state, '', url);
             ensureLoaded();
         });
     });

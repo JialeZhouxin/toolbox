@@ -7,8 +7,8 @@
 
 纯静态单文件应用，无构建步骤、无依赖、无框架。
 
-- `index.html`：**全部** HTML + CSS + JS 都在这里；25 个模型的数据写在
-  `MODELS` 数组里，三种用法（用一下 / 讲一遍 / 猜模型）共用同一份数据
+- `index.html`：**全部** HTML + CSS + JS 都在这里（主题切换与 `?mode=` 状态复用 `../shared/deck.js`）；25 个模型的数据写在
+  `MODELS` 数组里，三种用法（用一下 / 讲经历 / 猜模型）共用同一份数据
 - `sw.js`：离线缓存；`CACHE` 由脚本按内容算出，勿手改
 - `manifest.webmanifest` / `icons/`：PWA 安装信息
 - `../shared/theme.css`：基础色板变量
@@ -30,7 +30,7 @@ python ../scripts/bump_sw_cache.py --check mental-models/sw.js mental-models  # 
 
 ## 主题
 
-- 首屏防闪的内联脚本只设 `data-theme`
+- 首屏防闪的内联脚本只设 `data-theme`；切换由 `../shared/deck.js` 的 `setupDeckTheme` 负责
 - 本工具键 `mental-models-theme`，同时写共享键 `toolbox-theme`
 - **共享键只允许 `dark` / `light`**，写别的值会让其它工具的深色模式静默失效
 

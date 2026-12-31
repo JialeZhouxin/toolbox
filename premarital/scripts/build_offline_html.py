@@ -101,7 +101,8 @@ def page_bodies() -> dict[str, str]:
         )
         # 首页的 nav 只剩空壳（“全部表单”本身是自链，已删），一并去掉
         inner = re.sub(r"\s*<nav>\s*</nav>", "", inner)
-        return inner.strip()
+        inner = re.sub(r'\s*<a [^>]*href="premarital-counseling-offline.html"[^>]*>.*?</a>', "", inner)
+        return inner.replace("备份与离线版", "导入与导出").strip()
 
     return {
         "home": body_inner("index.html"),
@@ -175,6 +176,7 @@ async function route() {
   }
   // reset DOM so re-entering a page does not stack listeners
   views[name].innerHTML = templates[name];
+  applyTheme(currentTheme());
   try {
     if (name === "home") await bootHome();
     else if (name === "fill") await bootFill();
@@ -198,24 +200,13 @@ else route();
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#2f5d50" />
+  <meta name="theme-color" content="#a86428" />
   <title>婚前辅导表单（离线包）</title>
   <style>
 {css()}
-  .offline-banner {{
-    background: #e8f0ff; border: 1px solid #b7c9ef; color: #1e2f5c;
-    padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 14px;
-  }}
-  [hidden] {{ display: none !important; }}
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="offline-banner">
-      离线单文件包：可直接双击打开，无需联网。数据仍只保存在本机浏览器。
-      分享本 HTML 文件即可给朋友使用；双方答案请用「导出 JSON」互传。
-    </div>
-  </div>
   <div id="view-home">{bodies["home"]}</div>
   <div id="view-fill" hidden>{bodies["fill"]}</div>
   <div id="view-compare" hidden>{bodies["compare"]}</div>

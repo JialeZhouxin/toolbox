@@ -14926,7 +14926,7 @@ function hasEditorialNotes(text) {
 
 const SRC = './vendor/html2canvas.min.js';
 
-let loadingPromise = null;
+let canvasLoadingPromise = null;
 
 /**
  * 取得 html2canvas 构造函数
@@ -14934,9 +14934,9 @@ let loadingPromise = null;
  */
 function loadHtml2canvas() {
     if (window.html2canvas) return Promise.resolve(window.html2canvas);
-    if (loadingPromise) return loadingPromise;
+    if (canvasLoadingPromise) return canvasLoadingPromise;
 
-    loadingPromise = new Promise((resolve, reject) => {
+    canvasLoadingPromise = new Promise((resolve, reject) => {
         // 相对 index.html 解析，src/ 下的模块不能直接拼相对路径
         const script = document.createElement('script');
         script.src = new URL(SRC, document.baseURI).href;
@@ -14946,13 +14946,13 @@ function loadHtml2canvas() {
             else reject(new Error('html2canvas 未就绪'));
         };
         script.onerror = () => {
-            loadingPromise = null;
+            canvasLoadingPromise = null;
             reject(new Error('html2canvas 加载失败'));
         };
         document.head.appendChild(script);
     });
 
-    return loadingPromise;
+    return canvasLoadingPromise;
 }
 
 // ==================== src/core/history-export.js ====================
@@ -15129,7 +15129,7 @@ async function generateHistoryAlbumImage(history, categoryNames) {
         // 检测是否在 file:// 协议下运行
         const isFileProtocol = window.location.protocol === 'file:';
         if (isFileProtocol) {
-            throw new Error('请使用 HTTP 服务器访问以生成图片');
+            throw new Error('请打开网页版生成图片。');
         }
 
         // 使用 html2canvas 生成图片（首次导出时按需加载，不占首屏）
@@ -15236,10 +15236,9 @@ function createElement(tag, className, text) {
 
 function renderCard({ currentCard, categoryNames, elements }) {
     const {
-        emptyState,
+        cardContainer,
         cardContent,
         cardCategory,
-        cardLevel,
         cardQuestion,
         saveBtn,
         contextBtn,
@@ -15247,7 +15246,7 @@ function renderCard({ currentCard, categoryNames, elements }) {
     } = elements;
 
     if (!currentCard) {
-        emptyState.style.display = 'block';
+        cardContainer.hidden = true;
         cardContent.style.display = 'none';
         saveBtn.style.display = 'none';
         if (contextBtn) contextBtn.style.display = 'none';
@@ -15255,14 +15254,10 @@ function renderCard({ currentCard, categoryNames, elements }) {
         return;
     }
 
-    emptyState.style.display = 'none';
+    cardContainer.hidden = false;
     cardContent.style.display = 'block';
     const themeId = getCardThemeId(currentCard);
     cardCategory.textContent = categoryNames[themeId] || currentCard.category || '';
-
-    // 副标题显示经文出处
-    cardLevel.textContent = currentCard.reference || '';
-    cardLevel.className = 'card-level verse-reference-label';
 
     // 正文显示经文原文；〔…〕编者注只在显示层剥离，数据源不动
     cardQuestion.innerHTML = `
@@ -15286,18 +15281,19 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
-function renderHistory({ history, categoryNames, historyList, onEdit, onDelete }) {
+function renderHistory(options) {
+    const { history, categoryNames, historyList, onEdit, onDelete, limit = 10 } = options;
     historyList.replaceChildren();
 
     if (!history.length) {
         const empty = createElement('div', 'empty-state');
-        empty.appendChild(createElement('p', '', '暂无灵修记录'));
+        empty.appendChild(createElement('p', '', options.filtered ? '没有符合条件的记录，请调整筛选。' : '写下感受后，记录会保存在此设备上。'));
         historyList.appendChild(empty);
         return;
     }
 
     const fragment = document.createDocumentFragment();
-    history.forEach((item) => {
+    history.slice(0, limit).forEach((item) => {
         const wrapper = createElement('div', 'history-item');
         wrapper.dataset.id = item.id;
 
@@ -15308,13 +15304,13 @@ function renderHistory({ history, categoryNames, historyList, onEdit, onDelete }
         // 操作按钮组
         const actions = createElement('div', 'history-item-actions');
         
-        const editBtn = createElement('button', 'history-action-btn edit-btn', '✏️');
-        editBtn.title = '编辑';
+        const editBtn = createElement('button', 'history-action-btn edit-btn', '编辑');
+        editBtn.setAttribute('aria-label', '编辑这条记录');
         editBtn.dataset.action = 'edit';
         editBtn.dataset.id = item.id;
         
-        const deleteBtn = createElement('button', 'history-action-btn delete-btn', '🗑️');
-        deleteBtn.title = '删除';
+        const deleteBtn = createElement('button', 'history-action-btn delete-btn', '删除');
+        deleteBtn.setAttribute('aria-label', '删除这条记录');
         deleteBtn.dataset.action = 'delete';
         deleteBtn.dataset.id = item.id;
         
@@ -15325,16 +15321,15 @@ function renderHistory({ history, categoryNames, historyList, onEdit, onDelete }
 
         // 主题标签 + 来源 + 经文出处（容忍旧数据里缺失 card 的记录）
         const card = item.card || {};
-        const SOURCE_LABELS = { draw: '抽卡', daily: '每日', note: '手记' };
+        const SOURCE_LABELS = { draw: '抽取金句', daily: '今日经文', note: '手记' };
         const source = item.source || 'draw';
         const tagsRow = createElement('div', 'history-item-tags');
-        const sourceTag = createElement('span', `source-tag source-${source}`, SOURCE_LABELS[source] || source);
+        const sourceTag = createElement('span', 'source-tag', SOURCE_LABELS[source] || source);
         tagsRow.appendChild(sourceTag);
         if (card.category && card.category !== 'note') {
-            // CSS 类名与显示名都按主题 id 取，不能拿中文 category 拼类名
             const themeId = getCardThemeId(card);
             const categoryName = categoryNames[themeId] || card.category;
-            const categoryTag = createElement('span', `category-tag category-${themeId || 'unknown'}`, categoryName);
+            const categoryTag = createElement('span', 'category-tag', categoryName);
             tagsRow.appendChild(categoryTag);
         }
 
@@ -15351,11 +15346,6 @@ function renderHistory({ history, categoryNames, historyList, onEdit, onDelete }
         }
         wrapper.appendChild(createElement('div', 'answer', item.answer));
         
-        // 如果有更新时间，显示
-        if (item.updatedAt) {
-            wrapper.appendChild(createElement('div', 'updated-at', `编辑于 ${item.updatedAt}`));
-        }
-
         // 绑定事件
         if (onEdit) {
             editBtn.addEventListener('click', () => onEdit(item));
@@ -15367,6 +15357,16 @@ function renderHistory({ history, categoryNames, historyList, onEdit, onDelete }
         fragment.appendChild(wrapper);
     });
 
+    if (history.length > limit) {
+        const more = createElement('button', 'btn btn-secondary', '查看更多记录');
+        more.addEventListener('click', () => {
+            renderHistory({ ...options, limit: limit + 10 });
+            const firstNew = historyList.children[limit];
+            firstNew.tabIndex = -1;
+            firstNew.focus({ preventScroll: true });
+        });
+        fragment.appendChild(more);
+    }
     historyList.appendChild(fragment);
 }
 
@@ -15384,9 +15384,10 @@ function renderHistoryFilters({ container, categoryNames, onFilterChange }) {
     
     // 日期筛选
     const dateFilterGroup = createElement('div', 'filter-group');
-    dateFilterGroup.appendChild(createElement('label', '', '时间：'));
+    dateFilterGroup.appendChild(createElement('label', '', '时间')).htmlFor = 'history-date';
     
     const dateSelect = createElement('select', 'filter-select');
+    dateSelect.id = 'history-date';
     dateSelect.dataset.filterType = 'date';
     const dateOptions = [
         { value: 'all', label: '全部时间' },
@@ -15406,9 +15407,10 @@ function renderHistoryFilters({ container, categoryNames, onFilterChange }) {
     
     // 主题筛选
     const categoryFilterGroup = createElement('div', 'filter-group');
-    categoryFilterGroup.appendChild(createElement('label', '', '主题：'));
+    categoryFilterGroup.appendChild(createElement('label', '', '主题')).htmlFor = 'history-category';
     
     const categorySelect = createElement('select', 'filter-select');
+    categorySelect.id = 'history-category';
     categorySelect.dataset.filterType = 'category';
     const categoryOptions = [
         { value: 'all', label: '全部主题' },
@@ -15426,9 +15428,10 @@ function renderHistoryFilters({ container, categoryNames, onFilterChange }) {
 
     // 来源筛选
     const sourceFilterGroup = createElement('div', 'filter-group');
-    sourceFilterGroup.appendChild(createElement('label', '', '来源：'));
+    sourceFilterGroup.appendChild(createElement('label', '', '来源')).htmlFor = 'history-source';
 
     const sourceSelect = createElement('select', 'filter-select');
+    sourceSelect.id = 'history-source';
     sourceSelect.dataset.filterType = 'source';
     [
         { value: 'all', label: '全部来源' },
@@ -15459,109 +15462,51 @@ function renderHistoryFilters({ container, categoryNames, onFilterChange }) {
     container.appendChild(wrapper);
 }
 
-/**
- * 渲染导出控件
- * @param {Object} params - 参数对象
- * @param {HTMLElement} params.container - 容器元素
- * @param {Function} params.onExportJSON - 导出JSON回调
- * @param {Function} params.onImportJSON - 导入JSON回调
- * @param {Function} params.onExportImage - 导出图片回调
- * @param {Function} params.onExportAlbum - 导出纪念册回调
- * @param {Function} params.onShowStats - 显示统计回调
- * @param {Function} params.onShowReport - 显示报告回调
- */
-function renderExportControls({ container, onExportJSON, onImportJSON, onExportImage, onExportAlbum, onShowStats, onShowReport }) {
-    container.replaceChildren();
-
+function renderExportControls({ container, onExportJSON, onImportJSON, onExportImage }) {
     const wrapper = createElement('div', 'export-controls');
-
-    const exportBtn = createElement('button', 'btn btn-secondary export-btn', '📤 导出/导入');
-    exportBtn.title = '导出或导入历史记录';
-
+    const toggle = createElement('button', 'filter-btn', '导入与导出');
     const dropdown = createElement('div', 'export-dropdown');
-    dropdown.style.display = 'none';
-
-    const jsonOption = createElement('div', 'export-option', '📄 导出为 JSON');
-    jsonOption.dataset.exportType = 'json';
-
-    const importOption = createElement('div', 'export-option export-option-import', '📥 导入 JSON');
-    importOption.dataset.exportType = 'import';
-    importOption.title = '从导出的 JSON 文件恢复或合并记录';
-    
-    const imageOption = createElement('div', 'export-option', '🖼️ 导出为图片');
-    imageOption.dataset.exportType = 'image';
-    
-    const albumOption = createElement('div', 'export-option', '📖 生成纪念册');
-    albumOption.dataset.exportType = 'album';
-    
-    const statsOption = createElement('div', 'export-option', '📊 数据统计');
-    statsOption.dataset.exportType = 'stats';
-    
-    const reportOption = createElement('div', 'export-option', '📋 我的报告');
-    reportOption.dataset.exportType = 'report';
-    
-    dropdown.appendChild(jsonOption);
-    dropdown.appendChild(importOption);
-    dropdown.appendChild(imageOption);
-    dropdown.appendChild(albumOption);
-    dropdown.appendChild(statsOption);
-    dropdown.appendChild(reportOption);
-    
-    wrapper.appendChild(exportBtn);
-    wrapper.appendChild(dropdown);
-    
-    // 切换下拉菜单显示
-    exportBtn.addEventListener('click', () => {
-        const isVisible = dropdown.style.display !== 'none';
-        dropdown.style.display = isVisible ? 'none' : 'block';
-    });
-    
-    // 点击外部关闭下拉菜单
-    document.addEventListener('click', (e) => {
-        if (!wrapper.contains(e.target)) {
-            dropdown.style.display = 'none';
+    function setOpen(open) {
+        toggle.setAttribute('aria-expanded', String(open));
+        dropdown.hidden = !open;
+    }
+    setOpen(false);
+    for (const [type, label, action] of [
+        ['import', '导入记录', onImportJSON],
+        ['json', '导出记录', onExportJSON],
+        ['image', '导出纪念册图片', onExportImage]
+    ]) {
+        const option = createElement('button', 'export-option', label);
+        option.dataset.exportType = type;
+        option.addEventListener('click', async () => {
+            setOpen(false);
+            toggle.focus();
+            option.disabled = true;
+            try {
+                await action();
+            } finally {
+                option.disabled = false;
+            }
+        });
+        dropdown.appendChild(option);
+    }
+    toggle.addEventListener('click', () => setOpen(dropdown.hidden));
+    wrapper.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            setOpen(false);
+            toggle.focus();
         }
     });
-    
-    // 绑定导出事件
-    if (onExportJSON) {
-        jsonOption.addEventListener('click', () => {
-            onExportJSON();
-            dropdown.style.display = 'none';
-        });
-    }
-    if (onImportJSON) {
-        importOption.addEventListener('click', () => {
-            onImportJSON();
-            dropdown.style.display = 'none';
-        });
-    }
-    if (onExportImage) {
-        imageOption.addEventListener('click', () => {
-            onExportImage();
-            dropdown.style.display = 'none';
-        });
-    }
-    if (onExportAlbum) {
-        albumOption.addEventListener('click', () => {
-            onExportAlbum();
-            dropdown.style.display = 'none';
-        });
-    }
-    if (onShowStats) {
-        statsOption.addEventListener('click', () => {
-            onShowStats();
-            dropdown.style.display = 'none';
-        });
-    }
-    if (onShowReport) {
-        reportOption.addEventListener('click', () => {
-            onShowReport();
-            dropdown.style.display = 'none';
-        });
-    }
-    
-    container.appendChild(wrapper);
+    wrapper.addEventListener('focusout', event => {
+        if (event.relatedTarget && !wrapper.contains(event.relatedTarget)) setOpen(false);
+    });
+    document.addEventListener('click', event => {
+        if (!wrapper.contains(event.target)) setOpen(false);
+    });
+    wrapper.append(toggle, dropdown);
+    const directImport = createElement('button', 'filter-btn import-only', '导入记录');
+    directImport.addEventListener('click', onImportJSON);
+    container.replaceChildren(directImport, wrapper);
 }
 
 // ==================== src/core/stats.js ====================
@@ -15999,7 +15944,7 @@ function renderStatsOverview({ container, history }) {
         <div class="stats-overview">
             <div class="stat-card stat-card-primary">
                 <div class="stat-value">${stats.totalCount}</div>
-                <div class="stat-label">总回答数</div>
+                <div class="stat-label">记录总数</div>
             </div>
             <div class="stat-card stat-card-streak">
                 <div class="stat-value">${streakDays}</div>
@@ -16007,11 +15952,11 @@ function renderStatsOverview({ container, history }) {
             </div>
             <div class="stat-card">
                 <div class="stat-value">${stats.weekCount}</div>
-                <div class="stat-label">近7天回答</div>
+                <div class="stat-label">近 7 天记录</div>
             </div>
             <div class="stat-card">
                 <div class="stat-value">${stats.todayCount}</div>
-                <div class="stat-label">今日回答</div>
+                <div class="stat-label">今日记录</div>
             </div>
         </div>
         <div class="stats-top-category">
@@ -16061,7 +16006,9 @@ function renderPieChart({ container, data, title = '分布' }) {
             'Z'
         ].join(' ');
 
-        svgPaths += `<path d="${pathData}" fill="${item.color}" stroke="#fff" stroke-width="2" />`;
+        svgPaths += item.value === total
+            ? `<circle cx="${center}" cy="${center}" r="${radius}" fill="${item.color}" />`
+            : `<path d="${pathData}" fill="${item.color}" stroke="#fff" stroke-width="2" />`;
 
         // 图例
         const percentText = Math.round(percentage * 100);
@@ -16076,19 +16023,12 @@ function renderPieChart({ container, data, title = '分布' }) {
         currentAngle = endAngle;
     });
 
-    // 中心文字显示总数
-    const centerText = `
-        <text x="${center}" y="${center - 5}" text-anchor="middle" class="chart-center-label">总计</text>
-        <text x="${center}" y="${center + 20}" text-anchor="middle" class="chart-center-value">${total}</text>
-    `;
-
     container.innerHTML = `
         <div class="chart-container">
             <div class="chart-title">${title}</div>
             <div class="chart-content">
                 <svg viewBox="0 0 ${size} ${size}" class="pie-chart">
                     ${svgPaths}
-                    ${centerText}
                 </svg>
                 <div class="chart-legend">
                     ${legendItems}
@@ -16099,72 +16039,19 @@ function renderPieChart({ container, data, title = '分布' }) {
 }
 
 /**
- * 渲染 SVG 柱状图
- * @param {Object} params
- * @param {HTMLElement} params.container - 容器元素
- * @param {Array} params.data - 柱状图数据 [{name, value}]
- * @param {string} params.title - 图表标题
- */
-function renderBarChart({ container, data, title }) {
-    if (!data || data.length === 0) {
-        container.innerHTML = '<div class="chart-empty">暂无数据</div>';
-        return;
-    }
-
-    const maxValue = Math.max(...data.map(d => d.value), 1);
-    const chartHeight = 150;
-    const barWidth = 40;
-    const gap = 30;
-    const totalWidth = data.length * (barWidth + gap) + gap;
-
-    let bars = '';
-    let labels = '';
-
-    data.forEach((item, index) => {
-        const x = gap + index * (barWidth + gap);
-        const barHeight = (item.value / maxValue) * chartHeight;
-        const y = chartHeight - barHeight;
-
-        bars += `
-            <rect x="${x}" y="${y}" width="${barWidth}" height="${barHeight}" 
-                  class="bar-chart-rect" rx="4" />
-            <text x="${x + barWidth / 2}" y="${y - 8}" text-anchor="middle" class="bar-chart-value">${item.value}</text>
-        `;
-
-        labels += `
-            <text x="${x + barWidth / 2}" y="${chartHeight + 20}" text-anchor="middle" class="bar-chart-label">${item.name}</text>
-        `;
-    });
-
-    container.innerHTML = `
-        <div class="chart-container">
-            <div class="chart-title">${title}</div>
-            <svg viewBox="0 0 ${totalWidth} ${chartHeight + 40}" class="bar-chart">
-                ${bars}
-                ${labels}
-            </svg>
-        </div>
-    `;
-}
-
-/**
  * 渲染活跃度热力图（最近7天）
  * @param {Object} params
  * @param {HTMLElement} params.container - 容器元素
  * @param {Array} params.history - 历史记录
  */
-async function renderActivityHeatmap({ container, history }) {
+function renderActivityHeatmap({ container, history }) {
     const activity = calculateDailyActivity(history, 7);
-
-    const maxCount = Math.max(...activity.map(d => d.count), 1);
 
     let daysHtml = '';
     activity.forEach(day => {
-        const intensity = day.count === 0 ? 0 : Math.ceil((day.count / maxCount) * 4);
-        const intensityClass = `heatmap-day-intensity-${intensity}`;
         daysHtml += `
-            <div class="heatmap-day ${intensityClass} ${day.isToday ? 'heatmap-day-today' : ''}">
-                <div class="heatmap-day-count">${day.count > 0 ? day.count : ''}</div>
+            <div class="heatmap-day ${day.isToday ? 'heatmap-day-today' : ''}">
+                <div class="heatmap-day-count">${day.count}</div>
                 <div class="heatmap-day-name">${day.dayName}</div>
             </div>
         `;
@@ -16175,14 +16062,6 @@ async function renderActivityHeatmap({ container, history }) {
             <div class="chart-title">最近7天活跃度</div>
             <div class="heatmap-days">
                 ${daysHtml}
-            </div>
-            <div class="heatmap-legend">
-                <span>少</span>
-                <div class="heatmap-legend-box intensity-1"></div>
-                <div class="heatmap-legend-box intensity-2"></div>
-                <div class="heatmap-legend-box intensity-3"></div>
-                <div class="heatmap-legend-box intensity-4"></div>
-                <span>多</span>
             </div>
         </div>
     `;
@@ -16230,14 +16109,13 @@ function renderInsights({ container, insights }) {
 
     const itemsHtml = insights.map(insight => `
         <li class="insight-item">
-            <span class="insight-bullet">💡</span>
             <span class="insight-text">${insight}</span>
         </li>
     `).join('');
 
     container.innerHTML = `
         <div class="insights-container">
-            <div class="chart-title">智能洞察</div>
+            <div class="chart-title">记录摘要</div>
             <ul class="insights-list">
                 ${itemsHtml}
             </ul>
@@ -16252,13 +16130,13 @@ function renderInsights({ container, insights }) {
  * @param {Array} params.history - 历史记录
  * @param {Function} params.onExportImage - 导出图片回调
  */
-async function renderFullStatsReport({ container, history, onExportImage }) {
+function renderFullStatsReport({ container, history, onExportImage }) {
     const report = generateFullReport(history, getStreakDays());
 
     container.innerHTML = `
         <div class="stats-report" id="statsReportContent">
             <div class="stats-report-header">
-                <div class="stats-report-title">灵修报告</div>
+                <h3 id="statsModalTitle">灵修报告</h3>
                 <div class="stats-report-date">生成于 ${report.generatedAt}</div>
             </div>
             <div class="stats-report-body">
@@ -16296,7 +16174,14 @@ async function renderFullStatsReport({ container, history, onExportImage }) {
     // 绑定导出按钮
     const exportBtn = container.querySelector('#exportStatsImageBtn');
     if (exportBtn && onExportImage) {
-        exportBtn.addEventListener('click', onExportImage);
+        exportBtn.addEventListener('click', async () => {
+            exportBtn.disabled = true;
+            try {
+                await onExportImage();
+            } finally {
+                exportBtn.disabled = false;
+            }
+        });
     }
 }
 
@@ -16629,7 +16514,7 @@ function renderMiniCalendar(history, days = 7) {
         const isToday = i === 0;
         const cls = ['calendar-day', done ? 'completed' : '', isToday ? 'today' : ''].filter(Boolean).join(' ');
         html += `
-            <div class="${cls}" title="${key}">
+            <div class="${cls}" title="${key} ${done ? '已记录' : '未记录'}">
                 <span class="day-label">${WEEKDAY_NAMES[d.getDay()]}</span>
                 <span class="day-dot"></span>
             </div>
@@ -16680,29 +16565,25 @@ function renderTodayVerse({ container, verse, history = [], streak = 0, onAnswer
         <div class="daily-card-section">
             <div class="daily-card-header">
                 <div class="daily-card-title">
-                    <span class="daily-icon">📖</span>
                     <span>今日经文</span>
-                    ${streak > 0 ? `<span class="daily-streak">🔥 ${streak} 天</span>` : ''}
+                    ${streak > 0 ? `<span class="daily-streak">连续 ${streak} 天</span>` : ''}
                 </div>
-                <div class="daily-calendar-mini">
-                    ${renderMiniCalendar(history)}
-                </div>
+                ${history.length ? `<div class="daily-calendar-mini" role="group" aria-label="最近 7 天记录">${renderMiniCalendar(history)}</div>` : ''}
             </div>
             <div class="daily-card-content">
                 <div class="daily-card-display ${answered ? 'answered' : ''}">
-                    <div class="daily-card-badge">今日经文</div>
                     <div class="daily-verse-body">${escapeHtml(stripEditorialNotes(verse.text))}</div>
-                    <div class="daily-verse-ref">—— ${escapeHtml(verse.reference)}</div>
+                    <div class="daily-verse-ref">${escapeHtml(verse.reference)}</div>
                     <div class="daily-card-actions">
                         ${answered ? `
                             <div class="daily-card-status answered">
                                 <span>✓ 今天已写下感受</span>
                             </div>
                         ` : `
-                            <button class="btn" data-action="answer">✍️ 写下感受</button>
-                            <button class="btn btn-secondary" data-action="next">🔄 换一句</button>
+                            <button class="btn btn-secondary" data-action="answer">写下感受</button>
+                            <button class="btn btn-secondary" data-action="next">换一句</button>
                         `}
-                        <button class="btn btn-secondary" data-action="context">📖 查看上下文</button>
+                        <button class="btn btn-secondary" data-action="context">查看上下文</button>
                     </div>
                 </div>
             </div>
@@ -16940,9 +16821,9 @@ function renderVerseNote({ container, onPick }) {
         <div class="verse-note-modal-content">
             <div class="verse-note-status" id="verseNoteStatus"></div>
 
-            <div class="verse-note-tabs" role="tablist">
-                <button class="verse-note-tab active" data-tab="browse" role="tab">按卷查找</button>
-                <button class="verse-note-tab" data-tab="search" role="tab">关键词搜索</button>
+            <div class="verse-note-tabs" role="group" aria-label="查找方式">
+                <button class="verse-note-tab active" data-tab="browse">按卷查找</button>
+                <button class="verse-note-tab" data-tab="search">关键词搜索</button>
             </div>
 
             <div class="verse-note-pane" data-pane="browse">
@@ -16962,8 +16843,8 @@ function renderVerseNote({ container, onPick }) {
 
             <div class="verse-note-pane" data-pane="search" style="display: none;">
                 <div class="verse-note-search-row">
-                    <input type="search" id="vnKeyword" placeholder="输入经文中的词句，如「凡事都可行」" autocomplete="off">
-                    <select id="vnScope" title="限定书卷范围"></select>
+                    <input type="search" id="vnKeyword" aria-label="经文关键词" placeholder="输入经文中的词句，如「凡事都可行」" autocomplete="off">
+                    <select id="vnScope" aria-label="书卷范围" title="限定书卷范围"></select>
                     <button class="btn" id="vnSearchBtn">搜索</button>
                 </div>
                 <div class="verse-note-results" id="vnResults"></div>
@@ -16997,7 +16878,9 @@ function renderVerseNote({ container, onPick }) {
             return true;
         } catch (error) {
             console.error('经文库加载失败:', error);
-            statusEl.textContent = '经文库加载失败，请检查网络后重试。';
+            statusEl.textContent = location.protocol === 'file:'
+                ? '请打开网页版查找经文。'
+                : '经文加载失败，请检查网络后重试。';
             statusEl.style.display = 'block';
             return false;
         }
@@ -17048,7 +16931,7 @@ function renderVerseNote({ container, onPick }) {
         previewEl.innerHTML = `
             <div class="vn-text">${escapeHtml(text)}</div>
             <div class="vn-ref">—— ${escapeHtml(ref)}</div>
-            <button class="btn" id="vnPickBrowse">✍️ 记下这节，写下感受</button>
+            <button class="btn" id="vnPickBrowse">写下感受</button>
         `;
         previewEl.querySelector('#vnPickBrowse').addEventListener('click', () => {
             onPick({ book, chapter, verse, text, reference: ref });
@@ -17088,7 +16971,7 @@ function renderVerseNote({ container, onPick }) {
                 const chapter = Number(btn.dataset.chapter);
                 const verse = Number(btn.dataset.verse);
                 const text = await getVerse(book, chapter, verse);
-                if (!text) return;
+                if (!text || !btn.closest('.modal.active')) return;
                 onPick({ book, chapter, verse, text, reference: `${book} ${chapter}:${verse}` });
             });
         });
@@ -17145,14 +17028,23 @@ function renderVerseNote({ container, onPick }) {
         }
     }
 
-    // ---- 标签切换 ----
-    container.querySelectorAll('.verse-note-tab').forEach((tab) => {
+    function setTab(value) {
+        container.querySelectorAll('.verse-note-tab').forEach(tab => {
+            const active = tab.dataset.tab === value;
+            tab.classList.toggle('active', active);
+            tab.setAttribute('aria-pressed', String(active));
+        });
+        container.querySelectorAll('.verse-note-pane').forEach(pane => {
+            pane.style.display = pane.dataset.pane === value ? '' : 'none';
+        });
+    }
+    const url = new URL(location.href);
+    setTab(url.searchParams.get('lookup') === 'search' ? 'search' : 'browse');
+    container.querySelectorAll('.verse-note-tab').forEach(tab => {
         tab.addEventListener('click', () => {
-            container.querySelectorAll('.verse-note-tab').forEach((t) => t.classList.remove('active'));
-            tab.classList.add('active');
-            container.querySelectorAll('.verse-note-pane').forEach((pane) => {
-                pane.style.display = pane.dataset.pane === tab.dataset.tab ? '' : 'none';
-            });
+            setTab(tab.dataset.tab);
+            url.searchParams.set('lookup', tab.dataset.tab);
+            if (location.protocol !== 'file:') window.history.replaceState(window.history.state, '', url);
             ensureLoaded();
         });
     });
@@ -17827,6 +17719,7 @@ const state = {
     },
     editingItem: null,
     pendingSource: null,
+    pendingCard: null,
     // 最近一次可撤销操作（删除单条 / 清空），同一时间只保留一个
     pendingUndo: null,
     todayCard: null,
@@ -17850,18 +17743,11 @@ const THEME_KEY = STORAGE_KEYS.theme;
 /** 全工具共用的主题键。取值只允许 'dark' / 'light'，见 getStoredTheme。 */
 const SHARED_THEME_KEY = 'toolbox-theme';
 const THEME_CHOICES = ['forest', 'warm', 'dark'];
-const THEME_LABELS = {
-    forest: '\u6d45\u7eff\u68ee\u6797',
-    warm: '\u6696\u7eb8\u6cbb\u6108',
-    dark: '\u591c\u95f4\u62a4\u773c'
-};
 
 const elements = {
     cardContainer: document.getElementById('cardContainer'),
-    emptyState: document.getElementById('emptyState'),
     cardContent: document.getElementById('cardContent'),
     cardCategory: document.getElementById('cardCategory'),
-    cardLevel: document.getElementById('cardLevel'),
     cardQuestion: document.getElementById('cardQuestion'),
     drawBtn: document.getElementById('drawBtn'),
     saveBtn: document.getElementById('saveBtn'),
@@ -17930,6 +17816,7 @@ const elements = {
 
 // 当前生成的图片数据
 let currentGeneratedImage = null;
+let shareRequestId = 0;
 
 // 主题名称以 cards.js 的 categories 为唯一真源（不再从 HTML 按钮文案反推）
 const categoryNames = Object.fromEntries(categories.map((c) => [c.id, c.name]));
@@ -17975,7 +17862,14 @@ function getFilteredHistory() {
 
 function refreshHistoryView() {
     const filteredHistory = getFilteredHistory();
+    const empty = state.history.length === 0;
+    elements.historyFiltersContainer.hidden = empty;
+    elements.clearHistoryBtn.hidden = empty;
+    elements.statsBtn.hidden = empty;
+    elements.historyExportContainer.querySelector('.export-controls').hidden = !filteredHistory.length;
+    elements.historyExportContainer.querySelector('.import-only').hidden = !!filteredHistory.length;
     renderHistory({
+        filtered: !empty,
         history: filteredHistory,
         categoryNames,
         historyList: elements.historyList,
@@ -17986,6 +17880,7 @@ function refreshHistoryView() {
 
 function handleHistoryFilterChange(filters) {
     state.historyFilters = { ...state.historyFilters, ...filters };
+    syncFilters();
     refreshHistoryView();
 }
 
@@ -17996,7 +17891,7 @@ function openEditModal(item) {
         ? `${card.reference}　${stripEditorialNotes(card.text)}`
         : (card.question || '');
     elements.editAnswerInput.value = item.answer;
-    elements.editModal.classList.add('active');
+    showDialog(elements.editModal);
     elements.editAnswerInput.focus();
 
     // 渲染语音输入按钮
@@ -18006,7 +17901,7 @@ function openEditModal(item) {
 function closeEditModal() {
     // 停止语音输入
     stopVoiceInput();
-    elements.editModal.classList.remove('active');
+    hideDialog(elements.editModal);
     state.editingItem = null;
 }
 
@@ -18015,7 +17910,7 @@ function saveEditedAnswer() {
     
     const newAnswer = elements.editAnswerInput.value.trim();
     if (!newAnswer) {
-        showToast('回答内容不能为空', 'error');
+        showToast('请填写感受', 'error');
         return;
     }
     
@@ -18028,11 +17923,11 @@ function saveEditedAnswer() {
     state.history = newHistory;
     refreshHistoryView();
     closeEditModal();
-    showToast('回答已更新', 'success');
+    showToast('感受已更新', 'success');
 }
 
 async function handleDeleteHistoryItem(item) {
-    const confirmed = await showConfirm('确定要删除这条历史记录吗？删除后可在提示条中撤销。');
+    const confirmed = await showConfirm('删除这条灵修记录？', '删除记录');
     if (!confirmed) return;
 
     const index = state.history.findIndex((entry) => entry.id === item.id);
@@ -18078,7 +17973,7 @@ function handleExportJSON() {
 
     const jsonString = exportToJSON(filteredHistory);
     downloadJSON(jsonString);
-    showToast('JSON文件已下载', 'success');
+    showToast('已导出灵修记录', 'success');
 }
 
 /**
@@ -18141,7 +18036,7 @@ async function handleImportFileChange(event) {
     try {
         parsed = parseHistoryJSON(text);
     } catch (error) {
-        showToast(error.message || 'JSON 文件解析失败', 'error');
+        showToast('无法读取记录，请选择从圣经金句导出的文件。', 'error');
         return;
     }
 
@@ -18185,17 +18080,6 @@ async function handleExportImage() {
     }
 }
 
-async function handleExportAlbum() {
-    const filteredHistory = getFilteredHistory();
-    if (!filteredHistory.length) {
-        showToast('没有可导出的记录', 'error');
-        return;
-    }
-    
-    // 纪念册功能与导出图片相同
-    await handleExportImage();
-}
-
 function getStoredTheme() {
     const value = localStorage.getItem(THEME_KEY);
     if (THEME_CHOICES.includes(value)) return value;
@@ -18223,6 +18107,7 @@ function setTheme(theme) {
     if (!THEME_CHOICES.includes(theme)) return;
     try {
         localStorage.setItem(THEME_KEY, theme);
+        if (theme !== 'dark') localStorage.setItem('bibleLightTheme', theme);
         // 全工具共用的主题键，供根聚合首页跟随本工具的主题选择。
         // 只写 dark / light：别的工具读不出 forest / warm，写了会把它们
         // 悄悄打回浅色（见 toolbox/index.html 的读取逻辑）。
@@ -18231,17 +18116,11 @@ function setTheme(theme) {
         /* 隐私模式下存不下，主题本次仍然生效 */
     }
     applyTheme(theme);
-    showToast(`\u5df2\u5207\u6362\u5230${THEME_LABELS[theme]}\u98ce\u683c\u3002`, 'success');
 }
 
 function showToast(message, type = 'info', duration = UI_TIMING.toastVisibleMs) {
     // 带「撤销」按钮的提示有自己的生命周期，不能被普通 toast 挤掉
-    const oldToasts = Array.from(elements.toastContainer.querySelectorAll('.toast'))
-        .filter((toast) => !toast.classList.contains('toast-with-action'));
-    if (oldToasts.length >= 2) {
-        oldToasts[0].remove();
-    }
-
+    elements.toastContainer.querySelector('.toast:not(.toast-with-action)')?.remove();
     const toast = document.createElement('div');
     toast.className = `toast ${type === 'error' ? 'toast-error' : type === 'success' ? 'toast-success' : ''}`.trim();
     toast.textContent = message;
@@ -18319,13 +18198,14 @@ function showUndoToast(message, onUndo, duration = UI_TIMING.undoVisibleMs) {
     state.pendingUndo = { toast, dismiss: () => finish(false) };
 }
 
-function showConfirm(message) {
+function showConfirm(message, action) {
+    elements.confirmOkBtn.textContent = action;
     return new Promise((resolve) => {
         elements.confirmMessage.textContent = message;
-        elements.confirmModal.classList.add('active');
+        showDialog(elements.confirmModal);
 
         const cleanUp = () => {
-            elements.confirmModal.classList.remove('active');
+            hideDialog(elements.confirmModal);
             elements.confirmOkBtn.removeEventListener('click', onConfirm);
             elements.confirmCancelBtn.removeEventListener('click', onCancel);
             elements.confirmModal.removeEventListener('click', onOverlayClick);
@@ -18381,17 +18261,18 @@ function drawCard() {
     stopReading();
     state.currentCard = drawRandomCard(filtered);
     refreshCardView();
-    elements.cardContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    elements.cardContainer.scrollIntoView({ block: 'nearest' });
 }
 
-function openSaveModal(source = 'draw') {
-    if (!state.currentCard) return;
+function openSaveModal(source = 'draw', card = state.currentCard) {
+    state.pendingCard = card;
+    if (!card) return;
     state.pendingSource = source;
-    elements.saveModalQuestion.textContent = state.currentCard.reference
-        ? `${state.currentCard.reference}　${stripEditorialNotes(state.currentCard.text)}`
-        : (state.currentCard.question || '');
+    elements.saveModalQuestion.textContent = card.reference
+        ? `${card.reference}　${stripEditorialNotes(card.text)}`
+        : (card.question || '');
     elements.answerInput.value = '';
-    elements.saveModal.classList.add('active');
+    showDialog(elements.saveModal);
     elements.answerInput.focus();
 
     // 渲染语音输入按钮
@@ -18399,13 +18280,14 @@ function openSaveModal(source = 'draw') {
 }
 
 function closeSaveModal() {
+    state.pendingCard = null;
     // 停止语音输入
     stopVoiceInput();
-    elements.saveModal.classList.remove('active');
+    hideDialog(elements.saveModal);
 }
 
 function saveAnswer() {
-    if (!state.currentCard) return;
+    if (!state.pendingCard || !elements.saveModal.classList.contains('active')) return;
 
     const answer = elements.answerInput.value.trim();
     if (!answer) {
@@ -18416,18 +18298,18 @@ function saveAnswer() {
     const historyItem = {
         id: createRecordId(),
         timestamp: new Date().toLocaleString('zh-CN'),
-        card: state.currentCard,
+        card: state.pendingCard,
         answer,
         source: state.pendingSource || 'draw'
     };
-    state.pendingSource = null;
-
-    state.history.unshift(historyItem);
-    if (!saveHistory(state.history)) {
+    const nextHistory = [historyItem, ...state.history];
+    if (!saveHistory(nextHistory)) {
         showToast('保存失败，请检查浏览器存储权限。', 'error');
         return;
     }
 
+    state.history = nextHistory;
+    state.pendingSource = null;
     refreshHistoryView();
     closeSaveModal();
 
@@ -18436,7 +18318,7 @@ function saveAnswer() {
     if (checkInResult.isNewCheckIn) {
         showToast(`打卡成功！已连续打卡 ${checkInResult.data.streak} 天`, 'success');
     } else {
-        showToast('回答已保存。', 'success');
+        showToast('感受已保存。', 'success');
     }
 
     // 刷新每日卡牌显示
@@ -18449,13 +18331,17 @@ function openShareModal() {
     elements.shareQuestion.textContent = state.currentCard.reference
         ? `${state.currentCard.reference}　${stripEditorialNotes(state.currentCard.text)}`
         : (state.currentCard.question || '');
-    const answer = getSavedAnswerForCurrentCard() || '（点击“写下感受”后可展示你的感受）';
+    const answer = getSavedAnswerForCurrentCard();
+    elements.shareAnswer.hidden = !answer;
     elements.shareAnswer.textContent = answer;
-    elements.shareModal.classList.add('active');
+    elements.imagePreviewContainer.style.display = 'none';
+    showDialog(elements.shareModal);
 }
 
 function closeShareModal() {
-    elements.shareModal.classList.remove('active');
+    hideDialog(elements.shareModal);
+    currentGeneratedImage = null;
+    shareRequestId++;
 }
 
 // ==================== 经文上下文 ====================
@@ -18476,7 +18362,7 @@ async function openContextModal(card) {
     if (!elements.contextModal) return;
 
     const requestId = ++contextRequestId;
-    elements.contextModal.classList.add('active');
+    showDialog(elements.contextModal);
     renderVerseContext({
         container: elements.contextBody,
         titleEl: elements.contextModalTitle,
@@ -18496,7 +18382,7 @@ async function openContextModal(card) {
     } catch (error) {
         if (requestId !== contextRequestId) return;
         const message = window.location.protocol === 'file:'
-            ? '以文件方式打开时无法加载全本经文，请通过本地服务器访问后再试'
+            ? '请打开网页版查看整章经文'
             : '暂时加载不了上下文，请联网后再试';
         renderVerseContext({
             container: elements.contextBody,
@@ -18510,7 +18396,7 @@ async function openContextModal(card) {
 function closeContextModal() {
     contextRequestId++;
     if (elements.contextModal) {
-        elements.contextModal.classList.remove('active');
+        hideDialog(elements.contextModal);
     }
 }
 
@@ -18540,7 +18426,7 @@ async function copyShareLink() {
     const verse = state.currentCard.reference
         ? `${stripEditorialNotes(state.currentCard.text)}\n—— ${state.currentCard.reference}`
         : (state.currentCard.question || '');
-    const text = `圣经金句\n\n${verse}\n\n来自圣经金句`;
+    const text = `${verse}\n\n来自圣经金句`;
 
     try {
         if (navigator.clipboard?.writeText) {
@@ -18576,6 +18462,9 @@ async function generateShareImage() {
         return;
     }
 
+    if (elements.generateImageBtn.disabled) return;
+    const requestId = ++shareRequestId;
+    elements.generateImageBtn.disabled = true;
     try {
         showToast('正在生成分享图片...', 'info');
 
@@ -18594,23 +18483,13 @@ async function generateShareImage() {
             elements.shareCardAnswerSection.style.display = 'none';
         }
 
-        // 临时将模板移到可视区域以便 html2canvas 渲染
-        const originalPosition = elements.shareCardTemplate.style.position;
-        const originalLeft = elements.shareCardTemplate.style.left;
-        elements.shareCardTemplate.style.position = 'fixed';
-        elements.shareCardTemplate.style.left = '-9999px';
-        elements.shareCardTemplate.style.top = '-9999px';
-
         // 等待字体加载完成
         await document.fonts.ready;
 
         // 检测是否在 file:// 协议下运行
         const isFileProtocol = window.location.protocol === 'file:';
         if (isFileProtocol) {
-            showToast('请使用 HTTP 服务器访问以生成图片（如 python -m http.server 8080）', 'error');
-            // 恢复模板位置
-            elements.shareCardTemplate.style.position = originalPosition;
-            elements.shareCardTemplate.style.left = originalLeft;
+            showToast('请打开网页版生成图片。', 'error');
             return;
         }
 
@@ -18626,11 +18505,9 @@ async function generateShareImage() {
             height: 800
         });
 
-        // 恢复模板位置
-        elements.shareCardTemplate.style.position = originalPosition;
-        elements.shareCardTemplate.style.left = originalLeft;
 
         // 转换为图片数据
+        if (requestId !== shareRequestId) return;
         currentGeneratedImage = canvas.toDataURL('image/png');
 
         // 显示预览
@@ -18641,6 +18518,8 @@ async function generateShareImage() {
     } catch (error) {
         console.error('生成图片失败:', error);
         showToast('生成图片失败，请重试', 'error');
+    } finally {
+        elements.generateImageBtn.disabled = false;
     }
 }
 
@@ -18770,10 +18649,10 @@ function handleShareLink() {
         }
 
         // 清除 hash
-        window.history.replaceState(null, null, window.location.pathname);
+        window.history.replaceState(null, null, window.location.pathname + window.location.search);
 
         showToast('已加载分享的经文', 'success');
-        elements.cardContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        elements.cardContainer.scrollIntoView({ block: 'nearest' });
     } catch (error) {
         console.error('解析分享链接失败:', error);
         showToast('分享链接无效或已过期', 'error');
@@ -18786,15 +18665,18 @@ async function clearHistory() {
         return;
     }
 
-    const confirmed = await showConfirm('确定要清空所有历史记录吗？清空后可在提示条中撤销。');
+    const confirmed = await showConfirm('清空所有灵修记录？', '清空记录');
     if (!confirmed) return;
 
     // 之前那条「删除撤销」到此生效，清空后的撤销以整份快照为准
     dismissPendingUndo();
 
     const snapshot = state.history;
+    if (!clearHistoryStore()) {
+        showToast('清空失败，请检查浏览器存储权限。', 'error');
+        return;
+    }
     state.history = [];
-    clearHistoryStore();
     refreshHistoryView();
 
     showUndoToast(`已清空 ${snapshot.length} 条记录`, () => {
@@ -18812,18 +18694,18 @@ async function clearHistory() {
 
 function openStatsModal() {
     if (elements.statsModal && elements.statsContainer) {
-        elements.statsModal.classList.add('active');
         renderFullStatsReport({
             container: elements.statsContainer,
             history: state.history,
             onExportImage: exportStatsImage
         });
+        showDialog(elements.statsModal);
     }
 }
 
 function closeStatsModal() {
     if (elements.statsModal) {
-        elements.statsModal.classList.remove('active');
+        hideDialog(elements.statsModal);
     }
 }
 
@@ -18840,7 +18722,7 @@ async function exportStatsImage() {
         // 检测是否在 file:// 协议下运行
         const isFileProtocol = window.location.protocol === 'file:';
         if (isFileProtocol) {
-            showToast('请使用 HTTP 服务器访问以生成图片（如 python -m http.server 8080）', 'error');
+            showToast('请打开网页版生成图片。', 'error');
             return;
         }
 
@@ -18871,13 +18753,57 @@ async function exportStatsImage() {
     }
 }
 
+let opener;
+function showDialog(modal) {
+    opener = document.activeElement;
+    document.querySelector('main').inert = true;
+    modal.classList.add('active');
+    modal.querySelector('.modal-content').scrollTop = 0;
+    const target = modal.querySelector('textarea') || modal.querySelector('h3') || modal.querySelector('button');
+    if (target?.matches('h3')) target.tabIndex = -1;
+    target?.focus({ preventScroll: true });
+}
+
+function hideDialog(modal) {
+    modal.classList.remove('active');
+    document.querySelector('main').inert = false;
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    else elements.drawBtn.focus({ preventScroll: true });
+}
+
+function syncFilters() {
+    const url = new URL(location.href);
+    const filters = { theme: state.currentCategory, ...state.historyFilters };
+    for (const [key, value] of Object.entries(filters)) {
+        if (value === 'all') url.searchParams.delete(key);
+        else url.searchParams.set(key, value);
+    }
+    if (location.protocol !== 'file:') window.history.replaceState(window.history.state, '', url);
+}
+
 function setActiveFilterButton(container, target) {
-    if (!target.classList.contains('filter-btn')) return;
-    container.querySelectorAll('.filter-btn').forEach((btn) => btn.classList.remove('active'));
-    target.classList.add('active');
+    container.querySelectorAll('.filter-btn').forEach(button => {
+        button.classList.toggle('active', button === target);
+        button.setAttribute('aria-pressed', String(button === target));
+    });
+    state.currentCategory = target.dataset.category;
 }
 
 function setupEventListeners() {
+    document.addEventListener('keydown', event => {
+        const dialog = document.querySelector('.modal.active');
+        if (!dialog) return;
+        if (event.key === 'Escape' && dialog !== elements.confirmModal) dialog.click();
+        if (event.key !== 'Tab') return;
+        const controls = [...dialog.querySelectorAll('button, textarea, select, input, a[href]')]
+            .filter(control => !control.disabled && control.getClientRects().length);
+        const first = controls[0];
+        const last = controls.at(-1);
+        if (event.shiftKey ? document.activeElement === first || !controls.includes(document.activeElement) : document.activeElement === last) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+        }
+    });
     elements.drawBtn.addEventListener('click', drawCard);
     elements.saveBtn.addEventListener('click', () => openSaveModal('draw'));
     if (elements.contextBtn) {
@@ -18937,10 +18863,9 @@ function setupEventListeners() {
     });
 
     elements.categoryFilters.addEventListener('click', (event) => {
+        if (!event.target.dataset.category) return;
         setActiveFilterButton(elements.categoryFilters, event.target);
-        if (event.target.dataset.category) {
-            state.currentCategory = event.target.dataset.category;
-        }
+        syncFilters();
     });
 
     elements.saveModal.addEventListener('click', (event) => {
@@ -18982,12 +18907,15 @@ function setupEventListeners() {
 function openVerseNoteModal() {
     if (!elements.verseNoteModal || !elements.verseNoteContainer) return;
 
+    const url = new URL(location.href);
+    if (!url.searchParams.has('lookup')) url.searchParams.set('lookup', 'browse');
+    if (location.protocol !== 'file:') window.history.replaceState(window.history.state, '', url);
     renderVerseNote({
         container: elements.verseNoteContainer,
         onPick: (verse) => {
             closeVerseNoteModal();
             // 把选中的经文当作当前卡牌，打开「写下感受」
-            state.currentCard = {
+            const selectedVerse = {
                 id: `note-${Date.now()}`,
                 category: 'note',
                 reference: verse.reference,
@@ -18997,16 +18925,19 @@ function openVerseNoteModal() {
                 verse: verse.verse,
                 sourceHint: 'note'
             };
-            openSaveModal('note');
+            openSaveModal('note', selectedVerse);
         }
     });
 
-    elements.verseNoteModal.classList.add('active');
+    showDialog(elements.verseNoteModal);
 }
 
 function closeVerseNoteModal() {
+    const url = new URL(location.href);
+    url.searchParams.delete('lookup');
+    if (location.protocol !== 'file:') window.history.replaceState(window.history.state, '', url);
     if (elements.verseNoteModal) {
-        elements.verseNoteModal.classList.remove('active');
+        hideDialog(elements.verseNoteModal);
     }
 }
 
@@ -19034,8 +18965,7 @@ function openTodayVerseSave() {
         showToast('暂时取不到今日经文', 'error');
         return;
     }
-    state.currentCard = verse;
-    openSaveModal('daily');
+    openSaveModal('daily', verse);
 }
 
 /**
@@ -19048,7 +18978,6 @@ function handleNextVerse() {
         return;
     }
     stopReading();
-    state.currentCard = verse;
     initTodayVerse();
     showToast('已换一句', 'success');
 }
@@ -19284,7 +19213,10 @@ function init() {
 
     applyTheme(getStoredTheme());
     refreshCardView();
-    refreshHistoryView();
+    const params = new URLSearchParams(location.search);
+    const group = elements.categoryFilters;
+    const selected = [...group.children].find(button => button.dataset.category === params.get('theme'));
+    setActiveFilterButton(group, selected || group.firstElementChild);
     setupEventListeners();
 
     // 初始化筛选控件
@@ -19302,11 +19234,19 @@ function init() {
             container: elements.historyExportContainer,
             onExportJSON: handleExportJSON,
             onImportJSON: handleImportJSON,
-            onExportImage: handleExportImage,
-            onExportAlbum: handleExportAlbum,
-            onShowStats: openStatsModal
+            onExportImage: handleExportImage
         });
     }
+
+    elements.historyFiltersContainer.querySelectorAll('select').forEach(select => {
+        const key = select.dataset.filterType;
+        const value = params.get(key);
+        if ([...select.options].some(option => option.value === value)) {
+            select.value = value;
+            state.historyFilters[key] = value;
+        }
+    });
+    refreshHistoryView();
 
     // 初始化今日经文
     initTodayVerse();
@@ -19316,6 +19256,7 @@ function init() {
 
     // 处理分享链接
     handleShareLink();
+    if (['browse', 'search'].includes(params.get('lookup'))) openVerseNoteModal();
 }
 
 init();

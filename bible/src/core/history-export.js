@@ -173,7 +173,7 @@ export async function generateHistoryAlbumImage(history, categoryNames) {
         // 检测是否在 file:// 协议下运行
         const isFileProtocol = window.location.protocol === 'file:';
         if (isFileProtocol) {
-            throw new Error('请使用 HTTP 服务器访问以生成图片');
+            throw new Error('请打开网页版生成图片。');
         }
 
         // 使用 html2canvas 生成图片（首次导出时按需加载，不占首屏）

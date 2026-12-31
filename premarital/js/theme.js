@@ -3,9 +3,7 @@
  * 设计约束：离线单文件包把首页/填写/对照三个视图塞在同一个 document 里，
  * 每次路由都会重建 DOM。所以这里：
  *   1) 不按 id 绑按钮，改用 document 上的事件委托（绑定一次就够）；
- *   2) 不做 textContent 切换，图标/文案两套形态全部由 CSS 按
- *      :root[data-theme] 决定，DOM 重建后样式自然跟上；
- *   3) initTheme() 只负责「应用当前主题」+「接一次委托」。
+ *   2) 主题切换和离线路由重建后都要同步 aria-pressed。
  *
  * 首屏防闪由各页 <head> 里的内联 prepaint 片段负责（只设 data-theme）。
  */

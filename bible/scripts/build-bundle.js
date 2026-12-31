@@ -173,7 +173,10 @@ function main() {
     parts.push('})();');
     parts.push('');
 
-    fs.writeFileSync(OUT, parts.join('\n'), 'utf8');
+    const bundle = parts.join('\n');
+    // 拼接后的重复声明会阻止整个离线应用启动。
+    new (require('node:vm').Script)(bundle, { filename: OUT });
+    fs.writeFileSync(OUT, bundle, 'utf8');
 
     const size = fs.statSync(OUT).size;
     console.log(`已写入 ${path.relative(ROOT, OUT)}`);

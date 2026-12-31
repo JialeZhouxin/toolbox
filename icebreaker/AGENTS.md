@@ -7,7 +7,7 @@
 
 纯静态，无构建步骤、无依赖、无框架。
 
-- `index.html`：五种模式的界面与逻辑（话题卡 / 默契测试 / 两真一假 / 你画我猜 / 经典游戏）
+- `index.html`：五种模式的界面与逻辑（话题卡 / 默契测试 / 两真一假 / 你画我猜 / 经典游戏）；主题切换与模式/分类的 URL 状态复用 `../shared/deck.js`
 - `data/classic-games.js`：132 个经典游戏规则。**体积大，首次切到经典模式才载入**，
   不要改成 `<script src>` 直接放 `<head>` —— 会拖慢首屏
 - `sw.js`：离线缓存；`CACHE` 由脚本按内容算出，勿手改
@@ -33,7 +33,7 @@ python ../scripts/bump_sw_cache.py --check icebreaker/sw.js icebreaker  # 只校
 
 ## 主题
 
-- 首屏防闪的内联脚本只设 `data-theme`
+- 首屏防闪的内联脚本只设 `data-theme`；切换由 `../shared/deck.js` 的 `setupDeckTheme` 负责
 - 本工具键 `icebreaker-theme`，同时写共享键 `toolbox-theme`
 - **共享键只允许 `dark` / `light`**，写别的值会让其它工具的深色模式静默失效
 

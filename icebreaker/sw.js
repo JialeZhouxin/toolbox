@@ -3,12 +3,13 @@
    否则会把同站其它工具（bible / heart-talk / premarital）的缓存一起删掉。 */
 const CACHE_PREFIX = "icebreaker-";
 /* 由 scripts/bump_sw_cache.py 按 ASSETS 内容算出，勿手改。 */
-const CACHE = "icebreaker-8e735210";
+const CACHE = "icebreaker-80b605e1";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "../shared/theme.css",
+  "../shared/deck.js",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./data/classic-games.js",
@@ -36,7 +37,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
+    caches.match(event.request, { cacheName: CACHE, ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
       return fetch(event.request)
         .then((res) => {

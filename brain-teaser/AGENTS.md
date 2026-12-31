@@ -8,7 +8,7 @@
 
 纯静态单文件应用，无构建步骤、无依赖、无框架。
 
-- `index.html`：**全部** HTML + CSS + JS 都在这里（题目、样式、逻辑）
+- `index.html`：**全部** HTML + CSS + JS 都在这里（题目、样式、逻辑）；主题切换复用 `../shared/deck.js` 的 `setupDeckTheme`
 - `sw.js`：离线缓存；`CACHE` 由脚本按内容算出，勿手改
 - `manifest.webmanifest` / `icons/`：PWA 安装信息
 - `../shared/theme.css`：基础色板变量（本页只覆盖布局，不改色板）
@@ -26,7 +26,7 @@ python ../scripts/bump_sw_cache.py --check brain-teaser/sw.js brain-teaser  # �
 
 ## 主题
 
-- 首屏防闪：`<head>` 里的内联脚本只负责设 `data-theme`，不要往里加业务逻辑
+- 首屏防闪：`<head>` 里的内联脚本只负责设 `data-theme`，不要往里加业务逻辑；实际切换由 `../shared/deck.js` 的 `setupDeckTheme` 完成
 - 本工具键 `brain-teaser-theme`，同时写共享键 `toolbox-theme`
 - **共享键只允许 `dark` / `light` 两个值**。别的工具读不出第三档，
   写入别的值会让它们的深色模式静默失效

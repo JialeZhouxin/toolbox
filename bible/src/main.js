@@ -39,6 +39,7 @@ const state = {
     },
     editingItem: null,
     pendingSource: null,
+    pendingCard: null,
     // 最近一次可撤销操作（删除单条 / 清空），同一时间只保留一个
     pendingUndo: null,
     todayCard: null,
@@ -62,18 +63,11 @@ const THEME_KEY = STORAGE_KEYS.theme;
 /** 全工具共用的主题键。取值只允许 'dark' / 'light'，见 getStoredTheme。 */
 const SHARED_THEME_KEY = 'toolbox-theme';
 const THEME_CHOICES = ['forest', 'warm', 'dark'];
-const THEME_LABELS = {
-    forest: '\u6d45\u7eff\u68ee\u6797',
-    warm: '\u6696\u7eb8\u6cbb\u6108',
-    dark: '\u591c\u95f4\u62a4\u773c'
-};
 
 const elements = {
     cardContainer: document.getElementById('cardContainer'),
-    emptyState: document.getElementById('emptyState'),
     cardContent: document.getElementById('cardContent'),
     cardCategory: document.getElementById('cardCategory'),
-    cardLevel: document.getElementById('cardLevel'),
     cardQuestion: document.getElementById('cardQuestion'),
     drawBtn: document.getElementById('drawBtn'),
     saveBtn: document.getElementById('saveBtn'),
@@ -142,6 +136,7 @@ const elements = {
 
 // 当前生成的图片数据
 let currentGeneratedImage = null;
+let shareRequestId = 0;
 
 // 主题名称以 cards.js 的 categories 为唯一真源（不再从 HTML 按钮文案反推）
 const categoryNames = Object.fromEntries(categories.map((c) => [c.id, c.name]));
@@ -187,7 +182,14 @@ function getFilteredHistory() {
 
 function refreshHistoryView() {
     const filteredHistory = getFilteredHistory();
+    const empty = state.history.length === 0;
+    elements.historyFiltersContainer.hidden = empty;
+    elements.clearHistoryBtn.hidden = empty;
+    elements.statsBtn.hidden = empty;
+    elements.historyExportContainer.querySelector('.export-controls').hidden = !filteredHistory.length;
+    elements.historyExportContainer.querySelector('.import-only').hidden = !!filteredHistory.length;
     renderHistory({
+        filtered: !empty,
         history: filteredHistory,
         categoryNames,
         historyList: elements.historyList,
@@ -198,6 +200,7 @@ function refreshHistoryView() {
 
 function handleHistoryFilterChange(filters) {
     state.historyFilters = { ...state.historyFilters, ...filters };
+    syncFilters();
     refreshHistoryView();
 }
 
@@ -208,7 +211,7 @@ function openEditModal(item) {
         ? `${card.reference}　${stripEditorialNotes(card.text)}`
         : (card.question || '');
     elements.editAnswerInput.value = item.answer;
-    elements.editModal.classList.add('active');
+    showDialog(elements.editModal);
     elements.editAnswerInput.focus();
 
     // 渲染语音输入按钮
@@ -218,7 +221,7 @@ function openEditModal(item) {
 function closeEditModal() {
     // 停止语音输入
     stopVoiceInput();
-    elements.editModal.classList.remove('active');
+    hideDialog(elements.editModal);
     state.editingItem = null;
 }
 
@@ -227,7 +230,7 @@ function saveEditedAnswer() {
     
     const newAnswer = elements.editAnswerInput.value.trim();
     if (!newAnswer) {
-        showToast('回答内容不能为空', 'error');
+        showToast('请填写感受', 'error');
         return;
     }
     
@@ -240,11 +243,11 @@ function saveEditedAnswer() {
     state.history = newHistory;
     refreshHistoryView();
     closeEditModal();
-    showToast('回答已更新', 'success');
+    showToast('感受已更新', 'success');
 }
 
 async function handleDeleteHistoryItem(item) {
-    const confirmed = await showConfirm('确定要删除这条历史记录吗？删除后可在提示条中撤销。');
+    const confirmed = await showConfirm('删除这条灵修记录？', '删除记录');
     if (!confirmed) return;
 
     const index = state.history.findIndex((entry) => entry.id === item.id);
@@ -290,7 +293,7 @@ function handleExportJSON() {
 
     const jsonString = exportToJSON(filteredHistory);
     downloadJSON(jsonString);
-    showToast('JSON文件已下载', 'success');
+    showToast('已导出灵修记录', 'success');
 }
 
 /**
@@ -353,7 +356,7 @@ async function handleImportFileChange(event) {
     try {
         parsed = parseHistoryJSON(text);
     } catch (error) {
-        showToast(error.message || 'JSON 文件解析失败', 'error');
+        showToast('无法读取记录，请选择从圣经金句导出的文件。', 'error');
         return;
     }
 
@@ -397,17 +400,6 @@ async function handleExportImage() {
     }
 }
 
-async function handleExportAlbum() {
-    const filteredHistory = getFilteredHistory();
-    if (!filteredHistory.length) {
-        showToast('没有可导出的记录', 'error');
-        return;
-    }
-    
-    // 纪念册功能与导出图片相同
-    await handleExportImage();
-}
-
 function getStoredTheme() {
     const value = localStorage.getItem(THEME_KEY);
     if (THEME_CHOICES.includes(value)) return value;
@@ -435,6 +427,7 @@ function setTheme(theme) {
     if (!THEME_CHOICES.includes(theme)) return;
     try {
         localStorage.setItem(THEME_KEY, theme);
+        if (theme !== 'dark') localStorage.setItem('bibleLightTheme', theme);
         // 全工具共用的主题键，供根聚合首页跟随本工具的主题选择。
         // 只写 dark / light：别的工具读不出 forest / warm，写了会把它们
         // 悄悄打回浅色（见 toolbox/index.html 的读取逻辑）。
@@ -443,17 +436,11 @@ function setTheme(theme) {
         /* 隐私模式下存不下，主题本次仍然生效 */
     }
     applyTheme(theme);
-    showToast(`\u5df2\u5207\u6362\u5230${THEME_LABELS[theme]}\u98ce\u683c\u3002`, 'success');
 }
 
 function showToast(message, type = 'info', duration = UI_TIMING.toastVisibleMs) {
     // 带「撤销」按钮的提示有自己的生命周期，不能被普通 toast 挤掉
-    const oldToasts = Array.from(elements.toastContainer.querySelectorAll('.toast'))
-        .filter((toast) => !toast.classList.contains('toast-with-action'));
-    if (oldToasts.length >= 2) {
-        oldToasts[0].remove();
-    }
-
+    elements.toastContainer.querySelector('.toast:not(.toast-with-action)')?.remove();
     const toast = document.createElement('div');
     toast.className = `toast ${type === 'error' ? 'toast-error' : type === 'success' ? 'toast-success' : ''}`.trim();
     toast.textContent = message;
@@ -531,13 +518,14 @@ function showUndoToast(message, onUndo, duration = UI_TIMING.undoVisibleMs) {
     state.pendingUndo = { toast, dismiss: () => finish(false) };
 }
 
-function showConfirm(message) {
+function showConfirm(message, action) {
+    elements.confirmOkBtn.textContent = action;
     return new Promise((resolve) => {
         elements.confirmMessage.textContent = message;
-        elements.confirmModal.classList.add('active');
+        showDialog(elements.confirmModal);
 
         const cleanUp = () => {
-            elements.confirmModal.classList.remove('active');
+            hideDialog(elements.confirmModal);
             elements.confirmOkBtn.removeEventListener('click', onConfirm);
             elements.confirmCancelBtn.removeEventListener('click', onCancel);
             elements.confirmModal.removeEventListener('click', onOverlayClick);
@@ -593,17 +581,18 @@ function drawCard() {
     stopReading();
     state.currentCard = drawRandomCard(filtered);
     refreshCardView();
-    elements.cardContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    elements.cardContainer.scrollIntoView({ block: 'nearest' });
 }
 
-function openSaveModal(source = 'draw') {
-    if (!state.currentCard) return;
+function openSaveModal(source = 'draw', card = state.currentCard) {
+    state.pendingCard = card;
+    if (!card) return;
     state.pendingSource = source;
-    elements.saveModalQuestion.textContent = state.currentCard.reference
-        ? `${state.currentCard.reference}　${stripEditorialNotes(state.currentCard.text)}`
-        : (state.currentCard.question || '');
+    elements.saveModalQuestion.textContent = card.reference
+        ? `${card.reference}　${stripEditorialNotes(card.text)}`
+        : (card.question || '');
     elements.answerInput.value = '';
-    elements.saveModal.classList.add('active');
+    showDialog(elements.saveModal);
     elements.answerInput.focus();
 
     // 渲染语音输入按钮
@@ -611,13 +600,14 @@ function openSaveModal(source = 'draw') {
 }
 
 function closeSaveModal() {
+    state.pendingCard = null;
     // 停止语音输入
     stopVoiceInput();
-    elements.saveModal.classList.remove('active');
+    hideDialog(elements.saveModal);
 }
 
 function saveAnswer() {
-    if (!state.currentCard) return;
+    if (!state.pendingCard || !elements.saveModal.classList.contains('active')) return;
 
     const answer = elements.answerInput.value.trim();
     if (!answer) {
@@ -628,18 +618,18 @@ function saveAnswer() {
     const historyItem = {
         id: createRecordId(),
         timestamp: new Date().toLocaleString('zh-CN'),
-        card: state.currentCard,
+        card: state.pendingCard,
         answer,
         source: state.pendingSource || 'draw'
     };
-    state.pendingSource = null;
-
-    state.history.unshift(historyItem);
-    if (!saveHistory(state.history)) {
+    const nextHistory = [historyItem, ...state.history];
+    if (!saveHistory(nextHistory)) {
         showToast('保存失败，请检查浏览器存储权限。', 'error');
         return;
     }
 
+    state.history = nextHistory;
+    state.pendingSource = null;
     refreshHistoryView();
     closeSaveModal();
 
@@ -648,7 +638,7 @@ function saveAnswer() {
     if (checkInResult.isNewCheckIn) {
         showToast(`打卡成功！已连续打卡 ${checkInResult.data.streak} 天`, 'success');
     } else {
-        showToast('回答已保存。', 'success');
+        showToast('感受已保存。', 'success');
     }
 
     // 刷新每日卡牌显示
@@ -661,13 +651,17 @@ function openShareModal() {
     elements.shareQuestion.textContent = state.currentCard.reference
         ? `${state.currentCard.reference}　${stripEditorialNotes(state.currentCard.text)}`
         : (state.currentCard.question || '');
-    const answer = getSavedAnswerForCurrentCard() || '（点击“写下感受”后可展示你的感受）';
+    const answer = getSavedAnswerForCurrentCard();
+    elements.shareAnswer.hidden = !answer;
     elements.shareAnswer.textContent = answer;
-    elements.shareModal.classList.add('active');
+    elements.imagePreviewContainer.style.display = 'none';
+    showDialog(elements.shareModal);
 }
 
 function closeShareModal() {
-    elements.shareModal.classList.remove('active');
+    hideDialog(elements.shareModal);
+    currentGeneratedImage = null;
+    shareRequestId++;
 }
 
 // ==================== 经文上下文 ====================
@@ -688,7 +682,7 @@ async function openContextModal(card) {
     if (!elements.contextModal) return;
 
     const requestId = ++contextRequestId;
-    elements.contextModal.classList.add('active');
+    showDialog(elements.contextModal);
     renderVerseContext({
         container: elements.contextBody,
         titleEl: elements.contextModalTitle,
@@ -708,7 +702,7 @@ async function openContextModal(card) {
     } catch (error) {
         if (requestId !== contextRequestId) return;
         const message = window.location.protocol === 'file:'
-            ? '以文件方式打开时无法加载全本经文，请通过本地服务器访问后再试'
+            ? '请打开网页版查看整章经文'
             : '暂时加载不了上下文，请联网后再试';
         renderVerseContext({
             container: elements.contextBody,
@@ -722,7 +716,7 @@ async function openContextModal(card) {
 function closeContextModal() {
     contextRequestId++;
     if (elements.contextModal) {
-        elements.contextModal.classList.remove('active');
+        hideDialog(elements.contextModal);
     }
 }
 
@@ -752,7 +746,7 @@ async function copyShareLink() {
     const verse = state.currentCard.reference
         ? `${stripEditorialNotes(state.currentCard.text)}\n—— ${state.currentCard.reference}`
         : (state.currentCard.question || '');
-    const text = `圣经金句\n\n${verse}\n\n来自圣经金句`;
+    const text = `${verse}\n\n来自圣经金句`;
 
     try {
         if (navigator.clipboard?.writeText) {
@@ -788,6 +782,9 @@ async function generateShareImage() {
         return;
     }
 
+    if (elements.generateImageBtn.disabled) return;
+    const requestId = ++shareRequestId;
+    elements.generateImageBtn.disabled = true;
     try {
         showToast('正在生成分享图片...', 'info');
 
@@ -806,23 +803,13 @@ async function generateShareImage() {
             elements.shareCardAnswerSection.style.display = 'none';
         }
 
-        // 临时将模板移到可视区域以便 html2canvas 渲染
-        const originalPosition = elements.shareCardTemplate.style.position;
-        const originalLeft = elements.shareCardTemplate.style.left;
-        elements.shareCardTemplate.style.position = 'fixed';
-        elements.shareCardTemplate.style.left = '-9999px';
-        elements.shareCardTemplate.style.top = '-9999px';
-
         // 等待字体加载完成
         await document.fonts.ready;
 
         // 检测是否在 file:// 协议下运行
         const isFileProtocol = window.location.protocol === 'file:';
         if (isFileProtocol) {
-            showToast('请使用 HTTP 服务器访问以生成图片（如 python -m http.server 8080）', 'error');
-            // 恢复模板位置
-            elements.shareCardTemplate.style.position = originalPosition;
-            elements.shareCardTemplate.style.left = originalLeft;
+            showToast('请打开网页版生成图片。', 'error');
             return;
         }
 
@@ -838,11 +825,9 @@ async function generateShareImage() {
             height: 800
         });
 
-        // 恢复模板位置
-        elements.shareCardTemplate.style.position = originalPosition;
-        elements.shareCardTemplate.style.left = originalLeft;
 
         // 转换为图片数据
+        if (requestId !== shareRequestId) return;
         currentGeneratedImage = canvas.toDataURL('image/png');
 
         // 显示预览
@@ -853,6 +838,8 @@ async function generateShareImage() {
     } catch (error) {
         console.error('生成图片失败:', error);
         showToast('生成图片失败，请重试', 'error');
+    } finally {
+        elements.generateImageBtn.disabled = false;
     }
 }
 
@@ -982,10 +969,10 @@ function handleShareLink() {
         }
 
         // 清除 hash
-        window.history.replaceState(null, null, window.location.pathname);
+        window.history.replaceState(null, null, window.location.pathname + window.location.search);
 
         showToast('已加载分享的经文', 'success');
-        elements.cardContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        elements.cardContainer.scrollIntoView({ block: 'nearest' });
     } catch (error) {
         console.error('解析分享链接失败:', error);
         showToast('分享链接无效或已过期', 'error');
@@ -998,15 +985,18 @@ async function clearHistory() {
         return;
     }
 
-    const confirmed = await showConfirm('确定要清空所有历史记录吗？清空后可在提示条中撤销。');
+    const confirmed = await showConfirm('清空所有灵修记录？', '清空记录');
     if (!confirmed) return;
 
     // 之前那条「删除撤销」到此生效，清空后的撤销以整份快照为准
     dismissPendingUndo();
 
     const snapshot = state.history;
+    if (!clearHistoryStore()) {
+        showToast('清空失败，请检查浏览器存储权限。', 'error');
+        return;
+    }
     state.history = [];
-    clearHistoryStore();
     refreshHistoryView();
 
     showUndoToast(`已清空 ${snapshot.length} 条记录`, () => {
@@ -1024,18 +1014,18 @@ async function clearHistory() {
 
 function openStatsModal() {
     if (elements.statsModal && elements.statsContainer) {
-        elements.statsModal.classList.add('active');
         renderFullStatsReport({
             container: elements.statsContainer,
             history: state.history,
             onExportImage: exportStatsImage
         });
+        showDialog(elements.statsModal);
     }
 }
 
 function closeStatsModal() {
     if (elements.statsModal) {
-        elements.statsModal.classList.remove('active');
+        hideDialog(elements.statsModal);
     }
 }
 
@@ -1052,7 +1042,7 @@ async function exportStatsImage() {
         // 检测是否在 file:// 协议下运行
         const isFileProtocol = window.location.protocol === 'file:';
         if (isFileProtocol) {
-            showToast('请使用 HTTP 服务器访问以生成图片（如 python -m http.server 8080）', 'error');
+            showToast('请打开网页版生成图片。', 'error');
             return;
         }
 
@@ -1083,13 +1073,57 @@ async function exportStatsImage() {
     }
 }
 
+let opener;
+function showDialog(modal) {
+    opener = document.activeElement;
+    document.querySelector('main').inert = true;
+    modal.classList.add('active');
+    modal.querySelector('.modal-content').scrollTop = 0;
+    const target = modal.querySelector('textarea') || modal.querySelector('h3') || modal.querySelector('button');
+    if (target?.matches('h3')) target.tabIndex = -1;
+    target?.focus({ preventScroll: true });
+}
+
+function hideDialog(modal) {
+    modal.classList.remove('active');
+    document.querySelector('main').inert = false;
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    else elements.drawBtn.focus({ preventScroll: true });
+}
+
+function syncFilters() {
+    const url = new URL(location.href);
+    const filters = { theme: state.currentCategory, ...state.historyFilters };
+    for (const [key, value] of Object.entries(filters)) {
+        if (value === 'all') url.searchParams.delete(key);
+        else url.searchParams.set(key, value);
+    }
+    if (location.protocol !== 'file:') window.history.replaceState(window.history.state, '', url);
+}
+
 function setActiveFilterButton(container, target) {
-    if (!target.classList.contains('filter-btn')) return;
-    container.querySelectorAll('.filter-btn').forEach((btn) => btn.classList.remove('active'));
-    target.classList.add('active');
+    container.querySelectorAll('.filter-btn').forEach(button => {
+        button.classList.toggle('active', button === target);
+        button.setAttribute('aria-pressed', String(button === target));
+    });
+    state.currentCategory = target.dataset.category;
 }
 
 function setupEventListeners() {
+    document.addEventListener('keydown', event => {
+        const dialog = document.querySelector('.modal.active');
+        if (!dialog) return;
+        if (event.key === 'Escape' && dialog !== elements.confirmModal) dialog.click();
+        if (event.key !== 'Tab') return;
+        const controls = [...dialog.querySelectorAll('button, textarea, select, input, a[href]')]
+            .filter(control => !control.disabled && control.getClientRects().length);
+        const first = controls[0];
+        const last = controls.at(-1);
+        if (event.shiftKey ? document.activeElement === first || !controls.includes(document.activeElement) : document.activeElement === last) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+        }
+    });
     elements.drawBtn.addEventListener('click', drawCard);
     elements.saveBtn.addEventListener('click', () => openSaveModal('draw'));
     if (elements.contextBtn) {
@@ -1149,10 +1183,9 @@ function setupEventListeners() {
     });
 
     elements.categoryFilters.addEventListener('click', (event) => {
+        if (!event.target.dataset.category) return;
         setActiveFilterButton(elements.categoryFilters, event.target);
-        if (event.target.dataset.category) {
-            state.currentCategory = event.target.dataset.category;
-        }
+        syncFilters();
     });
 
     elements.saveModal.addEventListener('click', (event) => {
@@ -1194,12 +1227,15 @@ function setupEventListeners() {
 function openVerseNoteModal() {
     if (!elements.verseNoteModal || !elements.verseNoteContainer) return;
 
+    const url = new URL(location.href);
+    if (!url.searchParams.has('lookup')) url.searchParams.set('lookup', 'browse');
+    if (location.protocol !== 'file:') window.history.replaceState(window.history.state, '', url);
     renderVerseNote({
         container: elements.verseNoteContainer,
         onPick: (verse) => {
             closeVerseNoteModal();
             // 把选中的经文当作当前卡牌，打开「写下感受」
-            state.currentCard = {
+            const selectedVerse = {
                 id: `note-${Date.now()}`,
                 category: 'note',
                 reference: verse.reference,
@@ -1209,16 +1245,19 @@ function openVerseNoteModal() {
                 verse: verse.verse,
                 sourceHint: 'note'
             };
-            openSaveModal('note');
+            openSaveModal('note', selectedVerse);
         }
     });
 
-    elements.verseNoteModal.classList.add('active');
+    showDialog(elements.verseNoteModal);
 }
 
 function closeVerseNoteModal() {
+    const url = new URL(location.href);
+    url.searchParams.delete('lookup');
+    if (location.protocol !== 'file:') window.history.replaceState(window.history.state, '', url);
     if (elements.verseNoteModal) {
-        elements.verseNoteModal.classList.remove('active');
+        hideDialog(elements.verseNoteModal);
     }
 }
 
@@ -1246,8 +1285,7 @@ function openTodayVerseSave() {
         showToast('暂时取不到今日经文', 'error');
         return;
     }
-    state.currentCard = verse;
-    openSaveModal('daily');
+    openSaveModal('daily', verse);
 }
 
 /**
@@ -1260,7 +1298,6 @@ function handleNextVerse() {
         return;
     }
     stopReading();
-    state.currentCard = verse;
     initTodayVerse();
     showToast('已换一句', 'success');
 }
@@ -1496,7 +1533,10 @@ function init() {
 
     applyTheme(getStoredTheme());
     refreshCardView();
-    refreshHistoryView();
+    const params = new URLSearchParams(location.search);
+    const group = elements.categoryFilters;
+    const selected = [...group.children].find(button => button.dataset.category === params.get('theme'));
+    setActiveFilterButton(group, selected || group.firstElementChild);
     setupEventListeners();
 
     // 初始化筛选控件
@@ -1514,11 +1554,19 @@ function init() {
             container: elements.historyExportContainer,
             onExportJSON: handleExportJSON,
             onImportJSON: handleImportJSON,
-            onExportImage: handleExportImage,
-            onExportAlbum: handleExportAlbum,
-            onShowStats: openStatsModal
+            onExportImage: handleExportImage
         });
     }
+
+    elements.historyFiltersContainer.querySelectorAll('select').forEach(select => {
+        const key = select.dataset.filterType;
+        const value = params.get(key);
+        if ([...select.options].some(option => option.value === value)) {
+            select.value = value;
+            state.historyFilters[key] = value;
+        }
+    });
+    refreshHistoryView();
 
     // 初始化今日经文
     initTodayVerse();
@@ -1528,6 +1576,7 @@ function init() {
 
     // 处理分享链接
     handleShareLink();
+    if (['browse', 'search'].includes(params.get('lookup'))) openVerseNoteModal();
 }
 
 init();

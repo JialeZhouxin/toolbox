@@ -24,7 +24,7 @@ export function renderStatsOverview({ container, history }) {
         <div class="stats-overview">
             <div class="stat-card stat-card-primary">
                 <div class="stat-value">${stats.totalCount}</div>
-                <div class="stat-label">总回答数</div>
+                <div class="stat-label">记录总数</div>
             </div>
             <div class="stat-card stat-card-streak">
                 <div class="stat-value">${streakDays}</div>
@@ -32,11 +32,11 @@ export function renderStatsOverview({ container, history }) {
             </div>
             <div class="stat-card">
                 <div class="stat-value">${stats.weekCount}</div>
-                <div class="stat-label">近7天回答</div>
+                <div class="stat-label">近 7 天记录</div>
             </div>
             <div class="stat-card">
                 <div class="stat-value">${stats.todayCount}</div>
-                <div class="stat-label">今日回答</div>
+                <div class="stat-label">今日记录</div>
             </div>
         </div>
         <div class="stats-top-category">
@@ -86,7 +86,9 @@ export function renderPieChart({ container, data, title = '分布' }) {
             'Z'
         ].join(' ');
 
-        svgPaths += `<path d="${pathData}" fill="${item.color}" stroke="#fff" stroke-width="2" />`;
+        svgPaths += item.value === total
+            ? `<circle cx="${center}" cy="${center}" r="${radius}" fill="${item.color}" />`
+            : `<path d="${pathData}" fill="${item.color}" stroke="#fff" stroke-width="2" />`;
 
         // 图例
         const percentText = Math.round(percentage * 100);
@@ -101,19 +103,12 @@ export function renderPieChart({ container, data, title = '分布' }) {
         currentAngle = endAngle;
     });
 
-    // 中心文字显示总数
-    const centerText = `
-        <text x="${center}" y="${center - 5}" text-anchor="middle" class="chart-center-label">总计</text>
-        <text x="${center}" y="${center + 20}" text-anchor="middle" class="chart-center-value">${total}</text>
-    `;
-
     container.innerHTML = `
         <div class="chart-container">
             <div class="chart-title">${title}</div>
             <div class="chart-content">
                 <svg viewBox="0 0 ${size} ${size}" class="pie-chart">
                     ${svgPaths}
-                    ${centerText}
                 </svg>
                 <div class="chart-legend">
                     ${legendItems}
@@ -124,72 +119,19 @@ export function renderPieChart({ container, data, title = '分布' }) {
 }
 
 /**
- * 渲染 SVG 柱状图
- * @param {Object} params
- * @param {HTMLElement} params.container - 容器元素
- * @param {Array} params.data - 柱状图数据 [{name, value}]
- * @param {string} params.title - 图表标题
- */
-export function renderBarChart({ container, data, title }) {
-    if (!data || data.length === 0) {
-        container.innerHTML = '<div class="chart-empty">暂无数据</div>';
-        return;
-    }
-
-    const maxValue = Math.max(...data.map(d => d.value), 1);
-    const chartHeight = 150;
-    const barWidth = 40;
-    const gap = 30;
-    const totalWidth = data.length * (barWidth + gap) + gap;
-
-    let bars = '';
-    let labels = '';
-
-    data.forEach((item, index) => {
-        const x = gap + index * (barWidth + gap);
-        const barHeight = (item.value / maxValue) * chartHeight;
-        const y = chartHeight - barHeight;
-
-        bars += `
-            <rect x="${x}" y="${y}" width="${barWidth}" height="${barHeight}" 
-                  class="bar-chart-rect" rx="4" />
-            <text x="${x + barWidth / 2}" y="${y - 8}" text-anchor="middle" class="bar-chart-value">${item.value}</text>
-        `;
-
-        labels += `
-            <text x="${x + barWidth / 2}" y="${chartHeight + 20}" text-anchor="middle" class="bar-chart-label">${item.name}</text>
-        `;
-    });
-
-    container.innerHTML = `
-        <div class="chart-container">
-            <div class="chart-title">${title}</div>
-            <svg viewBox="0 0 ${totalWidth} ${chartHeight + 40}" class="bar-chart">
-                ${bars}
-                ${labels}
-            </svg>
-        </div>
-    `;
-}
-
-/**
  * 渲染活跃度热力图（最近7天）
  * @param {Object} params
  * @param {HTMLElement} params.container - 容器元素
  * @param {Array} params.history - 历史记录
  */
-export async function renderActivityHeatmap({ container, history }) {
+export function renderActivityHeatmap({ container, history }) {
     const activity = calculateDailyActivity(history, 7);
-
-    const maxCount = Math.max(...activity.map(d => d.count), 1);
 
     let daysHtml = '';
     activity.forEach(day => {
-        const intensity = day.count === 0 ? 0 : Math.ceil((day.count / maxCount) * 4);
-        const intensityClass = `heatmap-day-intensity-${intensity}`;
         daysHtml += `
-            <div class="heatmap-day ${intensityClass} ${day.isToday ? 'heatmap-day-today' : ''}">
-                <div class="heatmap-day-count">${day.count > 0 ? day.count : ''}</div>
+            <div class="heatmap-day ${day.isToday ? 'heatmap-day-today' : ''}">
+                <div class="heatmap-day-count">${day.count}</div>
                 <div class="heatmap-day-name">${day.dayName}</div>
             </div>
         `;
@@ -200,14 +142,6 @@ export async function renderActivityHeatmap({ container, history }) {
             <div class="chart-title">最近7天活跃度</div>
             <div class="heatmap-days">
                 ${daysHtml}
-            </div>
-            <div class="heatmap-legend">
-                <span>少</span>
-                <div class="heatmap-legend-box intensity-1"></div>
-                <div class="heatmap-legend-box intensity-2"></div>
-                <div class="heatmap-legend-box intensity-3"></div>
-                <div class="heatmap-legend-box intensity-4"></div>
-                <span>多</span>
             </div>
         </div>
     `;
@@ -255,14 +189,13 @@ export function renderInsights({ container, insights }) {
 
     const itemsHtml = insights.map(insight => `
         <li class="insight-item">
-            <span class="insight-bullet">💡</span>
             <span class="insight-text">${insight}</span>
         </li>
     `).join('');
 
     container.innerHTML = `
         <div class="insights-container">
-            <div class="chart-title">智能洞察</div>
+            <div class="chart-title">记录摘要</div>
             <ul class="insights-list">
                 ${itemsHtml}
             </ul>
@@ -277,13 +210,13 @@ export function renderInsights({ container, insights }) {
  * @param {Array} params.history - 历史记录
  * @param {Function} params.onExportImage - 导出图片回调
  */
-export async function renderFullStatsReport({ container, history, onExportImage }) {
+export function renderFullStatsReport({ container, history, onExportImage }) {
     const report = generateFullReport(history, getStreakDays());
 
     container.innerHTML = `
         <div class="stats-report" id="statsReportContent">
             <div class="stats-report-header">
-                <div class="stats-report-title">灵修报告</div>
+                <h3 id="statsModalTitle">灵修报告</h3>
                 <div class="stats-report-date">生成于 ${report.generatedAt}</div>
             </div>
             <div class="stats-report-body">
@@ -321,6 +254,13 @@ export async function renderFullStatsReport({ container, history, onExportImage 
     // 绑定导出按钮
     const exportBtn = container.querySelector('#exportStatsImageBtn');
     if (exportBtn && onExportImage) {
-        exportBtn.addEventListener('click', onExportImage);
+        exportBtn.addEventListener('click', async () => {
+            exportBtn.disabled = true;
+            try {
+                await onExportImage();
+            } finally {
+                exportBtn.disabled = false;
+            }
+        });
     }
 }

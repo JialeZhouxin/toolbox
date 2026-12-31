@@ -3,250 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#c27a3a">
+    <meta name="theme-color" content="#a86428">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="思维模型卡">
     <link rel="icon" href="./icons/icon-192.png">
     <link rel="apple-touch-icon" href="./icons/icon-192.png">
     <title>思维模型卡</title>
+    <script>
+        // 首屏防闪：只设 data-theme，切换逻辑仍由 shared/deck.js 负责。
+        (function () {
+            var t = null;
+            try { t = localStorage.getItem('mental-models-theme') || localStorage.getItem('toolbox-theme'); } catch (e) {}
+            if (t !== 'dark' && t !== 'light') {
+                t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            }
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
     <link rel="stylesheet" href="../shared/theme.css">
     <style>
-
-
-        body {
-            font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
-            color: var(--text-primary);
-            background:
-                radial-gradient(circle at 12% 14%, rgba(255, 240, 220, 0.9) 0%, rgba(255, 240, 220, 0) 36%),
-                radial-gradient(circle at 86% 18%, rgba(244, 216, 183, 0.75) 0%, rgba(244, 216, 183, 0) 34%),
-                linear-gradient(160deg, var(--bg-main) 0%, var(--bg-secondary) 100%);
-            /* 背景画在 body 上，内容比视口矮时下方会露白出现接缝，撑满视口 */
-            min-height: 100vh;
-            min-height: 100dvh;
-            display: flex;
-            justify-content: center;
-            padding: 28px 18px calc(40px + env(safe-area-inset-bottom));
-            line-height: 1.55;
-            -webkit-tap-highlight-color: transparent;
-            transition: background 0.26s ease, color 0.2s ease;
-        }
-
-        .container { width: 100%; max-width: 760px; position: relative; }
-
-        .topbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 18px;
-            animation: rise-in 0.4s ease-out both;
-        }
-        .back-link {
-            color: var(--text-muted);
-            text-decoration: none;
-            font-size: 0.9rem;
-            padding: 6px 10px;
-            border-radius: 999px;
-            transition: color 0.2s ease;
-        }
-        .back-link:hover { color: var(--accent-strong); }
-        .theme-toggle-btn { min-width: 104px; padding: 9px 14px; }
-
-        header { text-align: center; margin-bottom: 26px; animation: rise-in 0.5s ease-out both; }
-
-        header h1 {
-            font-family: 'Noto Serif SC', 'Songti SC', serif;
-            font-size: clamp(2rem, 4.3vw, 2.8rem);
-            letter-spacing: 0.04em;
-            color: #5c3d24;
-            margin-bottom: 8px;
-        }
-
-        header p { color: var(--text-secondary); font-size: 1.02rem; }
-
-        .filter-section {
-            background: var(--paper);
-            border: 1px solid rgba(228, 204, 176, 0.78);
-            box-shadow: var(--shadow-soft);
-            border-radius: var(--radius-lg);
-            padding: 14px 18px;
-            margin-bottom: 18px;
-            animation: rise-in 0.55s ease-out both;
-        }
-        .filter-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
-        .filter-btn {
-            border: 1px solid #d6b58f;
-            background: #fff7ee;
-            color: #80583a;
-            border-radius: 999px;
-            padding: 9px 15px;
-            font-size: 0.9rem;
-            min-height: 40px;
-            cursor: pointer;
-            transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.18s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-        }
-        .filter-btn:hover, .filter-btn.active {
-            background: linear-gradient(160deg, #d3955a 0%, #be7736 100%);
-            color: #fff;
-            border-color: #b46a2d;
-            box-shadow: 0 7px 14px rgba(167, 101, 44, 0.24);
-            transform: translateY(-1px);
-        }
-        .filter-btn:active { transform: scale(0.98); }
-
-        .progress {
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-            margin-bottom: 14px;
-            animation: rise-in 0.55s ease-out both;
-        }
-
-        .card-container {
-            background: var(--paper);
-            border: 1px solid rgba(228, 204, 176, 0.78);
-            box-shadow: var(--shadow-soft);
-            border-radius: var(--radius-xl);
-            padding: 34px 28px;
-            min-height: 312px;
-            margin-bottom: 18px;
-            position: relative;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            animation: rise-in 0.6s ease-out both;
-        }
-
-        .card-container::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            background:
-                linear-gradient(130deg, rgba(255, 244, 228, 0.75) 0%, rgba(255, 244, 228, 0) 46%),
-                repeating-linear-gradient(0deg, rgba(191, 147, 107, 0.035) 0, rgba(191, 147, 107, 0.035) 1px, transparent 1px, transparent 6px);
-        }
-
-        .card-category, .card-content, .card-hint, .card-source { position: relative; z-index: 1; }
-
-        .card-source {
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 0.86rem;
-            margin-top: 12px;
-        }
-
-        .card-container.is-guess { cursor: pointer; }
-
-        .card-category {
-            font-size: 0.9rem;
-            color: #896a4d;
-            margin-bottom: 12px;
-            text-align: center;
-        }
-
-        .card-content {
-            font-family: 'Noto Serif SC', 'Songti SC', serif;
-            font-size: clamp(1.28rem, 2.7vw, 1.68rem);
-            line-height: 1.75;
-            color: #422c1a;
-            text-align: center;
-        }
-
-        .card-hint {
-            margin-top: 16px;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-            text-align: center;
-            line-height: 1.7;
-        }
-
-        .controls {
-            display: flex;
-            justify-content: center;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-bottom: 20px;
-            animation: rise-in 0.65s ease-out both;
-        }
-
-        .btn {
-            border: none;
-            border-radius: 999px;
-            min-height: 44px;
-            padding: 12px 28px;
-            font-size: 0.98rem;
-            font-weight: 600;
-            cursor: pointer;
-            letter-spacing: 0.02em;
-            transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease, filter 0.2s ease;
-        }
-        .btn:hover { transform: translateY(-1px); }
-        .btn:active { transform: translateY(0) scale(0.98); }
-        .btn {
-            background: linear-gradient(160deg, var(--accent) 0%, var(--accent-strong) 100%);
-            color: #fff;
-            box-shadow: 0 8px 18px rgba(166, 98, 38, 0.3);
-        }
-        .btn-secondary {
-            background: #fff3e5;
-            color: #875734;
-            border: 1px solid #e0bf9b;
-            box-shadow: 0 8px 16px rgba(113, 76, 40, 0.12);
-        }
-        .btn:focus-visible { outline: 2px solid #b96a2b; outline-offset: 2px; }
-
-        .footer-note {
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 0.85rem;
-            animation: rise-in 0.7s ease-out both;
-        }
-
-        @keyframes rise-in {
-            from { opacity: 0; transform: translateY(14px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        @media (max-width: 600px) {
-            body { padding: 16px 12px calc(26px + env(safe-area-inset-bottom)); }
-            header { margin-bottom: 18px; }
-            header p { font-size: 0.95rem; }
-            .card-container { padding: 26px 18px; min-height: 280px; }
-            .card-content { font-size: clamp(1.12rem, 4.7vw, 1.35rem); line-height: 1.66; }
-            .btn { width: 100%; min-height: 46px; padding-top: 11px; padding-bottom: 11px; }
-            .controls { flex-direction: column; align-items: stretch; gap: 8px; }
-            .filter-btn { min-height: 44px; padding: 8px 14px; }
-        }
-
-        @media (max-width: 360px) {
-            body { padding: 14px 10px calc(20px + env(safe-area-inset-bottom)); }
-            header h1 { font-size: 1.82rem; letter-spacing: 0.02em; }
-            header p { font-size: 0.9rem; }
-            .card-container { min-height: 248px; padding: 20px 14px; }
-            .card-content { font-size: 1.05rem; line-height: 1.62; }
-            .btn { min-height: 46px; font-size: 0.94rem; }
-        }
-
-        @media (max-width: 420px) {
-            .filter-buttons .filter-btn { flex: 1 1 calc(50% - 8px); text-align: center; }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after { animation: none !important; transition: none !important; }
-        }
-
-        :root[data-theme='dark'] .card-content { color: #f7e7d2; }
-        :root[data-theme='dark'] .card-category { color: #d4b493; }
+        .is-guess { cursor: pointer; }
+        .is-guess .card-hint { color: var(--accent-strong); text-decoration: underline; }
         /* ---- 详细解释面板 ---- */
         .sheet-backdrop {
             position: fixed;
             inset: 0;
             background: rgba(61, 44, 31, 0.42);
-            backdrop-filter: blur(2px);
             z-index: 40;
-            animation: fade-in 0.2s ease-out both;
         }
         .sheet {
             position: fixed;
@@ -264,7 +48,6 @@
             border-top-right-radius: var(--radius-xl);
             box-shadow: 0 -14px 40px rgba(95, 60, 25, 0.26);
             padding: 22px 24px calc(28px + env(safe-area-inset-bottom));
-            animation: sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
         }
         .sheet-head {
             display: flex;
@@ -295,77 +78,57 @@
         .sheet-close:focus-visible { outline: 2px solid #b96a2b; outline-offset: 2px; }
         .sheet-section { margin-top: 18px; }
         .sheet-label {
-            font-size: 0.82rem;
+            font-size: 0.9375rem;
             font-weight: 600;
             letter-spacing: 0.08em;
-            color: #a17a52;
+            color: var(--text-secondary);
             margin-bottom: 6px;
         }
         .sheet p { color: var(--text-secondary); font-size: 0.97rem; line-height: 1.78; margin: 0; }
         .sheet ol { margin: 0; padding-left: 1.3em; color: var(--text-secondary); font-size: 0.95rem; line-height: 1.78; }
         .sheet ol li { margin-bottom: 5px; }
-        .sheet-example {
-            background: var(--paper-strong);
-            border: 1px solid rgba(228, 204, 176, 0.7);
-            border-radius: var(--radius-md);
-            padding: 12px 14px;
-        }
-
-        @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-        @keyframes sheet-up {
-            from { opacity: 0; transform: translateX(-50%) translateY(24px); }
-            to { opacity: 1; transform: translateX(-50%) translateY(0); }
-        }
-
         :root[data-theme='dark'] .sheet { background: var(--paper); border-color: rgba(140, 110, 80, 0.6); }
         :root[data-theme='dark'] .sheet h2 { color: #f7e7d2; }
         :root[data-theme='dark'] .sheet-close { background: #3a3027; border-color: #6b563f; color: #e3ccb2; }
         :root[data-theme='dark'] .sheet-close:hover { background: #463a2e; }
-        :root[data-theme='dark'] .sheet-example { background: #352c24; border-color: rgba(140, 110, 80, 0.5); }
 
         @media (max-width: 600px) {
             .sheet { max-height: 90dvh; padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); }
             .sheet h2 { font-size: 1.26rem; }
             .sheet-close { min-height: 44px; }
         }
-        @media (max-width: 600px) {
-            .controls .btn-secondary { width: 100%; }
-        }
-
     </style>
     <link rel="manifest" href="./manifest.webmanifest">
 </head>
-<body>
-    <div class="container">
+<body class="card-app">
+    <main class="container">
         <div class="topbar">
             <a class="back-link" href="../">← 返回工具箱</a>
-            <button class="btn-secondary btn theme-toggle-btn" id="themeToggleBtn" type="button" aria-label="切换夜间护眼模式">夜间护眼</button>
+            <button class="theme-toggle-btn" id="themeToggleBtn" type="button" aria-pressed="false">深色模式</button>
         </div>
-        <header>
-            <h1>🧩 思维模型卡</h1>
-            <p>抽一个思维模型，套到眼前的事上</p>
+        <header class="page-head">
+            <h1>思维模型卡</h1>
         </header>
         <div class="filter-section">
-            <div class="filter-buttons" id="categoryFilters">
+            <div class="filter-buttons" id="categoryFilters" role="group" aria-label="分类">
                 <button class="filter-btn active" data-cat="all">全部</button>
                 <button class="filter-btn" data-cat="use">用一下</button>
-                <button class="filter-btn" data-cat="talk">讲一遍</button>
+                <button class="filter-btn" data-cat="talk">讲经历</button>
                 <button class="filter-btn" data-cat="guess">猜模型</button>
             </div>
         </div>
         <div class="progress" id="progress"></div>
-        <div class="card-container" id="cardContainer">
-            <div class="card-category" id="cardCategory"></div>
+        <div aria-live="polite" class="card-container" id="cardContainer">
             <div class="card-content" id="cardContent"></div>
             <div class="card-source" id="cardSource"></div>
             <div class="card-hint" id="cardHint"></div>
         </div>
         <div class="controls">
             <button class="btn" id="nextBtn">换一张卡</button>
-            <button class="btn-secondary btn" id="explainBtn" type="button" aria-haspopup="dialog">看详细解释</button>
+            <button class="btn-secondary btn" id="explainBtn" type="button" aria-haspopup="dialog">查看原理</button>
         </div>
-        <div class="footer-note">用法：先有一件真的事 → 再挑一个模型 → 点「看详细解释」补原理。25 个模型，来自 16 本书</div>
-    </div>
+    </main>
+    <script src="../shared/deck.js"></script>
     <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
     <div class="sheet" id="detailSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
         <div class="sheet-head">
@@ -616,36 +379,12 @@
                     "否则就盯着谁在做，判断它会不会从下面吃掉你。"],
               example: "硬盘厂放弃小容量新架构、功能机厂商看不上智能手机、传统车厂轻视电动车——都是同一套逻辑。" },
         ];
-        const CAT_LABEL = { all: "随机模型", use: "用一下", talk: "讲一遍", guess: "猜模型" };
         const $ = (id) => document.getElementById(id);
         let cat = "all";
         let revealed = true;
         const queues = {};
 
-        // 夜间护眼模式（与各工具一致）
-        function applyTheme(theme) {
-            // 本工具只有 dark / light 两档。共享键是别的工具写的，值可能不是
-            // 这两者之一（例如 bible 的 forest / warm），原样写进 data-theme
-            // 会让 CSS 选择器全部落空，页面既不是浅色也不是深色。
-            theme = theme === 'dark' ? 'dark' : 'light';
-            document.documentElement.setAttribute('data-theme', theme);
-            $("themeToggleBtn").textContent = theme === 'dark' ? '暖色模式' : '夜间护眼';
-            $("themeToggleBtn").setAttribute('aria-pressed', String(theme === 'dark'));
-            try { localStorage.setItem('mental-models-theme', theme); localStorage.setItem('toolbox-theme', theme); } catch (e) {}
-        }
-        $("themeToggleBtn").addEventListener("click", () => {
-            const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-            applyTheme(current === 'dark' ? 'light' : 'dark');
-        });
-        (function initTheme() {
-            let saved = null;
-            try {
-                // 本工具键优先；没有时跟随工具箱共享键（只会是 dark / light）
-                saved = localStorage.getItem('mental-models-theme') || localStorage.getItem('toolbox-theme');
-            } catch (e) {}
-            const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-            applyTheme(saved || (prefersDark ? 'dark' : 'light'));
-        })();
+        setupDeckTheme("mental-models-theme");
 
         function shuffle(arr) {
             for (let i = arr.length - 1; i > 0; i--) {
@@ -659,18 +398,25 @@
 
         function render(m, idx, total) {
             const guessing = cat === "guess";
-            $("cardContainer").classList.toggle("is-guess", guessing);
-            $("cardCategory").textContent = "「" + CAT_LABEL[cat] + "」";
+            const card = $("cardContainer");
+            const canReveal = guessing && !revealed;
+            card.classList.toggle("is-guess", canReveal);
+            if (canReveal) {
+                card.tabIndex = 0;
+                card.setAttribute("role", "button");
+            } else {
+                card.removeAttribute("role");
+                card.removeAttribute("tabindex");
+            }
             if (guessing && !revealed) {
                 $("cardContent").textContent = m.guess;
                 $("cardSource").textContent = "";
-                $("cardHint").textContent = "点卡片看答案";
+                $("cardHint").textContent = "揭晓答案";
             } else {
                 $("cardContent").textContent = m.name;
-                $("cardSource").textContent = "《" + m.book + "》· " + m.author;
-                if (cat === "talk") $("cardHint").textContent = "讲一个：" + m.talk;
-                else if (cat === "guess") $("cardHint").textContent = "答案如上。讲一个：" + m.talk;
-                else $("cardHint").textContent = "问自己：" + m.use;
+                $("cardSource").textContent = "《" + m.book + "》 " + m.author;
+                if (cat === "talk" || guessing) $("cardHint").textContent = m.talk;
+                else $("cardHint").textContent = m.use;
             }
             $("progress").textContent = `第 ${idx} / ${total} 个模型`;
         }
@@ -687,8 +433,16 @@
             render(current, currentIdx, p.length);
         }
 
+        $("cardContainer").addEventListener("keydown", (event) => {
+            if (!revealed && (event.key === "Enter" || event.key === " ")) {
+                event.preventDefault();
+                $("cardContainer").click();
+                $("explainBtn").focus();
+            }
+        });
         $("cardContainer").addEventListener("click", () => {
             if (cat !== "guess" || revealed || !current) return;
+            if (!window.getSelection().isCollapsed) return;
             revealed = true;
             render(current, currentIdx, pool().length);
         });
@@ -697,7 +451,7 @@
         function openSheet() {
             if (!current) return;
             $("sheetTitle").textContent = current.name;
-            $("sheetMeta").textContent = "《" + current.book + "》· " + current.author;
+            $("sheetMeta").textContent = "《" + current.book + "》 " + current.author;
             $("sheetPrinciple").textContent = current.principle;
             $("sheetExample").textContent = current.example;
             const how = $("sheetHow");
@@ -707,6 +461,7 @@
                 li.textContent = step;
                 how.appendChild(li);
             });
+            document.querySelector("main").inert = true;
             $("sheetBackdrop").hidden = false;
             $("detailSheet").hidden = false;
             $("detailSheet").scrollTop = 0;
@@ -715,6 +470,7 @@
         }
 
         function closeSheet() {
+            document.querySelector("main").inert = false;
             $("sheetBackdrop").hidden = true;
             $("detailSheet").hidden = true;
             document.body.style.overflow = "";
@@ -732,10 +488,11 @@
         $("categoryFilters").addEventListener("click", (e) => {
             const btn = e.target.closest(".filter-btn");
             if (!btn) return;
-            cat = btn.dataset.cat;
-            document.querySelectorAll("#categoryFilters .filter-btn").forEach((b) => b.classList.toggle("active", b === btn));
+            cat = selectDeckFilter($("categoryFilters"), "cat", btn.dataset.cat);
+            saveDeckFilters({ mode: cat });
             next();
         });
+        cat = selectDeckFilter($("categoryFilters"), "cat", new URLSearchParams(location.search).get("mode"));
         next();
     </script>
     <script>

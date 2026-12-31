@@ -7,31 +7,33 @@ function createElement(tag, className, text) {
 
 export function renderCard({ currentCard, categoryNames, levelNames, progress, elements }) {
     const {
-        emptyState,
+        cardContainer,
         cardContent,
         cardCategory,
         cardLevel,
         cardQuestion,
+        drawBtn,
         saveBtn,
         shareBtn
     } = elements;
 
     if (!currentCard) {
-        emptyState.hidden = false;
+        cardContainer.hidden = true;
         cardContent.hidden = true;
         saveBtn.hidden = true;
         shareBtn.hidden = true;
+        if (drawBtn) drawBtn.textContent = '抽取卡牌';
         return;
     }
 
-    emptyState.hidden = true;
+    cardContainer.hidden = false;
     cardContent.hidden = false;
     cardCategory.textContent = categoryNames[currentCard.category] || currentCard.category;
     cardLevel.textContent = levelNames[String(currentCard.level)] || `第${currentCard.level}级`;
-    cardLevel.className = `card-level level-${currentCard.level}`;
     cardQuestion.textContent = currentCard.question;
     saveBtn.hidden = false;
     shareBtn.hidden = false;
+    if (drawBtn) drawBtn.textContent = '再抽一张';
 
     renderProgress(progress, elements);
 }
@@ -48,29 +50,31 @@ export function renderProgress(progress, elements) {
     node.textContent = `本轮第 ${progress.drawn} / ${progress.total} 张`;
 }
 
-export function renderHistory({ history, levelNames, historyList }) {
+export function renderHistory(options) {
+    const { history, historyList, limit = 10 } = options;
     historyList.replaceChildren();
 
-    if (!history.length) {
-        const empty = createElement('div', 'empty-state');
-        empty.appendChild(createElement('p', '', '暂无对话记录'));
-        historyList.appendChild(empty);
-        return;
-    }
+    if (!history.length) return;
 
     const fragment = document.createDocumentFragment();
-    history.forEach((item) => {
+    history.slice(0, limit).forEach((item) => {
         const wrapper = createElement('div', 'history-item');
         wrapper.appendChild(createElement('div', 'timestamp', item.timestamp));
-
-        const badge = createElement('span', `level-badge level-${item.card.level}`);
-        badge.textContent = levelNames[String(item.card.level)] || `第${item.card.level}级`;
-        wrapper.appendChild(badge);
 
         wrapper.appendChild(createElement('div', 'question', item.card.question));
         wrapper.appendChild(createElement('div', 'answer', item.answer));
         fragment.appendChild(wrapper);
     });
 
+    if (history.length > limit) {
+        const more = createElement('button', 'btn btn-secondary', '查看更多记录');
+        more.addEventListener('click', () => {
+            renderHistory({ ...options, limit: limit + 10 });
+            const firstNew = historyList.children[limit];
+            firstNew.tabIndex = -1;
+            firstNew.focus({ preventScroll: true });
+        });
+        fragment.appendChild(more);
+    }
     historyList.appendChild(fragment);
 }

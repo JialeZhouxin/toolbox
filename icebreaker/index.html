@@ -3,329 +3,76 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#c27a3a">
+    <meta name="theme-color" content="#a86428">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="破冰游戏">
     <link rel="icon" href="./icons/icon-192.png">
     <link rel="apple-touch-icon" href="./icons/icon-192.png">
     <title>破冰游戏</title>
+    <script>
+        // 首屏防闪：只设 data-theme，切换逻辑仍由 shared/deck.js 负责。
+        (function () {
+            var t = null;
+            try { t = localStorage.getItem('icebreaker-theme') || localStorage.getItem('toolbox-theme'); } catch (e) {}
+            if (t !== 'dark' && t !== 'light') {
+                t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            }
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
     <link rel="stylesheet" href="../shared/theme.css">
     <style>
-
-
-        body {
-            font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
-            color: var(--text-primary);
-            background:
-                radial-gradient(circle at 12% 14%, rgba(255, 240, 220, 0.9) 0%, rgba(255, 240, 220, 0) 36%),
-                radial-gradient(circle at 86% 18%, rgba(244, 216, 183, 0.75) 0%, rgba(244, 216, 183, 0) 34%),
-                linear-gradient(160deg, var(--bg-main) 0%, var(--bg-secondary) 100%);
-            /* 背景画在 body 上，内容比视口矮时下方会露白出现接缝，撑满视口 */
-            min-height: 100vh;
-            min-height: 100dvh;
-            display: flex;
-            justify-content: center;
-            padding: 28px 18px calc(40px + env(safe-area-inset-bottom));
-            line-height: 1.55;
-            -webkit-tap-highlight-color: transparent;
-            transition: background 0.26s ease, color 0.2s ease;
-        }
-
-        .container { width: 100%; max-width: 760px; position: relative; }
-
-        .topbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 18px;
-            animation: rise-in 0.4s ease-out both;
-        }
-        .back-link {
-            color: var(--text-muted);
-            text-decoration: none;
-            font-size: 0.9rem;
-            padding: 6px 10px;
-            border-radius: 999px;
-            transition: color 0.2s ease;
-        }
-        .back-link:hover { color: var(--accent-strong); }
-        .theme-toggle-btn { min-width: 104px; padding: 9px 14px; }
-
-        header { text-align: center; margin-bottom: 26px; animation: rise-in 0.5s ease-out both; }
-
-        header h1 {
-            font-family: 'Noto Serif SC', 'Songti SC', serif;
-            font-size: clamp(2rem, 4.3vw, 2.8rem);
-            letter-spacing: 0.04em;
-            color: #5c3d24;
-            margin-bottom: 8px;
-        }
-
-        header p { color: var(--text-secondary); font-size: 1.02rem; }
-
-        .mode-section {
-            background: var(--paper);
-            border: 1px solid rgba(228, 204, 176, 0.78);
-            box-shadow: var(--shadow-soft);
-            border-radius: var(--radius-lg);
-            padding: 14px 18px;
-            margin-bottom: 18px;
-            animation: rise-in 0.55s ease-out both;
-        }
-        .filter-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
-        .filter-btn {
-            border: 1px solid #d6b58f;
-            background: #fff7ee;
-            color: #80583a;
-            border-radius: 999px;
-            padding: 9px 15px;
-            font-size: 0.9rem;
-            min-height: 40px;
-            cursor: pointer;
-            transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.18s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-        }
-        .filter-btn:hover, .filter-btn.active {
-            background: linear-gradient(160deg, #d3955a 0%, #be7736 100%);
-            color: #fff;
-            border-color: #b46a2d;
-            box-shadow: 0 7px 14px rgba(167, 101, 44, 0.24);
-            transform: translateY(-1px);
-        }
-        .filter-btn:active { transform: scale(0.98); }
-
-        .progress {
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-            margin-bottom: 14px;
-            animation: rise-in 0.55s ease-out both;
-        }
-
-        .card-container {
-            background: var(--paper);
-            border: 1px solid rgba(228, 204, 176, 0.78);
-            box-shadow: var(--shadow-soft);
-            border-radius: var(--radius-xl);
-            padding: 34px 28px;
-            min-height: 312px;
-            margin-bottom: 18px;
-            position: relative;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            animation: rise-in 0.6s ease-out both;
-        }
-
-        .card-container::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            background:
-                linear-gradient(130deg, rgba(255, 244, 228, 0.75) 0%, rgba(255, 244, 228, 0) 46%),
-                repeating-linear-gradient(0deg, rgba(191, 147, 107, 0.035) 0, rgba(191, 147, 107, 0.035) 1px, transparent 1px, transparent 6px);
-        }
-
-        .card-category, .card-content, .card-hint { position: relative; z-index: 1; }
-
-        .card-category {
-            font-size: 0.9rem;
-            color: #896a4d;
-            margin-bottom: 12px;
-            text-align: center;
-        }
-
-        .card-content {
-            font-family: 'Noto Serif SC', 'Songti SC', serif;
-            font-size: clamp(1.28rem, 2.7vw, 1.68rem);
-            line-height: 1.75;
-            color: #422c1a;
-            text-align: center;
-        }
-        .card-content.word {
-            font-size: clamp(1.6rem, 4vw, 2.4rem);
-            font-weight: 700;
-            letter-spacing: 0.06em;
-        }
-        .card-content.masked {
-            color: #b49b7e;
-            letter-spacing: 0.2em;
-        }
-
-        /* 经典游戏：规则文本较长，统一一个左对齐、可滚动的版式 */
-        .card-container.game-mode { justify-content: flex-start; }
+        .card-content.word { font-size: 1.75rem; font-weight: 600; }
+        .masked { color: var(--text-secondary); }
         .card-content.game {
-            font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
-            font-size: 0.98rem;
+            font: inherit;
             line-height: 1.8;
             text-align: left;
-            max-height: min(58vh, 520px);
+            max-height: min(42vh, 420px);
             overflow-y: auto;
-            overscroll-behavior: contain;
-            padding-right: 8px;
-            scrollbar-width: thin;
+            padding-right: var(--space-2);
         }
-        .game-title {
-            font-family: 'Noto Serif SC', 'Songti SC', serif;
-            font-size: 1.45rem;
-            font-weight: 700;
-            color: #5c3d24;
-            margin-bottom: 6px;
-        }
-        .game-summary { color: #7a5a3c; font-size: 0.95rem; margin-bottom: 10px; }
-        .game-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-        .game-meta span {
-            background: #fff3e2;
-            border: 1px solid #e8cbaa;
-            color: #8a5f39;
-            border-radius: 999px;
-            padding: 3px 10px;
-            font-size: 0.82rem;
-            line-height: 1.5;
-        }
-        .game-rules { border-top: 1px dashed #e3c6a6; padding-top: 12px; }
-        .game-rules p { margin: 0 0 0.7em; }
-        .game-rules p:last-child { margin-bottom: 0; }
-
-        .card-hint {
-            margin-top: 16px;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-            text-align: center;
-            line-height: 1.7;
-        }
-
-        .controls {
-            display: flex;
-            justify-content: center;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-bottom: 20px;
-            animation: rise-in 0.65s ease-out both;
-        }
-
-        .btn {
-            border: none;
-            border-radius: 999px;
-            min-height: 44px;
-            padding: 12px 28px;
-            font-size: 0.98rem;
-            font-weight: 600;
-            cursor: pointer;
-            letter-spacing: 0.02em;
-            transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease, filter 0.2s ease;
-        }
-        .btn:hover { transform: translateY(-1px); }
-        .btn:active { transform: translateY(0) scale(0.98); }
-        .btn {
-            background: linear-gradient(160deg, var(--accent) 0%, var(--accent-strong) 100%);
-            color: #fff;
-            box-shadow: 0 8px 18px rgba(166, 98, 38, 0.3);
-        }
-        .btn-secondary {
-            background: #fff3e5;
-            color: #875734;
-            border: 1px solid #e0bf9b;
-            box-shadow: 0 8px 16px rgba(113, 76, 40, 0.12);
-        }
-        .btn:focus-visible { outline: 2px solid #b96a2b; outline-offset: 2px; }
-
-        .footer-note {
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 0.85rem;
-            animation: rise-in 0.7s ease-out both;
-        }
-
-        @keyframes rise-in {
-            from { opacity: 0; transform: translateY(14px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
+        .game-title { font: 600 1.375rem/1.5 var(--font-serif); margin-bottom: var(--space-2); }
+        .game-summary, .game-meta, .game-mode .card-hint { color: var(--text-secondary); font-size: .9375rem; }
+        .game-meta { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+        .game-rules p { margin-top: var(--space-3); }
         @media (max-width: 600px) {
-            body { padding: 16px 12px calc(26px + env(safe-area-inset-bottom)); }
-            header { margin-bottom: 18px; }
-            header p { font-size: 0.95rem; }
-            .card-container { padding: 26px 18px; min-height: 280px; }
-            .card-content { font-size: clamp(1.12rem, 4.7vw, 1.35rem); line-height: 1.66; }
-            .card-content.word { font-size: clamp(1.4rem, 6vw, 1.9rem); }
-            .btn { width: 100%; min-height: 46px; padding-top: 11px; padding-bottom: 11px; }
-            /* 顶部返回链接与主题按钮并排，按钮不撑满整行 */
-            .theme-toggle-btn { width: auto; flex: 0 0 auto; }
-            .back-link { white-space: nowrap; }
-            .controls { flex-direction: column; align-items: stretch; gap: 8px; }
-            .filter-btn { min-height: 44px; padding: 8px 14px; }
+            #modeFilters .filter-btn { padding-inline: 5px; }
         }
-
-        @media (max-width: 360px) {
-            body { padding: 14px 10px calc(20px + env(safe-area-inset-bottom)); }
-            header h1 { font-size: 1.82rem; letter-spacing: 0.02em; }
-            header p { font-size: 0.9rem; }
-            .card-container { min-height: 248px; padding: 20px 14px; }
-            .card-content { font-size: 1.05rem; line-height: 1.62; }
-            .card-content.word { font-size: 1.3rem; }
-            .btn { min-height: 46px; font-size: 0.94rem; }
-        }
-
-        @media (max-width: 420px) {
-            .filter-buttons .filter-btn { flex: 1 1 calc(50% - 8px); text-align: center; }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after { animation: none !important; transition: none !important; }
-        }
-
-        :root[data-theme='dark'] .card-content { color: #f7e7d2; }
-        :root[data-theme='dark'] .card-content.masked { color: #7d6853; }
-        :root[data-theme='dark'] .card-category { color: #d4b493; }
-        :root[data-theme='dark'] .game-title { color: #f3e2cc; }
-        :root[data-theme='dark'] .game-summary { color: #d9b998; }
-        :root[data-theme='dark'] .game-meta span {
-            background: rgba(255, 255, 255, 0.06);
-            border-color: rgba(255, 255, 255, 0.16);
-            color: #e0c3a2;
-        }
-        :root[data-theme='dark'] .game-rules { border-top-color: rgba(255, 255, 255, 0.14); }
     </style>
     <link rel="manifest" href="./manifest.webmanifest">
 </head>
-<body>
-    <div class="container">
+<body class="card-app">
+    <main class="container">
         <div class="topbar">
             <a class="back-link" href="../">← 返回工具箱</a>
-            <button class="btn-secondary btn theme-toggle-btn" id="themeToggleBtn" type="button" aria-label="切换夜间护眼模式">夜间护眼</button>
+            <button class="theme-toggle-btn" id="themeToggleBtn" type="button" aria-pressed="false">深色模式</button>
         </div>
-        <header>
-            <h1>🎉 破冰游戏</h1>
-            <p>人还不熟？来一局就熟了</p>
+        <header class="page-head">
+            <h1>破冰游戏</h1>
         </header>
         <div class="mode-section">
-            <div class="filter-buttons" id="modeFilters">
+            <div class="filter-buttons" id="modeFilters" role="group" aria-label="游戏模式">
                 <button class="filter-btn active" data-mode="card">话题卡</button>
                 <button class="filter-btn" data-mode="team">默契测试</button>
                 <button class="filter-btn" data-mode="liar">两真一假</button>
                 <button class="filter-btn" data-mode="draw">你画我猜</button>
                 <button class="filter-btn" data-mode="classic">经典游戏</button>
             </div>
-            <div class="filter-buttons" id="categoryFilters" style="margin-top: 12px;"></div>
+            <div class="filter-buttons" id="categoryFilters" role="group" aria-label="分类筛选"></div>
         </div>
         <div class="progress" id="progress"></div>
-        <div class="card-container" id="cardContainer">
-            <div class="card-category" id="cardCategory"></div>
+        <div aria-live="polite" class="card-container" id="cardContainer">
             <div class="card-content" id="cardContent"></div>
             <div class="card-hint" id="cardHint"></div>
         </div>
         <div class="controls">
-            <button class="btn btn-secondary" id="revealBtn" style="display:none;">我是画手，查看词语</button>
+            <button class="btn btn-secondary" id="revealBtn" style="display:none;">查看词语</button>
             <button class="btn" id="nextBtn">换一个</button>
         </div>
-        <div class="footer-note">
-            轮流抽题回答，答完自动打乱再来一轮<br>
-            经典游戏选自梁廷益《破冰游戏（第一集）》（1998），由扫描件识别整理
-        </div>
-    </div>
+    </main>
+    <script src="../shared/deck.js"></script>
     <script>
         const TOPICS = {
             light: [
@@ -420,20 +167,16 @@
             ],
         };
         const CATS = {
-            card: [["all", "全部"], ["light", "轻松热场"], ["deep", "深入走心"], ["funny", "搞怪无厘头"]],
-            draw: [["all", "全部"], ["easy", "简单 · 物品"], ["mid", "中等 · 动作"], ["hard", "困难 · 成语"]],
+            card: [["all", "全部"], ["light", "轻松"], ["deep", "深入"], ["funny", "搞怪"]],
+            draw: [["all", "全部"], ["easy", "简单"], ["mid", "中等"], ["hard", "困难"]],
             classic: [
                 ["all", "全部"],
-                ["A", "A 认识探索期"],
-                ["B", "B 冲突变迁期"],
-                ["C", "C 合群外展期"],
-                ["D", "D 倍增退修期"],
-                ["E", "E 其它"],
+                ["A", "认识探索期"],
+                ["B", "冲突变迁期"],
+                ["C", "合群外展期"],
+                ["D", "倍增退修期"],
+                ["E", "其它"],
             ],
-        };
-        const CAT_LABEL = {
-            card: { all: "随机话题", light: "轻松热场", deep: "深入走心", funny: "搞怪无厘头" },
-            draw: { all: "随机词库", easy: "简单 · 物品", mid: "中等 · 动作", hard: "困难 · 成语" },
         };
         const $ = (id) => document.getElementById(id);
         let mode = "card";
@@ -443,30 +186,7 @@
         const queues = { card: {}, team: [], liar: [], draw: {}, classic: {} };
         let classicLoading = null;
 
-        // 夜间护眼模式（与各工具一致）
-        function applyTheme(theme) {
-            // 本工具只有 dark / light 两档。共享键是别的工具写的，值可能不是
-            // 这两者之一（例如 bible 的 forest / warm），原样写进 data-theme
-            // 会让 CSS 选择器全部落空，页面既不是浅色也不是深色。
-            theme = theme === 'dark' ? 'dark' : 'light';
-            document.documentElement.setAttribute('data-theme', theme);
-            $("themeToggleBtn").textContent = theme === 'dark' ? '暖色模式' : '夜间护眼';
-            $("themeToggleBtn").setAttribute('aria-pressed', String(theme === 'dark'));
-            try { localStorage.setItem('icebreaker-theme', theme); localStorage.setItem('toolbox-theme', theme); } catch (e) {}
-        }
-        $("themeToggleBtn").addEventListener('click', () => {
-            const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-            applyTheme(current === 'dark' ? 'light' : 'dark');
-        });
-        (function initTheme() {
-            let saved = null;
-            try {
-                // 本工具键优先；没有时跟随工具箱共享键（只会是 dark / light）
-                saved = localStorage.getItem('icebreaker-theme') || localStorage.getItem('toolbox-theme');
-            } catch (e) {}
-            const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-            applyTheme(saved || (prefersDark ? 'dark' : 'light'));
-        })();
+        setupDeckTheme("icebreaker-theme");
 
         function shuffle(arr) {
             for (let i = arr.length - 1; i > 0; i--) {
@@ -516,43 +236,43 @@
             { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
         ));
 
-        const CLASSIC_CAT_NAMES = {
-            A: "A. 认识探索期", B: "B. 冲突变迁期", C: "C. 合群外展期",
-            D: "D. 倍增退修期", E: "E. 其它",
-        };
-
         function renderClassic(game) {
             const chips = [];
-            if (game.time) chips.push("⏱ " + game.time);
-            if (game.materials) chips.push("🧰 " + game.materials);
+            if (game.time) chips.push("用时：" + game.time);
+            if (game.materials) chips.push("材料：" + game.materials);
             const rules = String(game.rules || "").split(/\n{2,}/).filter((p) => p.trim())
                 .map((p) => `<p>${esc(p.trim())}</p>`).join("");
-            $("cardCategory").textContent = `${CLASSIC_CAT_NAMES[game.cat] || ""} · 第 ${game.num} 个 · 原书 p.${game.page}`;
             $("cardContent").className = "card-content game";
             $("cardContent").innerHTML =
                 `<div class="game-title">${esc(game.title)}</div>` +
                 (game.summary ? `<div class="game-summary">${esc(game.summary)}</div>` : "") +
                 (chips.length ? `<div class="game-meta">${chips.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : "") +
                 `<div class="game-rules">${rules}</div>`;
-            $("cardHint").textContent = "规则来自扫描件自动识别，个别字词可能有误 · 原书繁体已转简体";
+            $("cardHint").textContent = "梁廷益《破冰游戏（第一集）》第 " + game.page + " 页，扫描文字可能有误。";
             $("cardContainer").classList.add("game-mode");
             $("cardContent").scrollTop = 0;
         }
 
         function next() {
             revealed = false;
+            $("nextBtn").disabled = false;
+            $("nextBtn").textContent = { card: "下一题", team: "下一题", liar: "换个主题", draw: "换个词", classic: "换个游戏" }[mode];
             $("cardContainer").classList.remove("game-mode");
             if (mode === "classic") {
                 if (!window.ICEBREAKER_GAMES) {
-                    $("cardCategory").textContent = "经典游戏";
+                    $("nextBtn").disabled = true;
                     $("cardContent").className = "card-content";
                     $("cardContent").textContent = "正在载入游戏规则…";
                     $("cardHint").textContent = "";
                     $("progress").textContent = "";
+                    if (classicLoading) return;
                     loadClassicData().then(() => {
                         if (mode === "classic") next();
                     }).catch(() => {
-                        $("cardContent").textContent = "游戏数据载入失败，请刷新页面重试";
+                        if (mode !== "classic") return;
+                        $("nextBtn").disabled = false;
+                        $("nextBtn").textContent = "重试";
+                        $("cardContent").textContent = "无法加载游戏规则";
                         $("cardHint").textContent = "";
                     });
                     return;
@@ -568,25 +288,22 @@
                 const pool = cat === "all" ? [...TOPICS.light, ...TOPICS.deep, ...TOPICS.funny] : TOPICS[cat];
                 if (!queues.card[cat] || !queues.card[cat].length) queues.card[cat] = shuffle(pool.slice());
                 const item = queues.card[cat].pop();
-                $("cardCategory").textContent = "「" + CAT_LABEL.card[cat] + "」";
                 $("cardContent").textContent = item;
                 $("cardContent").className = "card-content";
-                $("cardHint").textContent = "轮到谁就谁来回答，其他人也可以补充";
+                $("cardHint").textContent = "轮流回答，其他人可以补充。";
                 $("progress").textContent = `第 ${pool.length - queues.card[cat].length} / ${pool.length} 题`;
             } else if (mode === "team") {
                 if (!queues.team.length) queues.team = shuffle(TEAM.slice());
-                $("cardCategory").textContent = "全员投票";
-                $("cardContent").textContent = "全组投票：" + queues.team.pop();
+                $("cardContent").textContent = queues.team.pop();
                 $("cardContent").className = "card-content";
-                $("cardHint").textContent = "每人轮流猜一个答案，得票最多的当选";
-                $("progress").textContent = `共 ${TEAM.length} 题 · 答完自动打乱`;
+                $("cardHint").textContent = "每人投一票，得票最多的人当选。";
+                $("progress").textContent = `第 ${TEAM.length - queues.team.length} / ${TEAM.length} 题`;
             } else if (mode === "liar") {
                 if (!queues.liar.length) queues.liar = shuffle(LIAR.slice());
-                $("cardCategory").textContent = "本期主题";
                 $("cardContent").textContent = queues.liar.pop();
                 $("cardContent").className = "card-content";
-                $("cardHint").innerHTML = '规则：每人说 3 句话，<b>2 句真 1 句假</b>，其他人猜哪句是假的。<br>围绕主题编你的三句话，一轮猜完换下一个人。';
-                $("progress").textContent = `共 ${LIAR.length} 个主题 · 抽完自动打乱`;
+                $("cardHint").textContent = '围绕主题说两句真话和一句假话，其他人猜哪句是假的。';
+                $("progress").textContent = `第 ${LIAR.length - queues.liar.length} / ${LIAR.length} 个主题`;
             } else {
                 const pool = drawPool();
                 if (!queues.draw[cat] || !queues.draw[cat].length) queues.draw[cat] = shuffle(pool.slice());
@@ -597,34 +314,35 @@
         }
 
         function renderDraw() {
-            $("cardCategory").textContent = "「" + CAT_LABEL.draw[cat] + "」";
             $("cardContent").className = "card-content word" + (revealed ? "" : " masked");
             if (revealed) {
                 $("cardContent").textContent = currentWord;
-                $("cardHint").textContent = "画出来，但不能写这个字本身哦";
+                $("cardHint").textContent = "用画表达，不能写字。";
                 $("revealBtn").textContent = "遮住词语";
             } else {
                 $("cardContent").textContent = maskWord(currentWord);
-                $("cardHint").textContent = "词语已遮住 · 只有画手能查看，别偷看哦";
-                $("revealBtn").textContent = "我是画手，查看词语";
+                $("cardHint").textContent = "请把屏幕交给画手。";
+                $("revealBtn").textContent = "查看词语";
             }
         }
 
-        $("modeFilters").addEventListener("click", (e) => {
-            const btn = e.target.closest(".filter-btn");
-            if (!btn) return;
-            mode = btn.dataset.mode;
+        function setMode(value, category) {
+            mode = selectDeckFilter($("modeFilters"), "mode", value);
             cat = "all";
-            document.querySelectorAll("#modeFilters .filter-btn").forEach((b) => b.classList.toggle("active", b === btn));
             buildCategoryButtons();
+            if (CATS[mode]) cat = selectDeckFilter($("categoryFilters"), "cat", category);
             $("revealBtn").style.display = mode === "draw" ? "" : "none";
             next();
+        }
+        $("modeFilters").addEventListener("click", (event) => {
+            if (!event.target.dataset.mode) return;
+            setMode(event.target.dataset.mode, "all");
+            saveDeckFilters({ mode, category: cat });
         });
-        $("categoryFilters").addEventListener("click", (e) => {
-            const btn = e.target.closest(".filter-btn");
-            if (!btn) return;
-            cat = btn.dataset.cat;
-            document.querySelectorAll("#categoryFilters .filter-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        $("categoryFilters").addEventListener("click", (event) => {
+            if (!event.target.dataset.cat) return;
+            cat = selectDeckFilter($("categoryFilters"), "cat", event.target.dataset.cat);
+            saveDeckFilters({ mode, category: cat });
             next();
         });
         $("revealBtn").addEventListener("click", () => {
@@ -633,8 +351,8 @@
             renderDraw();
         });
         $("nextBtn").addEventListener("click", next);
-        buildCategoryButtons();
-        next();
+        const params = new URLSearchParams(location.search);
+        setMode(params.get("mode"), params.get("category"));
     </script>
     <script>
         // 注册 Service Worker（file:// 下不可用，跳过）

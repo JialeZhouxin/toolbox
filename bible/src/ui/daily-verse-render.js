@@ -38,7 +38,7 @@ function renderMiniCalendar(history, days = 7) {
         const isToday = i === 0;
         const cls = ['calendar-day', done ? 'completed' : '', isToday ? 'today' : ''].filter(Boolean).join(' ');
         html += `
-            <div class="${cls}" title="${key}">
+            <div class="${cls}" title="${key} ${done ? '已记录' : '未记录'}">
                 <span class="day-label">${WEEKDAY_NAMES[d.getDay()]}</span>
                 <span class="day-dot"></span>
             </div>
@@ -89,29 +89,25 @@ export function renderTodayVerse({ container, verse, history = [], streak = 0, o
         <div class="daily-card-section">
             <div class="daily-card-header">
                 <div class="daily-card-title">
-                    <span class="daily-icon">📖</span>
                     <span>今日经文</span>
-                    ${streak > 0 ? `<span class="daily-streak">🔥 ${streak} 天</span>` : ''}
+                    ${streak > 0 ? `<span class="daily-streak">连续 ${streak} 天</span>` : ''}
                 </div>
-                <div class="daily-calendar-mini">
-                    ${renderMiniCalendar(history)}
-                </div>
+                ${history.length ? `<div class="daily-calendar-mini" role="group" aria-label="最近 7 天记录">${renderMiniCalendar(history)}</div>` : ''}
             </div>
             <div class="daily-card-content">
                 <div class="daily-card-display ${answered ? 'answered' : ''}">
-                    <div class="daily-card-badge">今日经文</div>
                     <div class="daily-verse-body">${escapeHtml(stripEditorialNotes(verse.text))}</div>
-                    <div class="daily-verse-ref">—— ${escapeHtml(verse.reference)}</div>
+                    <div class="daily-verse-ref">${escapeHtml(verse.reference)}</div>
                     <div class="daily-card-actions">
                         ${answered ? `
                             <div class="daily-card-status answered">
                                 <span>✓ 今天已写下感受</span>
                             </div>
                         ` : `
-                            <button class="btn" data-action="answer">✍️ 写下感受</button>
-                            <button class="btn btn-secondary" data-action="next">🔄 换一句</button>
+                            <button class="btn btn-secondary" data-action="answer">写下感受</button>
+                            <button class="btn btn-secondary" data-action="next">换一句</button>
                         `}
-                        <button class="btn btn-secondary" data-action="context">📖 查看上下文</button>
+                        <button class="btn btn-secondary" data-action="context">查看上下文</button>
                     </div>
                 </div>
             </div>
