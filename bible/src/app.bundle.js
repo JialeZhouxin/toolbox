@@ -3,7 +3,7 @@
  *
  * 用途：file:// 直接打开 index.html 时加载（此协议下不能用 ES modules）。
  * 生成：node scripts/build-bundle.js
- * 模块顺序（25 个）： src/data/cards.js, src/core/card-service.js, src/core/storage-migration.js, src/core/history-store.js, src/core/date-utils.js, src/core/history-filter.js, src/core/reference-utils.js, src/core/history-import.js, src/core/verse-text.js, src/core/html2canvas-loader.js, src/core/history-export.js, src/ui/render.js, src/core/stats.js, src/core/check-in.js, src/ui/stats-render.js, src/core/daily-verse-service.js, src/core/verse-search-service.js, src/core/verse-context-service.js, src/ui/daily-verse-render.js, src/ui/verse-context-render.js, src/data/book-names.js, src/ui/verse-note-render.js, src/core/voice-service.js, src/ui/voice-render.js, src/main.js
+ * 模块顺序（25 个）： src/data/cards.js, src/core/card-service.js, src/core/storage-migration.js, src/core/history-store.js, src/core/date-utils.js, src/core/history-filter.js, src/core/reference-utils.js, src/core/history-import.js, src/core/verse-text.js, src/core/html2canvas-loader.js, src/core/history-export.js, src/ui/render.js, src/core/stats.js, src/core/check-in.js, src/ui/stats-render.js, src/core/daily-verse-service.js, src/core/verse-search-service.js, src/core/verse-context-service.js, src/ui/voice-render.js, src/ui/daily-verse-render.js, src/ui/verse-context-render.js, src/data/book-names.js, src/ui/verse-note-render.js, src/core/voice-service.js, src/main.js
  * 未打包（体积大 / 动态 import）： src/data/bible-full.js
  */
 
@@ -15234,40 +15234,48 @@ function createElement(tag, className, text) {
     return node;
 }
 
-function renderCard({ currentCard, categoryNames, elements }) {
+function renderCard({ currentCard, elements }) {
     const {
         cardContainer,
-        cardContent,
-        cardCategory,
         cardQuestion,
+        drawBtn,
         saveBtn,
         contextBtn,
         shareBtn
     } = elements;
 
+    if (!cardContainer || !cardQuestion) return;
+
+    const show = (button, visible) => {
+        if (!button) return;
+        button.hidden = !visible;
+    };
+
+    if (drawBtn) {
+        const hasCard = Boolean(currentCard);
+        drawBtn.textContent = hasCard ? '再抽一句' : '抽取金句';
+        drawBtn.classList.toggle('btn-secondary', hasCard);
+    }
+
     if (!currentCard) {
         cardContainer.hidden = true;
-        cardContent.style.display = 'none';
-        saveBtn.style.display = 'none';
-        if (contextBtn) contextBtn.style.display = 'none';
-        shareBtn.style.display = 'none';
+        show(saveBtn, false);
+        show(contextBtn, false);
+        show(shareBtn, false);
         return;
     }
 
     cardContainer.hidden = false;
-    cardContent.style.display = 'block';
-    const themeId = getCardThemeId(currentCard);
-    cardCategory.textContent = categoryNames[themeId] || currentCard.category || '';
 
     // 正文显示经文原文；〔…〕编者注只在显示层剥离，数据源不动
     cardQuestion.innerHTML = `
         <div class="verse-text">${escapeHtml(stripEditorialNotes(currentCard.text))}</div>
-        <div class="verse-reference">${escapeHtml(currentCard.reference)}</div>
+        <div class="verse-reference">${escapeHtml(currentCard.reference || '')}</div>
     `;
 
-    saveBtn.style.display = 'inline-block';
-    if (contextBtn) contextBtn.style.display = 'inline-block';
-    shareBtn.style.display = 'inline-block';
+    show(saveBtn, true);
+    show(contextBtn, Boolean(currentCard.reference));
+    show(shareBtn, true);
 }
 
 /**
@@ -16475,12 +16483,341 @@ function isHighlightedVerse(verse, range) {
     return verse >= range.verseStart && verse <= range.verseEnd;
 }
 
+// ==================== src/ui/voice-render.js ====================
+/**
+ * 语音功能 UI 渲染模块
+ * 提供朗读按钮和语音输入按钮的渲染
+ */
+
+/**
+ * 创建朗读按钮
+ * @param {Object} options - 配置选项
+ * @param {Function} options.onClick - 点击回调
+ * @param {boolean} options.isActive - 是否正在朗读
+ * @param {boolean} options.disabled - 是否禁用
+ * @returns {HTMLElement} 按钮元素
+ */
+function createReadAloudButton(options = {}) {
+    const { onClick, isActive = false, disabled = false } = options;
+
+    const button = document.createElement('button');
+    button.className = `text-btn voice-read-btn${isActive ? ' active' : ''}`;
+    button.setAttribute('type', 'button');
+    button.setAttribute('aria-label', isActive ? '停止朗读' : '朗读经文');
+    button.setAttribute('aria-pressed', String(isActive));
+    button.setAttribute('title', isActive ? '点击停止朗读' : '点击朗读经文');
+    button.disabled = disabled;
+
+    const labelSpan = document.createElement('span');
+    labelSpan.className = 'voice-btn-label';
+    labelSpan.textContent = isActive ? '停止朗读' : '朗读';
+    button.appendChild(labelSpan);
+
+    // 原生 button 已处理 Enter / 空格，不要再自己监听 keydown，否则会触发两次
+    if (onClick) {
+        button.addEventListener('click', onClick);
+    }
+
+    return button;
+}
+
+/**
+ * 创建语音输入按钮
+ * @param {Object} options - 配置选项
+ * @param {Function} options.onClick - 点击回调
+ * @param {boolean} options.isActive - 是否正在录音
+ * @param {boolean} options.disabled - 是否禁用
+ * @param {string} options.size - 按钮大小 ('small' | 'normal')
+ * @returns {HTMLElement} 按钮元素
+ */
+function createVoiceInputButton(options = {}) {
+    const { onClick, isActive = false, disabled = false, size = 'normal' } = options;
+
+    const button = document.createElement('button');
+    button.className = `voice-btn voice-input-btn ${isActive ? 'active' : ''} voice-btn-${size}`;
+    button.setAttribute('type', 'button');
+    button.setAttribute('aria-label', isActive ? '停止语音输入' : '开始语音输入');
+    button.setAttribute('aria-pressed', String(isActive));
+    button.setAttribute('title', isActive ? '点击停止录音' : '点击开始语音输入');
+    button.disabled = disabled;
+
+    // 图标
+    const iconSpan = document.createElement('span');
+    iconSpan.setAttribute('aria-hidden', 'true');
+    iconSpan.textContent = isActive ? '⏹️' : '🎤';
+    button.appendChild(iconSpan);
+
+    // 只有 normal 大小显示文本标签
+    if (size === 'normal') {
+        const labelSpan = document.createElement('span');
+        labelSpan.className = 'voice-btn-label';
+        labelSpan.textContent = isActive ? '停止' : '语音输入';
+        button.appendChild(labelSpan);
+    }
+
+    // 原生 button 已处理 Enter / 空格，不要再自己监听 keydown，否则会触发两次
+
+    // 点击事件
+    if (onClick) {
+        button.addEventListener('click', onClick);
+    }
+
+    return button;
+}
+
+/**
+ * 创建语音状态指示器
+ * @param {Object} options - 配置选项
+ * @param {string} options.status - 状态类型 ('idle' | 'listening' | 'processing' | 'error')
+ * @param {string} options.message - 状态消息
+ * @returns {HTMLElement} 状态指示器元素
+ */
+function createVoiceStatusIndicator(options = {}) {
+    const { status = 'idle', message = '' } = options;
+
+    const indicator = document.createElement('div');
+    indicator.className = `voice-status voice-status-${status}`;
+    indicator.setAttribute('role', 'status');
+    indicator.setAttribute('aria-live', 'polite');
+    indicator.setAttribute('aria-atomic', 'true');
+
+    // 图标
+    const iconSpan = document.createElement('span');
+    iconSpan.className = 'voice-status-icon';
+    iconSpan.setAttribute('aria-hidden', 'true');
+
+    switch (status) {
+        case 'listening':
+            iconSpan.textContent = '🎙️';
+            break;
+        case 'processing':
+            iconSpan.textContent = '⏳';
+            break;
+        case 'error':
+            iconSpan.textContent = '⚠️';
+            break;
+        default:
+            iconSpan.textContent = '';
+    }
+
+    if (iconSpan.textContent) {
+        indicator.appendChild(iconSpan);
+    }
+
+    // 消息文本
+    if (message) {
+        const textSpan = document.createElement('span');
+        textSpan.className = 'voice-status-text';
+        textSpan.textContent = message;
+        indicator.appendChild(textSpan);
+    }
+
+    return indicator;
+}
+
+/**
+ * 更新语音按钮状态
+ * @param {HTMLElement} button - 按钮元素
+ * @param {Object} options - 配置选项
+ * @param {boolean} options.isActive - 是否激活
+ * @param {string} options.type - 按钮类型 ('read' | 'input')
+ */
+function updateVoiceButtonState(button, options = {}) {
+    const { isActive = false, type = 'read' } = options;
+
+    if (!button) return;
+
+    // 更新类名（朗读按钮保持文字按钮样式，仅用 active 区分状态）
+    button.classList.toggle('active', isActive);
+
+    // 更新 ARIA 属性
+    button.setAttribute('aria-pressed', String(isActive));
+
+    // 更新图标和标签
+    const iconSpan = button.querySelector('span[aria-hidden="true"]');
+    const labelSpan = button.querySelector('.voice-btn-label');
+
+    if (iconSpan) {
+        iconSpan.textContent = isActive ? '⏹️' : '🎤';
+    }
+
+    if (labelSpan) {
+        labelSpan.textContent = isActive
+            ? (type === 'read' ? '停止朗读' : '停止')
+            : (type === 'read' ? '朗读' : '语音输入');
+    }
+
+    // 更新标题
+    button.setAttribute('title', isActive
+        ? (type === 'read' ? '点击停止朗读' : '点击停止录音')
+        : (type === 'read' ? '点击朗读经文' : '点击开始语音输入')
+    );
+
+    button.setAttribute('aria-label', isActive
+        ? (type === 'read' ? '停止朗读' : '停止语音输入')
+        : (type === 'read' ? '朗读经文' : '开始语音输入')
+    );
+}
+
+/**
+ * 更新语音状态指示器
+ * @param {HTMLElement} indicator - 指示器元素
+ * @param {Object} options - 配置选项
+ * @param {string} options.status - 状态类型
+ * @param {string} options.message - 状态消息
+ */
+function updateVoiceStatusIndicator(indicator, options = {}) {
+    const { status = 'idle', message = '' } = options;
+
+    if (!indicator) return;
+
+    // 更新类名
+    indicator.className = `voice-status voice-status-${status}`;
+
+    // 清空内容
+    indicator.replaceChildren();
+
+    // 图标
+    const iconSpan = document.createElement('span');
+    iconSpan.className = 'voice-status-icon';
+    iconSpan.setAttribute('aria-hidden', 'true');
+
+    switch (status) {
+        case 'listening':
+            iconSpan.textContent = '🎙️';
+            break;
+        case 'processing':
+            iconSpan.textContent = '⏳';
+            break;
+        case 'error':
+            iconSpan.textContent = '⚠️';
+            break;
+        default:
+            iconSpan.textContent = '';
+    }
+
+    if (iconSpan.textContent) {
+        indicator.appendChild(iconSpan);
+    }
+
+    // 消息文本
+    if (message) {
+        const textSpan = document.createElement('span');
+        textSpan.className = 'voice-status-text';
+        textSpan.textContent = message;
+        indicator.appendChild(textSpan);
+    }
+}
+
+/**
+ * 创建带语音输入的文本域包装器
+ * @param {Object} options - 配置选项
+ * @param {HTMLElement} options.textarea - 文本域元素
+ * @param {Function} options.onVoiceInput - 语音输入回调
+ * @param {boolean} options.isListening - 是否正在录音
+ * @returns {HTMLElement} 包装器元素
+ */
+function createTextareaWithVoiceInput(options = {}) {
+    const { textarea, onVoiceInput, isListening = false } = options;
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'textarea-with-voice';
+
+    // 将文本域移入包装器
+    if (textarea && textarea.parentNode) {
+        textarea.parentNode.insertBefore(wrapper, textarea);
+        wrapper.appendChild(textarea);
+    }
+
+    // 创建语音输入容器
+    const voiceContainer = document.createElement('div');
+    voiceContainer.className = 'voice-input-container';
+
+    // 状态指示器
+    const statusIndicator = createVoiceStatusIndicator({
+        status: isListening ? 'listening' : 'idle',
+        message: isListening ? '正在聆听...' : ''
+    });
+    statusIndicator.id = `${textarea?.id || 'textarea'}-voice-status`;
+    voiceContainer.appendChild(statusIndicator);
+
+    // 语音输入按钮
+    const voiceButton = createVoiceInputButton({
+        onClick: onVoiceInput,
+        isActive: isListening,
+        size: 'small'
+    });
+    voiceButton.id = `${textarea?.id || 'textarea'}-voice-btn`;
+    voiceContainer.appendChild(voiceButton);
+
+    wrapper.appendChild(voiceContainer);
+
+    return wrapper;
+}
+
+/**
+ * 渲染卡牌区域的语音控制按钮
+ * @param {Object} options - 配置选项
+ * @param {HTMLElement} options.container - 容器元素
+ * @param {Function} options.onReadAloud - 朗读回调
+ * @param {boolean} options.isReading - 是否正在朗读
+ * @param {boolean} options.disabled - 是否禁用
+ */
+function renderCardVoiceControls(options = {}) {
+    const { container, onReadAloud, isReading = false, disabled = false } = options;
+
+    if (!container) return;
+
+    container.replaceChildren();
+
+    const button = createReadAloudButton({
+        onClick: onReadAloud,
+        isActive: isReading,
+        disabled
+    });
+    button.id = 'cardReadAloudBtn';
+
+    container.appendChild(button);
+}
+
+/**
+ * 渲染模态框的语音输入控制
+ * @param {Object} options - 配置选项
+ * @param {HTMLElement} options.container - 容器元素
+ * @param {Function} options.onVoiceInput - 语音输入回调
+ * @param {boolean} options.isListening - 是否正在录音
+ * @param {string} options.status - 状态消息
+ */
+function renderModalVoiceControls(options = {}) {
+    const { container, onVoiceInput, isListening = false, status = '' } = options;
+
+    if (!container) return;
+
+    container.replaceChildren();
+
+    // 状态指示器
+    const statusIndicator = createVoiceStatusIndicator({
+        status: isListening ? 'listening' : (status ? 'processing' : 'idle'),
+        message: status
+    });
+
+    // 语音输入按钮
+    const voiceButton = createVoiceInputButton({
+        onClick: onVoiceInput,
+        isActive: isListening,
+        size: 'small'
+    });
+
+    container.appendChild(statusIndicator);
+    container.appendChild(voiceButton);
+}
+
 // ==================== src/ui/daily-verse-render.js ====================
 /**
  * 今日经文 UI 渲染
  *
- * 卡片显示经文原文 + 出处，并提供「写下感受」「换一句」。
- * 同时显示连续打卡天数与最近 7 天日历（沿用打卡数据）。
+ * 与主题抽取共用同一套单阅读区排版：经文原文 + 出处 + 紧邻的操作按钮。
+ * 连续天数与最近 7 天记录作为轻量辅助信息显示在上方。
  *
  * 「今天已写感受」按当天是否有 daily 来源记录判断，不再比对具体出处
  * （今日经文每次打开都会重新随机，出处不固定）。
@@ -16488,14 +16825,9 @@ function isHighlightedVerse(verse, range) {
 
 
 
+
 const WEEKDAY_NAMES = ['日', '一', '二', '三', '四', '五', '六'];
 
-/**
- * 渲染迷你日历（最近 N 天，标记已记录的日子）
- * @param {Array} history
- * @param {number} days
- * @returns {string}
- */
 function renderMiniCalendar(history, days = 7) {
     const stamps = new Set(
         history.map((item) => {
@@ -16512,22 +16844,17 @@ function renderMiniCalendar(history, days = 7) {
         const key = getLocalDateString(d);
         const done = stamps.has(key);
         const isToday = i === 0;
-        const cls = ['calendar-day', done ? 'completed' : '', isToday ? 'today' : ''].filter(Boolean).join(' ');
+        const cls = ['mini-day', done ? 'completed' : '', isToday ? 'today' : ''].filter(Boolean).join(' ');
         html += `
             <div class="${cls}" title="${key} ${done ? '已记录' : '未记录'}">
-                <span class="day-label">${WEEKDAY_NAMES[d.getDay()]}</span>
-                <span class="day-dot"></span>
+                <span class="mini-day-label">${WEEKDAY_NAMES[d.getDay()]}</span>
+                <span class="mini-day-dot"></span>
             </div>
         `;
     }
     return html;
 }
 
-/**
- * 转义 HTML
- * @param {string} text
- * @returns {string}
- */
 function escapeHtml(text) {
     return String(text == null ? '' : text)
         .replace(/&/g, '&amp;')
@@ -16537,64 +16864,71 @@ function escapeHtml(text) {
 }
 
 /**
- * 渲染今日经文区域
+ * 渲染今日经文阅读区
  * @param {Object} params
- * @param {HTMLElement} params.container - 容器
- * @param {Object} params.verse - 今日经文
- * @param {Array} params.history - 灵修记录
- * @param {number} params.streak - 连续打卡天数
- * @param {Function} params.onAnswer - 点「写下感受」
- * @param {Function} params.onNext - 点「换一句」
- * @param {Function} params.onContext - 点「查看上下文」
  */
-function renderTodayVerse({ container, verse, history = [], streak = 0, onAnswer, onNext, onContext }) {
+function renderTodayVerse({
+    container,
+    verse,
+    history = [],
+    streak = 0,
+    isReading = false,
+    readAloudDisabled = false,
+    onAnswer,
+    onNext,
+    onContext,
+    onShare,
+    onReadAloud
+}) {
     if (!container) return;
 
     if (!verse) {
-        container.innerHTML = `
-            <div class="daily-card-section">
-                <div class="daily-card-empty"><p>暂时取不到今日经文</p></div>
-            </div>
-        `;
+        container.innerHTML = '<p class="empty-state">暂时取不到今日经文</p>';
         return;
     }
 
     const answered = isTodayVerseAnswered(history);
+    const metaParts = [];
+    if (streak > 0) metaParts.push(`连续打卡 ${streak} 天`);
+    if (answered) metaParts.push('今天已写下感受');
+    const metaHtml = metaParts.length
+        ? `<div class="verse-meta">${metaParts.map((part) => `<span class="verse-meta-item">${escapeHtml(part)}</span>`).join('')}</div>`
+        : '';
+    const calendarHtml = history.length
+        ? `<div class="mini-calendar" role="group" aria-label="最近 7 天记录">${renderMiniCalendar(history)}</div>`
+        : '';
+    const metaRowHtml = metaHtml || calendarHtml
+        ? `<div class="verse-meta-row">${metaHtml}${calendarHtml}</div>`
+        : '';
 
     container.innerHTML = `
-        <div class="daily-card-section">
-            <div class="daily-card-header">
-                <div class="daily-card-title">
-                    <span>今日经文</span>
-                    ${streak > 0 ? `<span class="daily-streak">连续 ${streak} 天</span>` : ''}
-                </div>
-                ${history.length ? `<div class="daily-calendar-mini" role="group" aria-label="最近 7 天记录">${renderMiniCalendar(history)}</div>` : ''}
-            </div>
-            <div class="daily-card-content">
-                <div class="daily-card-display ${answered ? 'answered' : ''}">
-                    <div class="daily-verse-body">${escapeHtml(stripEditorialNotes(verse.text))}</div>
-                    <div class="daily-verse-ref">${escapeHtml(verse.reference)}</div>
-                    <div class="daily-card-actions">
-                        ${answered ? `
-                            <div class="daily-card-status answered">
-                                <span>✓ 今天已写下感受</span>
-                            </div>
-                        ` : `
-                            <button class="btn btn-secondary" data-action="answer">写下感受</button>
-                            <button class="btn btn-secondary" data-action="next">换一句</button>
-                        `}
-                        <button class="btn btn-secondary" data-action="context">查看上下文</button>
-                    </div>
-                </div>
+        <div class="verse-reader">
+            ${metaRowHtml}
+            <div class="verse-body">${escapeHtml(stripEditorialNotes(verse.text))}</div>
+            <div class="verse-ref">${escapeHtml(verse.reference || '')}</div>
+            <div class="verse-actions">
+                <button class="btn" type="button" data-action="answer">写下感受</button>
+                <button class="text-btn" type="button" data-action="next">换一句</button>
+                <button class="text-btn" type="button" data-action="context">查看上下文</button>
+                <button class="text-btn" type="button" data-action="share">分享</button>
             </div>
         </div>
     `;
 
+    const actionsEl = container.querySelector('.verse-actions');
+    if (actionsEl && onReadAloud && !readAloudDisabled) {
+        actionsEl.appendChild(createReadAloudButton({
+            onClick: onReadAloud,
+            isActive: isReading,
+            disabled: false
+        }));
+    }
+
+    const handlers = { answer: onAnswer, next: onNext, context: onContext, share: onShare };
     container.querySelectorAll('[data-action]').forEach((btn) => {
         btn.addEventListener('click', () => {
-            if (btn.dataset.action === 'answer' && onAnswer) onAnswer();
-            if (btn.dataset.action === 'next' && onNext) onNext();
-            if (btn.dataset.action === 'context' && onContext) onContext();
+            const handler = handlers[btn.dataset.action];
+            if (handler) handler();
         });
     });
 }
@@ -17370,344 +17704,10 @@ function getVoiceSupportStatus() {
     };
 }
 
-// ==================== src/ui/voice-render.js ====================
-/**
- * 语音功能 UI 渲染模块
- * 提供朗读按钮和语音输入按钮的渲染
- */
-
-/**
- * 创建朗读按钮
- * @param {Object} options - 配置选项
- * @param {Function} options.onClick - 点击回调
- * @param {boolean} options.isActive - 是否正在朗读
- * @param {boolean} options.disabled - 是否禁用
- * @returns {HTMLElement} 按钮元素
- */
-function createReadAloudButton(options = {}) {
-    const { onClick, isActive = false, disabled = false } = options;
-
-    const button = document.createElement('button');
-    button.className = `voice-btn voice-read-btn ${isActive ? 'active' : ''}`;
-    button.setAttribute('type', 'button');
-    button.setAttribute('aria-label', isActive ? '停止朗读' : '朗读经文');
-    button.setAttribute('aria-pressed', String(isActive));
-    button.setAttribute('title', isActive ? '点击停止朗读' : '点击朗读经文');
-    button.disabled = disabled;
-
-    // 图标
-    const iconSpan = document.createElement('span');
-    iconSpan.setAttribute('aria-hidden', 'true');
-    iconSpan.textContent = isActive ? '⏹️' : '🔊';
-    button.appendChild(iconSpan);
-
-    // 文本标签
-    const labelSpan = document.createElement('span');
-    labelSpan.className = 'voice-btn-label';
-    labelSpan.textContent = isActive ? '停止' : '朗读';
-    button.appendChild(labelSpan);
-
-    // 原生 button 已处理 Enter / 空格，不要再自己监听 keydown，否则会触发两次
-
-    // 点击事件
-    if (onClick) {
-        button.addEventListener('click', onClick);
-    }
-
-    return button;
-}
-
-/**
- * 创建语音输入按钮
- * @param {Object} options - 配置选项
- * @param {Function} options.onClick - 点击回调
- * @param {boolean} options.isActive - 是否正在录音
- * @param {boolean} options.disabled - 是否禁用
- * @param {string} options.size - 按钮大小 ('small' | 'normal')
- * @returns {HTMLElement} 按钮元素
- */
-function createVoiceInputButton(options = {}) {
-    const { onClick, isActive = false, disabled = false, size = 'normal' } = options;
-
-    const button = document.createElement('button');
-    button.className = `voice-btn voice-input-btn ${isActive ? 'active' : ''} voice-btn-${size}`;
-    button.setAttribute('type', 'button');
-    button.setAttribute('aria-label', isActive ? '停止语音输入' : '开始语音输入');
-    button.setAttribute('aria-pressed', String(isActive));
-    button.setAttribute('title', isActive ? '点击停止录音' : '点击开始语音输入');
-    button.disabled = disabled;
-
-    // 图标
-    const iconSpan = document.createElement('span');
-    iconSpan.setAttribute('aria-hidden', 'true');
-    iconSpan.textContent = isActive ? '⏹️' : '🎤';
-    button.appendChild(iconSpan);
-
-    // 只有 normal 大小显示文本标签
-    if (size === 'normal') {
-        const labelSpan = document.createElement('span');
-        labelSpan.className = 'voice-btn-label';
-        labelSpan.textContent = isActive ? '停止' : '语音输入';
-        button.appendChild(labelSpan);
-    }
-
-    // 原生 button 已处理 Enter / 空格，不要再自己监听 keydown，否则会触发两次
-
-    // 点击事件
-    if (onClick) {
-        button.addEventListener('click', onClick);
-    }
-
-    return button;
-}
-
-/**
- * 创建语音状态指示器
- * @param {Object} options - 配置选项
- * @param {string} options.status - 状态类型 ('idle' | 'listening' | 'processing' | 'error')
- * @param {string} options.message - 状态消息
- * @returns {HTMLElement} 状态指示器元素
- */
-function createVoiceStatusIndicator(options = {}) {
-    const { status = 'idle', message = '' } = options;
-
-    const indicator = document.createElement('div');
-    indicator.className = `voice-status voice-status-${status}`;
-    indicator.setAttribute('role', 'status');
-    indicator.setAttribute('aria-live', 'polite');
-    indicator.setAttribute('aria-atomic', 'true');
-
-    // 图标
-    const iconSpan = document.createElement('span');
-    iconSpan.className = 'voice-status-icon';
-    iconSpan.setAttribute('aria-hidden', 'true');
-
-    switch (status) {
-        case 'listening':
-            iconSpan.textContent = '🎙️';
-            break;
-        case 'processing':
-            iconSpan.textContent = '⏳';
-            break;
-        case 'error':
-            iconSpan.textContent = '⚠️';
-            break;
-        default:
-            iconSpan.textContent = '';
-    }
-
-    if (iconSpan.textContent) {
-        indicator.appendChild(iconSpan);
-    }
-
-    // 消息文本
-    if (message) {
-        const textSpan = document.createElement('span');
-        textSpan.className = 'voice-status-text';
-        textSpan.textContent = message;
-        indicator.appendChild(textSpan);
-    }
-
-    return indicator;
-}
-
-/**
- * 更新语音按钮状态
- * @param {HTMLElement} button - 按钮元素
- * @param {Object} options - 配置选项
- * @param {boolean} options.isActive - 是否激活
- * @param {string} options.type - 按钮类型 ('read' | 'input')
- */
-function updateVoiceButtonState(button, options = {}) {
-    const { isActive = false, type = 'read' } = options;
-
-    if (!button) return;
-
-    // 更新类名
-    button.classList.toggle('active', isActive);
-
-    // 更新 ARIA 属性
-    button.setAttribute('aria-pressed', String(isActive));
-
-    // 更新图标和标签
-    const iconSpan = button.querySelector('span[aria-hidden="true"]');
-    const labelSpan = button.querySelector('.voice-btn-label');
-
-    if (iconSpan) {
-        iconSpan.textContent = isActive ? '⏹️' : (type === 'read' ? '🔊' : '🎤');
-    }
-
-    if (labelSpan) {
-        labelSpan.textContent = isActive ? '停止' : (type === 'read' ? '朗读' : '语音输入');
-    }
-
-    // 更新标题
-    button.setAttribute('title', isActive
-        ? (type === 'read' ? '点击停止朗读' : '点击停止录音')
-        : (type === 'read' ? '点击朗读经文' : '点击开始语音输入')
-    );
-
-    button.setAttribute('aria-label', isActive
-        ? (type === 'read' ? '停止朗读' : '停止语音输入')
-        : (type === 'read' ? '朗读经文' : '开始语音输入')
-    );
-}
-
-/**
- * 更新语音状态指示器
- * @param {HTMLElement} indicator - 指示器元素
- * @param {Object} options - 配置选项
- * @param {string} options.status - 状态类型
- * @param {string} options.message - 状态消息
- */
-function updateVoiceStatusIndicator(indicator, options = {}) {
-    const { status = 'idle', message = '' } = options;
-
-    if (!indicator) return;
-
-    // 更新类名
-    indicator.className = `voice-status voice-status-${status}`;
-
-    // 清空内容
-    indicator.replaceChildren();
-
-    // 图标
-    const iconSpan = document.createElement('span');
-    iconSpan.className = 'voice-status-icon';
-    iconSpan.setAttribute('aria-hidden', 'true');
-
-    switch (status) {
-        case 'listening':
-            iconSpan.textContent = '🎙️';
-            break;
-        case 'processing':
-            iconSpan.textContent = '⏳';
-            break;
-        case 'error':
-            iconSpan.textContent = '⚠️';
-            break;
-        default:
-            iconSpan.textContent = '';
-    }
-
-    if (iconSpan.textContent) {
-        indicator.appendChild(iconSpan);
-    }
-
-    // 消息文本
-    if (message) {
-        const textSpan = document.createElement('span');
-        textSpan.className = 'voice-status-text';
-        textSpan.textContent = message;
-        indicator.appendChild(textSpan);
-    }
-}
-
-/**
- * 创建带语音输入的文本域包装器
- * @param {Object} options - 配置选项
- * @param {HTMLElement} options.textarea - 文本域元素
- * @param {Function} options.onVoiceInput - 语音输入回调
- * @param {boolean} options.isListening - 是否正在录音
- * @returns {HTMLElement} 包装器元素
- */
-function createTextareaWithVoiceInput(options = {}) {
-    const { textarea, onVoiceInput, isListening = false } = options;
-
-    const wrapper = document.createElement('div');
-    wrapper.className = 'textarea-with-voice';
-
-    // 将文本域移入包装器
-    if (textarea && textarea.parentNode) {
-        textarea.parentNode.insertBefore(wrapper, textarea);
-        wrapper.appendChild(textarea);
-    }
-
-    // 创建语音输入容器
-    const voiceContainer = document.createElement('div');
-    voiceContainer.className = 'voice-input-container';
-
-    // 状态指示器
-    const statusIndicator = createVoiceStatusIndicator({
-        status: isListening ? 'listening' : 'idle',
-        message: isListening ? '正在聆听...' : ''
-    });
-    statusIndicator.id = `${textarea?.id || 'textarea'}-voice-status`;
-    voiceContainer.appendChild(statusIndicator);
-
-    // 语音输入按钮
-    const voiceButton = createVoiceInputButton({
-        onClick: onVoiceInput,
-        isActive: isListening,
-        size: 'small'
-    });
-    voiceButton.id = `${textarea?.id || 'textarea'}-voice-btn`;
-    voiceContainer.appendChild(voiceButton);
-
-    wrapper.appendChild(voiceContainer);
-
-    return wrapper;
-}
-
-/**
- * 渲染卡牌区域的语音控制按钮
- * @param {Object} options - 配置选项
- * @param {HTMLElement} options.container - 容器元素
- * @param {Function} options.onReadAloud - 朗读回调
- * @param {boolean} options.isReading - 是否正在朗读
- * @param {boolean} options.disabled - 是否禁用
- */
-function renderCardVoiceControls(options = {}) {
-    const { container, onReadAloud, isReading = false, disabled = false } = options;
-
-    if (!container) return;
-
-    container.replaceChildren();
-
-    const button = createReadAloudButton({
-        onClick: onReadAloud,
-        isActive: isReading,
-        disabled
-    });
-    button.id = 'cardReadAloudBtn';
-
-    container.appendChild(button);
-}
-
-/**
- * 渲染模态框的语音输入控制
- * @param {Object} options - 配置选项
- * @param {HTMLElement} options.container - 容器元素
- * @param {Function} options.onVoiceInput - 语音输入回调
- * @param {boolean} options.isListening - 是否正在录音
- * @param {string} options.status - 状态消息
- */
-function renderModalVoiceControls(options = {}) {
-    const { container, onVoiceInput, isListening = false, status = '' } = options;
-
-    if (!container) return;
-
-    container.replaceChildren();
-
-    // 状态指示器
-    const statusIndicator = createVoiceStatusIndicator({
-        status: isListening ? 'listening' : (status ? 'processing' : 'idle'),
-        message: status
-    });
-
-    // 语音输入按钮
-    const voiceButton = createVoiceInputButton({
-        onClick: onVoiceInput,
-        isActive: isListening,
-        size: 'small'
-    });
-
-    container.appendChild(statusIndicator);
-    container.appendChild(voiceButton);
-}
-
 // ==================== src/main.js ====================
 const state = {
+    // 单阅读区当前视图：'daily'（今日经文）或 'draw'（主题抽取）
+    currentView: 'daily',
     currentCard: null,
     currentCategory: 'all',
     // 先在 init() 里跑迁移，再从 localStorage 读记录
@@ -17745,9 +17745,10 @@ const SHARED_THEME_KEY = 'toolbox-theme';
 const THEME_CHOICES = ['forest', 'warm', 'dark'];
 
 const elements = {
+    viewModeNav: document.getElementById('viewModeNav'),
+    dailyView: document.getElementById('dailyView'),
+    drawView: document.getElementById('drawView'),
     cardContainer: document.getElementById('cardContainer'),
-    cardContent: document.getElementById('cardContent'),
-    cardCategory: document.getElementById('cardCategory'),
     cardQuestion: document.getElementById('cardQuestion'),
     drawBtn: document.getElementById('drawBtn'),
     saveBtn: document.getElementById('saveBtn'),
@@ -17801,7 +17802,6 @@ const elements = {
     statsContainer: document.getElementById('statsContainer'),
     closeStatsBtn: document.getElementById('closeStatsBtn'),
     // 今日经文元素
-    dailyCardSection: document.getElementById('dailyCardSection'),
     dailyCardContainer: document.getElementById('dailyCardContainer'),
     // 记一节经文元素
     verseNoteBtn: document.getElementById('verseNoteBtn'),
@@ -17817,9 +17817,84 @@ const elements = {
 // 当前生成的图片数据
 let currentGeneratedImage = null;
 let shareRequestId = 0;
+// 本次打开分享弹窗时锁定的分享内容，保证预览、复制、图片、链接一致
+let shareSession = null;
 
 // 主题名称以 cards.js 的 categories 为唯一真源（不再从 HTML 按钮文案反推）
 const categoryNames = Object.fromEntries(categories.map((c) => [c.id, c.name]));
+
+const VIEWS = ['daily', 'draw'];
+
+function getViewFromParams(params) {
+    const view = params.get('view');
+    if (VIEWS.includes(view)) return view;
+    const mode = params.get('mode');
+    if (VIEWS.includes(mode)) return mode;
+    // 旧主题链接（?theme=comfort 或 ?mode=draw）没有 view 参数时默认进入主题抽取
+    if (params.has('theme') || params.get('themeFilter')) return 'draw';
+    return 'daily';
+}
+
+function getSourceForCard(card) {
+    if (!card) return 'draw';
+    if (card.isDailyVerse || card.isDailyCard || card.sourceHint === 'daily') return 'daily';
+    if (card.sourceHint === 'note' || card.category === 'note') return 'note';
+    return 'draw';
+}
+
+let todayVerseOverride = null;
+
+function getActiveTodayVerse() {
+    return todayVerseOverride || getTodayVerse(cards);
+}
+
+function getActiveVerseCard() {
+    return state.currentView === 'daily' ? getActiveTodayVerse() : state.currentCard;
+}
+
+/**
+ * 按经文与来源查找已写感受：只取同来源记录，
+ * 避免同一出处既有今日感受又有主题感受时互相串用，或今日无感受时借用主题感受。
+ */
+function findHistoryEntryForCard(card, source) {
+    if (!card) return null;
+    const targetRef = card.reference ? normalizeReference(card.reference) : '';
+    return state.history.find((entry) => entry.card && (
+        (entry.source || 'draw') === source && (
+            targetRef
+                ? normalizeReference(entry.card.reference) === targetRef
+                : entry.card.id === card.id
+        )
+    )) || null;
+}
+
+/**
+ * 构建分享弹窗、复制文本、分享图片、分享链接共用的同一份数据
+ */
+function buildSharePayload(card) {
+    const source = getSourceForCard(card);
+    const saved = findHistoryEntryForCard(card, source);
+    return {
+        cardId: card.id,
+        category: card.category,
+        level: card.level,
+        question: card.question,
+        reference: card.reference,
+        text: card.text,
+        source,
+        view: source === 'daily' ? 'daily' : 'draw',
+        answer: saved ? saved.answer : '',
+        timestamp: Date.now()
+    };
+}
+
+function getShareSession() {
+    if (!shareSession) {
+        const card = getActiveVerseCard();
+        if (card) shareSession = { card, data: buildSharePayload(card) };
+    }
+    return shareSession;
+}
 
 /**
  * 生成记录 id
@@ -17833,27 +17908,11 @@ function createRecordId() {
     return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function getSavedAnswerForCurrentCard() {
-    if (!state.currentCard) return '';
-    const { id, reference } = state.currentCard;
-    // 精选池扩充后卡片 id 会重排，优先按经文出处匹配历史记录；
-    // 出处用归一化后的形式比对，兼容旧的繁体卷名（啟示录 → 启示录）
-    const item = state.history.find((entry) => entry.card
-        && (reference
-            ? normalizeReference(entry.card.reference) === normalizeReference(reference)
-            : entry.card.id === id));
-    return item ? item.answer : '';
-}
-
 function refreshCardView() {
     renderCard({
         currentCard: state.currentCard,
-        categoryNames,
         elements
     });
-
-    // 渲染语音控制按钮
-    renderCardVoiceSection();
 }
 
 function getFilteredHistory() {
@@ -18244,26 +18303,50 @@ function showConfirm(message, action) {
 }
 
 /**
- * 停止正在进行的朗读（换一张卡时不能继续念上一节）
+ * 停止正在进行的朗读（换一张卡或切换视图时不能继续念上一节）
  */
 function stopReading() {
-    if (!state.voice.isReading) return;
     if (state.voice.synthesizer) state.voice.synthesizer.cancel();
     state.voice.isReading = false;
 }
 
 function drawCard() {
+    if (state.currentView !== 'draw') setView('draw');
     const filtered = filterCards(cards, state.currentCategory);
 
     if (!filtered.length) {
-        showToast('当前筛选条件下没有可用卡牌，请调整筛选后重试。', 'error');
+        showToast('当前筛选条件下没有可用经文，请调整筛选后重试。', 'error');
         return;
     }
 
     stopReading();
     state.currentCard = drawRandomCard(filtered);
     refreshCardView();
+    renderCardVoiceSection();
     elements.cardContainer.scrollIntoView({ block: 'nearest' });
+}
+
+function setView(view, options = {}) {
+    const { updateUrl = true } = options;
+    const nextView = VIEWS.includes(view) ? view : 'daily';
+    const changed = state.currentView !== nextView;
+    state.currentView = nextView;
+
+    if (elements.dailyView) elements.dailyView.hidden = nextView !== 'daily';
+    if (elements.drawView) elements.drawView.hidden = nextView !== 'draw';
+    if (elements.viewModeNav) {
+        elements.viewModeNav.querySelectorAll('[data-view]').forEach((button) => {
+            const active = button.dataset.view === nextView;
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-pressed', String(active));
+        });
+    }
+
+    if (changed) stopReading();
+    if (nextView === 'daily') initTodayVerse();
+    else renderCardVoiceSection();
+
+    if (updateUrl) syncFilters();
 }
 
 function openSaveModal(source = 'draw', card = state.currentCard) {
@@ -18327,13 +18410,18 @@ function saveAnswer() {
     refreshDailyCardView();
 }
 
-function openShareModal() {
-    if (!state.currentCard) return;
+function openShareModal(card = getActiveVerseCard()) {
+    if (!card) {
+        showToast('请先抽取一节经文', 'error');
+        return;
+    }
 
-    elements.shareQuestion.textContent = state.currentCard.reference
-        ? `${state.currentCard.reference}　${stripEditorialNotes(state.currentCard.text)}`
-        : (state.currentCard.question || '');
-    const answer = getSavedAnswerForCurrentCard();
+    shareSession = { card, data: buildSharePayload(card) };
+    const { data } = shareSession;
+    elements.shareQuestion.textContent = data.reference
+        ? `${data.reference}　${stripEditorialNotes(data.text)}`
+        : (data.question || '');
+    const answer = data.answer;
     elements.shareAnswer.hidden = !answer;
     elements.shareAnswer.textContent = answer;
     elements.imagePreviewContainer.style.display = 'none';
@@ -18343,6 +18431,7 @@ function openShareModal() {
 function closeShareModal() {
     hideDialog(elements.shareModal);
     currentGeneratedImage = null;
+    shareSession = null;
     shareRequestId++;
 }
 
@@ -18356,7 +18445,7 @@ let contextRequestId = 0;
  * @param {Object} [card] - 默认取当前卡牌
  */
 async function openContextModal(card) {
-    const target = card || state.currentCard;
+    const target = card || getActiveVerseCard();
     if (!target || !target.reference) {
         showToast('这节经文没有可显示的上下文', 'error');
         return;
@@ -18423,12 +18512,15 @@ function fallbackCopy(text) {
 }
 
 async function copyShareLink() {
-    if (!state.currentCard) return;
+    const session = getShareSession();
+    if (!session) return;
 
-    const verse = state.currentCard.reference
-        ? `${stripEditorialNotes(state.currentCard.text)}\n—— ${state.currentCard.reference}`
-        : (state.currentCard.question || '');
-    const text = `${verse}\n\n来自圣经金句`;
+    const { data } = session;
+    const verse = data.reference
+        ? `${stripEditorialNotes(data.text)}\n—— ${data.reference}`
+        : (data.question || '');
+    const answerText = data.answer ? `\n\n我的感受：${data.answer}` : '';
+    const text = `${verse}${answerText}\n\n来自圣经金句`;
 
     try {
         if (navigator.clipboard?.writeText) {
@@ -18459,10 +18551,12 @@ async function copyShareLink() {
  * 使用 html2canvas 将隐藏模板转为图片
  */
 async function generateShareImage() {
-    if (!state.currentCard) {
+    const session = getShareSession();
+    if (!session) {
         showToast('请先抽取一节经文', 'error');
         return;
     }
+    const { card, data } = session;
 
     if (elements.generateImageBtn.disabled) return;
     const requestId = ++shareRequestId;
@@ -18471,13 +18565,18 @@ async function generateShareImage() {
         showToast('正在生成分享图片...', 'info');
 
         // 更新分享卡片模板内容
-        elements.shareCardCategory.textContent = categoryNames[getCardThemeId(state.currentCard)] || state.currentCard.category || '';
-        elements.shareCardQuestion.textContent = stripEditorialNotes(state.currentCard.text) || state.currentCard.question || '';
+        const categoryEl = document.getElementById('shareCardCategory');
+        const categoryText = categoryNames[getCardThemeId(card)] || '';
+        if (categoryEl) {
+            categoryEl.textContent = categoryText;
+            categoryEl.style.display = categoryText ? '' : 'none';
+        }
+        elements.shareCardQuestion.textContent = stripEditorialNotes(data.text) || data.question || '';
         const shareRefEl = document.getElementById('shareCardRef');
-        if (shareRefEl) shareRefEl.textContent = state.currentCard.reference ? `—— ${state.currentCard.reference}` : '';
+        if (shareRefEl) shareRefEl.textContent = data.reference ? `—— ${data.reference}` : '';
 
-        // 获取用户回答
-        const answer = getSavedAnswerForCurrentCard();
+        // 使用同一份感受
+        const answer = data.answer;
         if (answer) {
             elements.shareCardAnswer.textContent = answer;
             elements.shareCardAnswerSection.style.display = 'block';
@@ -18547,29 +18646,16 @@ function downloadShareImage() {
  * 包含卡牌信息和用户回答
  */
 function generateShareLink() {
-    if (!state.currentCard) {
+    const session = getShareSession();
+    if (!session) {
         showToast('请先抽取一节经文', 'error');
         return;
     }
 
     try {
-        // 获取用户回答
-        const answer = getSavedAnswerForCurrentCard();
-
-        // 构建分享数据
-        // 分享数据自带经文，不依赖对方本地有没有这条记录
+        // 分享数据自带经文与感受，不依赖对方本地有没有这条记录
         // （手记不在精选金句池里，靠 cardId 查找会失败）
-        const shareData = {
-            cardId: state.currentCard.id,
-            category: state.currentCard.category,
-            level: state.currentCard.level,
-            question: state.currentCard.question,
-            reference: state.currentCard.reference,
-            text: state.currentCard.text,
-            source: state.currentCard.isDailyVerse ? 'daily' : (state.currentCard.sourceHint || state.pendingSource || 'draw'),
-            answer: answer || '',
-            timestamp: Date.now()
-        };
+        const shareData = session.data;
 
         // Base64 编码
         const encoded = btoa(encodeURIComponent(JSON.stringify(shareData)));
@@ -18625,9 +18711,15 @@ function handleShareLink() {
             return;
         }
 
-        // 设置当前卡牌
-        state.currentCard = card;
-        refreshCardView();
+        const source = shareData.source || (shareData.view === 'daily' ? 'daily' : 'draw');
+        card.sourceHint = source;
+        if (source === 'daily') {
+            card.isDailyVerse = true;
+            card.isDailyCard = true;
+        }
+
+        // 按分享来源显示到对应视图：今日经文分享进今日视图，主题/手记分享进主题视图
+        const targetView = source === 'daily' || shareData.view === 'daily' ? 'daily' : 'draw';
 
         // 如果有回答，添加到历史中
         if (shareData.answer) {
@@ -18636,7 +18728,7 @@ function handleShareLink() {
                 timestamp: new Date(shareData.timestamp || Date.now()).toLocaleString('zh-CN'),
                 card: card,
                 answer: shareData.answer,
-                source: shareData.source || 'draw'
+                source: source
             };
 
             // 检查是否已存在相同经文的感受
@@ -18645,16 +18737,28 @@ function handleShareLink() {
             );
             if (existingIndex === -1) {
                 state.history.unshift(historyItem);
-                saveHistory(state.history);
-                refreshHistoryView();
+                if (saveHistory(state.history)) refreshHistoryView();
             }
         }
 
-        // 清除 hash
-        window.history.replaceState(null, null, window.location.pathname + window.location.search);
+        if (targetView === 'daily') {
+            // 今日视图展示该分享经文，本次会话内保持，点「换一句」后恢复随机
+            todayVerseOverride = { ...card, isDailyVerse: true, isDailyCard: true, sourceHint: 'daily' };
+            setView('daily', { updateUrl: false });
+        } else {
+            setView('draw', { updateUrl: false });
+            state.currentCard = card;
+            refreshCardView();
+        }
 
-        showToast('已加载分享的经文', 'success');
-        elements.cardContainer.scrollIntoView({ block: 'nearest' });
+        // 清除 hash，保留 view 等查询参数并记录当前视图
+        syncFilters();
+        const url = new URL(window.location.href);
+        url.hash = '';
+        if (location.protocol !== 'file:') window.history.replaceState(null, '', url);
+
+        refreshDailyCardView();
+        if (targetView === 'draw') elements.cardContainer.scrollIntoView({ block: 'nearest' });
     } catch (error) {
         console.error('解析分享链接失败:', error);
         showToast('分享链接无效或已过期', 'error');
@@ -18770,11 +18874,20 @@ function hideDialog(modal) {
     modal.classList.remove('active');
     document.querySelector('main').inert = false;
     if (opener?.isConnected) opener.focus({ preventScroll: true });
-    else elements.drawBtn.focus({ preventScroll: true });
+    else {
+        const fallback = state.currentView === 'draw' ? elements.drawBtn : elements.verseNoteBtn;
+        if (fallback) fallback.focus({ preventScroll: true });
+    }
 }
 
 function syncFilters() {
     const url = new URL(location.href);
+    url.searchParams.delete('mode');
+    url.searchParams.delete('view');
+    // 默认今日不写 view；但 URL 带 theme（旧主题链接）时若用户显式切回今日，需写 view=daily 以免刷新又回到抽取
+    if (state.currentView !== 'daily' || state.currentCategory !== 'all') {
+        url.searchParams.set('view', state.currentView);
+    }
     const filters = { theme: state.currentCategory, ...state.historyFilters };
     for (const [key, value] of Object.entries(filters)) {
         if (value === 'all') url.searchParams.delete(key);
@@ -18806,12 +18919,19 @@ function setupEventListeners() {
             (event.shiftKey ? last : first).focus();
         }
     });
-    elements.drawBtn.addEventListener('click', drawCard);
-    elements.saveBtn.addEventListener('click', () => openSaveModal('draw'));
-    if (elements.contextBtn) {
-        elements.contextBtn.addEventListener('click', () => openContextModal());
+    if (elements.viewModeNav) {
+        elements.viewModeNav.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-view]');
+            if (!button) return;
+            setView(button.dataset.view);
+        });
     }
-    elements.shareBtn.addEventListener('click', openShareModal);
+    elements.drawBtn.addEventListener('click', drawCard);
+    elements.saveBtn.addEventListener('click', () => openSaveModal(getSourceForCard(state.currentCard), state.currentCard));
+    if (elements.contextBtn) {
+        elements.contextBtn.addEventListener('click', () => openContextModal(state.currentCard));
+    }
+    elements.shareBtn.addEventListener('click', () => openShareModal(state.currentCard));
     elements.confirmSaveBtn.addEventListener('click', saveAnswer);
     elements.cancelSaveBtn.addEventListener('click', closeSaveModal);
     elements.closeShareBtn.addEventListener('click', closeShareModal);
@@ -18865,8 +18985,9 @@ function setupEventListeners() {
     });
 
     elements.categoryFilters.addEventListener('click', (event) => {
-        if (!event.target.dataset.category) return;
-        setActiveFilterButton(elements.categoryFilters, event.target);
+        const button = event.target.closest('[data-category]');
+        if (!button) return;
+        setActiveFilterButton(elements.categoryFilters, button);
         syncFilters();
     });
 
@@ -18899,6 +19020,32 @@ function setupEventListeners() {
             if (event.target === elements.statsModal) closeStatsModal();
         });
     }
+
+    window.addEventListener('popstate', () => {
+        if (location.protocol === 'file:') return;
+        const params = new URLSearchParams(location.search);
+        const group = elements.categoryFilters;
+        const selected = [...group.children].find(button => button.dataset.category === params.get('theme'));
+        setActiveFilterButton(group, selected || group.firstElementChild);
+        setView(getViewFromParams(params), { updateUrl: false });
+        elements.historyFiltersContainer.querySelectorAll('select').forEach((select) => {
+            const key = select.dataset.filterType;
+            const value = params.get(key) || 'all';
+            if ([...select.options].some((option) => option.value === value)) {
+                select.value = value;
+                state.historyFilters[key] = value;
+            }
+        });
+        refreshHistoryView();
+        if (['browse', 'search'].includes(params.get('lookup'))) {
+            if (!elements.verseNoteModal.classList.contains('active')) openVerseNoteModal();
+        } else if (elements.verseNoteModal.classList.contains('active')) {
+            closeVerseNoteModal();
+        }
+    });
+    window.addEventListener('hashchange', () => {
+        if (location.hash.startsWith('#share=')) handleShareLink();
+    });
 
 }
 
@@ -18946,23 +19093,29 @@ function closeVerseNoteModal() {
 function initTodayVerse() {
     if (!elements.dailyCardContainer) return;
 
-    const verse = getTodayVerse(cards);
+    const verse = getActiveTodayVerse();
+    const hasTTS = state.voice.synthesizer !== null;
     renderTodayVerse({
         container: elements.dailyCardContainer,
         verse,
         history: state.history,
         streak: getStreakDays(),
-        onAnswer: () => openTodayVerseSave(),
+        isReading: state.voice.isReading,
+        readAloudDisabled: !hasTTS,
+        onAnswer: () => openTodayVerseSave(verse),
         onNext: () => handleNextVerse(),
-        onContext: () => openContextModal(verse)
+        onContext: () => openContextModal(verse),
+        onShare: () => openShareModal(verse),
+        onReadAloud: hasTTS ? handleReadAloud : null
     });
 }
 
 /**
- * 打开「写下感受」——把今日经文设为当前卡牌，来源记为 daily
+ * 打开今日经文的「写下感受」，来源记为 daily
+ * @param {Object} [targetVerse] - 默认取当前展示的今日经文
  */
-function openTodayVerseSave() {
-    const verse = getTodayVerse(cards);
+function openTodayVerseSave(targetVerse) {
+    const verse = targetVerse || getActiveTodayVerse();
     if (!verse) {
         showToast('暂时取不到今日经文', 'error');
         return;
@@ -18974,13 +19127,19 @@ function openTodayVerseSave() {
  * 换一句
  */
 function handleNextVerse() {
+    const active = document.activeElement;
+    const restoreNextFocus = Boolean(active && active.closest('#dailyCardContainer [data-action="next"]'));
+    stopReading();
+    todayVerseOverride = null;
     const verse = nextTodayVerse(cards);
     if (!verse) {
         showToast('暂时取不到今日经文', 'error');
         return;
     }
-    stopReading();
     initTodayVerse();
+    if (restoreNextFocus) {
+        elements.dailyCardContainer.querySelector('[data-action="next"]')?.focus({ preventScroll: true });
+    }
     showToast('已换一句', 'success');
 }
 
@@ -18998,7 +19157,7 @@ function initVoiceService() {
 }
 
 /**
- * 处理朗读按钮点击
+ * 处理朗读按钮点击（朗读当前阅读区的经文）
  */
 function handleReadAloud() {
     if (!state.voice.synthesizer) {
@@ -19006,13 +19165,14 @@ function handleReadAloud() {
         return;
     }
 
-    if (!state.currentCard) {
+    const card = getActiveVerseCard();
+    if (!card) {
         showToast('请先抽取一节经文', 'error');
         return;
     }
 
     // 读经文原文；手记卡没有 text 时才退回引导语
-    const verseText = stripEditorialNotes(state.currentCard.text) || state.currentCard.question || '';
+    const verseText = stripEditorialNotes(card.text) || card.question || '';
     if (!verseText) {
         showToast('这节经文没有可朗读的内容', 'error');
         return;
@@ -19020,64 +19180,58 @@ function handleReadAloud() {
 
     // 如果正在朗读，则停止
     if (state.voice.isReading) {
-        state.voice.synthesizer.cancel();
-        state.voice.isReading = false;
-        renderCardVoiceControls({
-            container: elements.cardVoiceControls,
-            onReadAloud: handleReadAloud,
-            isReading: false,
-            disabled: false
-        });
+        stopReading();
+        syncReadAloudButtons();
         return;
     }
 
     // 开始朗读
     state.voice.isReading = true;
-    renderCardVoiceControls({
-        container: elements.cardVoiceControls,
-        onReadAloud: handleReadAloud,
-        isReading: true,
-        disabled: false
-    });
+    syncReadAloudButtons();
 
     state.voice.synthesizer.speak(verseText, {
         rate: 0.9,
         pitch: 1.0,
         onEnd: () => {
             state.voice.isReading = false;
-            renderCardVoiceControls({
-                container: elements.cardVoiceControls,
-                onReadAloud: handleReadAloud,
-                isReading: false,
-                disabled: false
-            });
+            syncReadAloudButtons();
         },
         onError: (error) => {
             console.error('语音朗读错误:', error);
             showToast('朗读失败，请重试', 'error');
             state.voice.isReading = false;
-            renderCardVoiceControls({
-                container: elements.cardVoiceControls,
-                onReadAloud: handleReadAloud,
-                isReading: false,
-                disabled: false
-            });
+            syncReadAloudButtons();
         }
     });
 }
 
 /**
- * 渲染卡牌区域的语音控制
+ * 同步朗读按钮状态：只原位更新朗读按钮，不重建阅读区 DOM，保证键盘焦点不丢失
+ */
+function syncReadAloudButtons() {
+    const scope = state.currentView === 'draw'
+        ? elements.cardVoiceControls
+        : elements.dailyCardContainer;
+    const button = scope?.querySelector('.voice-read-btn');
+    if (button) {
+        updateVoiceButtonState(button, { isActive: state.voice.isReading, type: 'read' });
+    }
+}
+
+/**
+ * 渲染主题抽取卡片的朗读控制
  */
 function renderCardVoiceSection() {
     if (!elements.cardVoiceControls) return;
 
-    const hasTTS = state.voice.synthesizer !== null;
+    elements.cardVoiceControls.replaceChildren();
+    if (!state.currentCard || !state.voice.synthesizer) return;
+
     renderCardVoiceControls({
         container: elements.cardVoiceControls,
-        onReadAloud: hasTTS ? handleReadAloud : null,
+        onReadAloud: handleReadAloud,
         isReading: state.voice.isReading,
-        disabled: !hasTTS
+        disabled: false
     });
 }
 
@@ -19224,6 +19378,8 @@ function init() {
     const group = elements.categoryFilters;
     const selected = [...group.children].find(button => button.dataset.category === params.get('theme'));
     setActiveFilterButton(group, selected || group.firstElementChild);
+    setView(getViewFromParams(params), { updateUrl: false });
+    syncFilters();
     setupEventListeners();
 
     // 初始化筛选控件
@@ -19255,11 +19411,10 @@ function init() {
     });
     refreshHistoryView();
 
-    // 初始化今日经文
-    initTodayVerse();
-
-    // 初始化语音服务
+    // 初始化语音服务（initTodayVerse 在 setView 中已先行渲染，这里补齐朗读按钮）
     initVoiceService();
+    initTodayVerse();
+    renderCardVoiceSection();
 
     // 处理分享链接
     handleShareLink();

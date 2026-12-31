@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#a86428">
+    <meta name="theme-color" content="#276C79">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="破冰游戏">
@@ -23,22 +23,84 @@
     </script>
     <link rel="stylesheet" href="../shared/theme.css">
     <style>
+        /* 破冰游戏识别色：青蓝 */
+        :root {
+            --accent: #276C79;
+            --accent-strong: #1F5863;
+            --accent-soft: #E2EEF1;
+            --focus-ring: #276C79;
+        }
+        :root[data-theme='dark'] {
+            --accent: #7CC0D0;
+            --accent-strong: #9AD3E1;
+            --accent-soft: #233E45;
+            --focus-ring: #7CC0D0;
+        }
         .card-content.word { font-size: 1.75rem; font-weight: 600; }
         .masked { color: var(--text-secondary); }
-        .card-content.game {
-            font: inherit;
-            line-height: 1.8;
-            text-align: left;
-            max-height: min(42vh, 420px);
-            overflow-y: auto;
-            padding-right: var(--space-2);
+
+        /* 一级模式导航（下划线由 shared/theme.css 的 .mode-nav 提供），与下方胶囊筛选拉开层次 */
+        .mode-section .mode-nav {
+            justify-content: space-between;
+            gap: var(--space-1) var(--space-3);
+            margin-bottom: var(--space-4);
         }
-        .game-title { font: 600 1.375rem/1.5 var(--font-serif); margin-bottom: var(--space-2); }
-        .game-summary, .game-meta, .game-mode .card-hint { color: var(--text-secondary); font-size: .9375rem; }
-        .game-meta { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-        .game-rules p { margin-top: var(--space-3); }
+        .mode-section #categoryFilters { padding-top: var(--space-1); }
+
+        /* 经典游戏题卡：不内部滚动、不截断，摘要/时间/材料优先 */
+        .game-mode { justify-content: flex-start; text-align: left; }
+        .game-mode .card-hint { color: var(--text-muted); font-size: .8125rem; }
+        .card-content.game { font: 400 1rem/1.8 var(--font-sans); text-align: left; }
+        .game-head { padding-bottom: var(--space-4); margin-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
+        .game-title { font: 700 1.5rem/1.4 var(--font-serif); color: var(--text-primary); }
+        .game-summary { margin-top: var(--space-2); color: var(--text-secondary); font-size: .9375rem; line-height: 1.65; }
+        .game-meta {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-1);
+            margin-top: var(--space-3);
+            font-size: .9375rem;
+            line-height: 1.65;
+        }
+        .game-meta-row { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+        .game-meta-label { flex-shrink: 0; color: var(--accent-strong); font-weight: 600; }
+        .game-meta-value { color: var(--text-primary); }
+        .game-section-title { margin-bottom: var(--space-2); color: var(--text-primary); font: 700 1.05rem/1.5 var(--font-serif); }
+        .game-rules { color: var(--text-primary); }
+        .game-rules p { margin-top: var(--space-2); }
+        .game-rules .game-step { display: flex; align-items: baseline; gap: var(--space-2); }
+        .game-step-num { flex: 0 0 1.75em; color: var(--accent-strong); font-weight: 600; font-variant-numeric: tabular-nums; }
+        .game-step-text { flex: 1; min-width: 0; }
+        .game-subhead { margin-top: var(--space-3); margin-bottom: calc(var(--space-1) * -1); color: var(--accent-strong); font: 700 .9375rem/1.5 var(--font-sans); }
+        .game-details > summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--space-2);
+            min-height: var(--control-height);
+            color: var(--accent-strong);
+            font-weight: 600;
+            font-size: .95rem;
+            cursor: pointer;
+            list-style: none;
+        }
+        .game-details > summary::-webkit-details-marker { display: none; }
+        .game-details-arrow {
+            width: 8px;
+            height: 8px;
+            border-right: 2px solid currentColor;
+            border-bottom: 2px solid currentColor;
+            transform: rotate(-45deg);
+            transition: transform 0.15s ease;
+        }
+        .game-details[open] .game-details-arrow { transform: rotate(45deg); }
+        .game-details-open-label, .game-details[open] .game-details-closed-label { display: none; }
+        .game-details[open] .game-details-open-label { display: inline; }
+        .game-details .game-rules { margin-top: var(--space-2); }
+
         @media (max-width: 600px) {
-            #modeFilters .filter-btn { padding-inline: 5px; }
+            .mode-section .mode-nav { gap: var(--space-1) var(--space-2); }
+            .game-title { font-size: 1.3rem; }
         }
     </style>
     <link rel="manifest" href="./manifest.webmanifest">
@@ -53,7 +115,7 @@
             <h1>破冰游戏</h1>
         </header>
         <div class="mode-section">
-            <div class="filter-buttons" id="modeFilters" role="group" aria-label="游戏模式">
+            <div class="mode-nav" id="modeFilters" role="group" aria-label="游戏模式">
                 <button class="filter-btn active" data-mode="card">话题卡</button>
                 <button class="filter-btn" data-mode="team">默契测试</button>
                 <button class="filter-btn" data-mode="liar">两真一假</button>
@@ -236,21 +298,41 @@
             { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
         ));
 
+        function formatGameRules(rulesText) {
+            return String(rulesText || "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
+                .map((p) => {
+                    const step = p.match(/^(\d{1,2}[.、])\s*([\s\S]*)$/);
+                    if (step) {
+                        return `<p class="game-step"><span class="game-step-num">${esc(step[1])}</span><span class="game-step-text">${esc(step[2])}</span></p>`;
+                    }
+                    if (p.length <= 10 && /[：:]$/.test(p)) {
+                        return `<h3 class="game-subhead">${esc(p)}</h3>`;
+                    }
+                    return `<p class="game-para">${esc(p)}</p>`;
+                }).join("");
+        }
+
         function renderClassic(game) {
-            const chips = [];
-            if (game.time) chips.push("用时：" + game.time);
-            if (game.materials) chips.push("材料：" + game.materials);
-            const rules = String(game.rules || "").split(/\n{2,}/).filter((p) => p.trim())
-                .map((p) => `<p>${esc(p.trim())}</p>`).join("");
+            const meta = [];
+            if (game.time) meta.push(["时间", game.time]);
+            if (game.materials) meta.push(["材料", game.materials]);
+            const rulesText = String(game.rules || "").trim();
+            const rulesBody = formatGameRules(rulesText);
+            const isLong = rulesText.length > 260;
+            const rulesHtml = isLong
+                ? `<details class="game-details"><summary><span><span class="game-details-closed-label">展开完整游戏规则</span><span class="game-details-open-label">收起完整游戏规则</span></span><span class="game-details-arrow" aria-hidden="true"></span></summary><div class="game-rules">${rulesBody}</div></details>`
+                : `<h3 class="game-section-title">游戏规则</h3><div class="game-rules">${rulesBody}</div>`;
             $("cardContent").className = "card-content game";
             $("cardContent").innerHTML =
-                `<div class="game-title">${esc(game.title)}</div>` +
-                (game.summary ? `<div class="game-summary">${esc(game.summary)}</div>` : "") +
-                (chips.length ? `<div class="game-meta">${chips.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : "") +
-                `<div class="game-rules">${rules}</div>`;
+                `<div class="game-head">` +
+                    `<h2 class="game-title">${esc(game.title)}</h2>` +
+                    (game.summary ? `<p class="game-summary">${esc(game.summary)}</p>` : "") +
+                    (meta.length ? `<div class="game-meta">${meta.map(([label, value]) =>
+                        `<div class="game-meta-row"><span class="game-meta-label">${esc(label)}</span><span class="game-meta-value">${esc(value)}</span></div>`
+                    ).join("")}</div>` : "") +
+                `</div>` + rulesHtml;
             $("cardHint").textContent = "梁廷益《破冰游戏（第一集）》第 " + game.page + " 页，扫描文字可能有误。";
             $("cardContainer").classList.add("game-mode");
-            $("cardContent").scrollTop = 0;
         }
 
         function next() {

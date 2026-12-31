@@ -15,28 +15,19 @@ export function createReadAloudButton(options = {}) {
     const { onClick, isActive = false, disabled = false } = options;
 
     const button = document.createElement('button');
-    button.className = `voice-btn voice-read-btn ${isActive ? 'active' : ''}`;
+    button.className = `text-btn voice-read-btn${isActive ? ' active' : ''}`;
     button.setAttribute('type', 'button');
     button.setAttribute('aria-label', isActive ? '停止朗读' : '朗读经文');
     button.setAttribute('aria-pressed', String(isActive));
     button.setAttribute('title', isActive ? '点击停止朗读' : '点击朗读经文');
     button.disabled = disabled;
 
-    // 图标
-    const iconSpan = document.createElement('span');
-    iconSpan.setAttribute('aria-hidden', 'true');
-    iconSpan.textContent = isActive ? '⏹️' : '🔊';
-    button.appendChild(iconSpan);
-
-    // 文本标签
     const labelSpan = document.createElement('span');
     labelSpan.className = 'voice-btn-label';
-    labelSpan.textContent = isActive ? '停止' : '朗读';
+    labelSpan.textContent = isActive ? '停止朗读' : '朗读';
     button.appendChild(labelSpan);
 
     // 原生 button 已处理 Enter / 空格，不要再自己监听 keydown，否则会触发两次
-
-    // 点击事件
     if (onClick) {
         button.addEventListener('click', onClick);
     }
@@ -150,7 +141,7 @@ export function updateVoiceButtonState(button, options = {}) {
 
     if (!button) return;
 
-    // 更新类名
+    // 更新类名（朗读按钮保持文字按钮样式，仅用 active 区分状态）
     button.classList.toggle('active', isActive);
 
     // 更新 ARIA 属性
@@ -161,11 +152,13 @@ export function updateVoiceButtonState(button, options = {}) {
     const labelSpan = button.querySelector('.voice-btn-label');
 
     if (iconSpan) {
-        iconSpan.textContent = isActive ? '⏹️' : (type === 'read' ? '🔊' : '🎤');
+        iconSpan.textContent = isActive ? '⏹️' : '🎤';
     }
 
     if (labelSpan) {
-        labelSpan.textContent = isActive ? '停止' : (type === 'read' ? '朗读' : '语音输入');
+        labelSpan.textContent = isActive
+            ? (type === 'read' ? '停止朗读' : '停止')
+            : (type === 'read' ? '朗读' : '语音输入');
     }
 
     // 更新标题

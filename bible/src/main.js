@@ -24,10 +24,13 @@ import {
 } from './core/voice-service.js';
 import {
     renderCardVoiceControls,
-    renderModalVoiceControls
+    renderModalVoiceControls,
+    updateVoiceButtonState
 } from './ui/voice-render.js';
 
 const state = {
+    // 单阅读区当前视图：'daily'（今日经文）或 'draw'（主题抽取）
+    currentView: 'daily',
     currentCard: null,
     currentCategory: 'all',
     // 先在 init() 里跑迁移，再从 localStorage 读记录
@@ -65,9 +68,10 @@ const SHARED_THEME_KEY = 'toolbox-theme';
 const THEME_CHOICES = ['forest', 'warm', 'dark'];
 
 const elements = {
+    viewModeNav: document.getElementById('viewModeNav'),
+    dailyView: document.getElementById('dailyView'),
+    drawView: document.getElementById('drawView'),
     cardContainer: document.getElementById('cardContainer'),
-    cardContent: document.getElementById('cardContent'),
-    cardCategory: document.getElementById('cardCategory'),
     cardQuestion: document.getElementById('cardQuestion'),
     drawBtn: document.getElementById('drawBtn'),
     saveBtn: document.getElementById('saveBtn'),
@@ -121,7 +125,6 @@ const elements = {
     statsContainer: document.getElementById('statsContainer'),
     closeStatsBtn: document.getElementById('closeStatsBtn'),
     // 今日经文元素
-    dailyCardSection: document.getElementById('dailyCardSection'),
     dailyCardContainer: document.getElementById('dailyCardContainer'),
     // 记一节经文元素
     verseNoteBtn: document.getElementById('verseNoteBtn'),
@@ -137,9 +140,84 @@ const elements = {
 // 当前生成的图片数据
 let currentGeneratedImage = null;
 let shareRequestId = 0;
+// 本次打开分享弹窗时锁定的分享内容，保证预览、复制、图片、链接一致
+let shareSession = null;
 
 // 主题名称以 cards.js 的 categories 为唯一真源（不再从 HTML 按钮文案反推）
 const categoryNames = Object.fromEntries(categories.map((c) => [c.id, c.name]));
+
+const VIEWS = ['daily', 'draw'];
+
+function getViewFromParams(params) {
+    const view = params.get('view');
+    if (VIEWS.includes(view)) return view;
+    const mode = params.get('mode');
+    if (VIEWS.includes(mode)) return mode;
+    // 旧主题链接（?theme=comfort 或 ?mode=draw）没有 view 参数时默认进入主题抽取
+    if (params.has('theme') || params.get('themeFilter')) return 'draw';
+    return 'daily';
+}
+
+function getSourceForCard(card) {
+    if (!card) return 'draw';
+    if (card.isDailyVerse || card.isDailyCard || card.sourceHint === 'daily') return 'daily';
+    if (card.sourceHint === 'note' || card.category === 'note') return 'note';
+    return 'draw';
+}
+
+let todayVerseOverride = null;
+
+function getActiveTodayVerse() {
+    return todayVerseOverride || getTodayVerse(cards);
+}
+
+function getActiveVerseCard() {
+    return state.currentView === 'daily' ? getActiveTodayVerse() : state.currentCard;
+}
+
+/**
+ * 按经文与来源查找已写感受：只取同来源记录，
+ * 避免同一出处既有今日感受又有主题感受时互相串用，或今日无感受时借用主题感受。
+ */
+function findHistoryEntryForCard(card, source) {
+    if (!card) return null;
+    const targetRef = card.reference ? normalizeReference(card.reference) : '';
+    return state.history.find((entry) => entry.card && (
+        (entry.source || 'draw') === source && (
+            targetRef
+                ? normalizeReference(entry.card.reference) === targetRef
+                : entry.card.id === card.id
+        )
+    )) || null;
+}
+
+/**
+ * 构建分享弹窗、复制文本、分享图片、分享链接共用的同一份数据
+ */
+function buildSharePayload(card) {
+    const source = getSourceForCard(card);
+    const saved = findHistoryEntryForCard(card, source);
+    return {
+        cardId: card.id,
+        category: card.category,
+        level: card.level,
+        question: card.question,
+        reference: card.reference,
+        text: card.text,
+        source,
+        view: source === 'daily' ? 'daily' : 'draw',
+        answer: saved ? saved.answer : '',
+        timestamp: Date.now()
+    };
+}
+
+function getShareSession() {
+    if (!shareSession) {
+        const card = getActiveVerseCard();
+        if (card) shareSession = { card, data: buildSharePayload(card) };
+    }
+    return shareSession;
+}
 
 /**
  * 生成记录 id
@@ -153,27 +231,11 @@ function createRecordId() {
     return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function getSavedAnswerForCurrentCard() {
-    if (!state.currentCard) return '';
-    const { id, reference } = state.currentCard;
-    // 精选池扩充后卡片 id 会重排，优先按经文出处匹配历史记录；
-    // 出处用归一化后的形式比对，兼容旧的繁体卷名（啟示录 → 启示录）
-    const item = state.history.find((entry) => entry.card
-        && (reference
-            ? normalizeReference(entry.card.reference) === normalizeReference(reference)
-            : entry.card.id === id));
-    return item ? item.answer : '';
-}
-
 function refreshCardView() {
     renderCard({
         currentCard: state.currentCard,
-        categoryNames,
         elements
     });
-
-    // 渲染语音控制按钮
-    renderCardVoiceSection();
 }
 
 function getFilteredHistory() {
@@ -564,26 +626,50 @@ function showConfirm(message, action) {
 }
 
 /**
- * 停止正在进行的朗读（换一张卡时不能继续念上一节）
+ * 停止正在进行的朗读（换一张卡或切换视图时不能继续念上一节）
  */
 function stopReading() {
-    if (!state.voice.isReading) return;
     if (state.voice.synthesizer) state.voice.synthesizer.cancel();
     state.voice.isReading = false;
 }
 
 function drawCard() {
+    if (state.currentView !== 'draw') setView('draw');
     const filtered = filterCards(cards, state.currentCategory);
 
     if (!filtered.length) {
-        showToast('当前筛选条件下没有可用卡牌，请调整筛选后重试。', 'error');
+        showToast('当前筛选条件下没有可用经文，请调整筛选后重试。', 'error');
         return;
     }
 
     stopReading();
     state.currentCard = drawRandomCard(filtered);
     refreshCardView();
+    renderCardVoiceSection();
     elements.cardContainer.scrollIntoView({ block: 'nearest' });
+}
+
+function setView(view, options = {}) {
+    const { updateUrl = true } = options;
+    const nextView = VIEWS.includes(view) ? view : 'daily';
+    const changed = state.currentView !== nextView;
+    state.currentView = nextView;
+
+    if (elements.dailyView) elements.dailyView.hidden = nextView !== 'daily';
+    if (elements.drawView) elements.drawView.hidden = nextView !== 'draw';
+    if (elements.viewModeNav) {
+        elements.viewModeNav.querySelectorAll('[data-view]').forEach((button) => {
+            const active = button.dataset.view === nextView;
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-pressed', String(active));
+        });
+    }
+
+    if (changed) stopReading();
+    if (nextView === 'daily') initTodayVerse();
+    else renderCardVoiceSection();
+
+    if (updateUrl) syncFilters();
 }
 
 function openSaveModal(source = 'draw', card = state.currentCard) {
@@ -647,13 +733,18 @@ function saveAnswer() {
     refreshDailyCardView();
 }
 
-function openShareModal() {
-    if (!state.currentCard) return;
+function openShareModal(card = getActiveVerseCard()) {
+    if (!card) {
+        showToast('请先抽取一节经文', 'error');
+        return;
+    }
 
-    elements.shareQuestion.textContent = state.currentCard.reference
-        ? `${state.currentCard.reference}　${stripEditorialNotes(state.currentCard.text)}`
-        : (state.currentCard.question || '');
-    const answer = getSavedAnswerForCurrentCard();
+    shareSession = { card, data: buildSharePayload(card) };
+    const { data } = shareSession;
+    elements.shareQuestion.textContent = data.reference
+        ? `${data.reference}　${stripEditorialNotes(data.text)}`
+        : (data.question || '');
+    const answer = data.answer;
     elements.shareAnswer.hidden = !answer;
     elements.shareAnswer.textContent = answer;
     elements.imagePreviewContainer.style.display = 'none';
@@ -663,6 +754,7 @@ function openShareModal() {
 function closeShareModal() {
     hideDialog(elements.shareModal);
     currentGeneratedImage = null;
+    shareSession = null;
     shareRequestId++;
 }
 
@@ -676,7 +768,7 @@ let contextRequestId = 0;
  * @param {Object} [card] - 默认取当前卡牌
  */
 async function openContextModal(card) {
-    const target = card || state.currentCard;
+    const target = card || getActiveVerseCard();
     if (!target || !target.reference) {
         showToast('这节经文没有可显示的上下文', 'error');
         return;
@@ -743,12 +835,15 @@ function fallbackCopy(text) {
 }
 
 async function copyShareLink() {
-    if (!state.currentCard) return;
+    const session = getShareSession();
+    if (!session) return;
 
-    const verse = state.currentCard.reference
-        ? `${stripEditorialNotes(state.currentCard.text)}\n—— ${state.currentCard.reference}`
-        : (state.currentCard.question || '');
-    const text = `${verse}\n\n来自圣经金句`;
+    const { data } = session;
+    const verse = data.reference
+        ? `${stripEditorialNotes(data.text)}\n—— ${data.reference}`
+        : (data.question || '');
+    const answerText = data.answer ? `\n\n我的感受：${data.answer}` : '';
+    const text = `${verse}${answerText}\n\n来自圣经金句`;
 
     try {
         if (navigator.clipboard?.writeText) {
@@ -779,10 +874,12 @@ async function copyShareLink() {
  * 使用 html2canvas 将隐藏模板转为图片
  */
 async function generateShareImage() {
-    if (!state.currentCard) {
+    const session = getShareSession();
+    if (!session) {
         showToast('请先抽取一节经文', 'error');
         return;
     }
+    const { card, data } = session;
 
     if (elements.generateImageBtn.disabled) return;
     const requestId = ++shareRequestId;
@@ -791,13 +888,18 @@ async function generateShareImage() {
         showToast('正在生成分享图片...', 'info');
 
         // 更新分享卡片模板内容
-        elements.shareCardCategory.textContent = categoryNames[getCardThemeId(state.currentCard)] || state.currentCard.category || '';
-        elements.shareCardQuestion.textContent = stripEditorialNotes(state.currentCard.text) || state.currentCard.question || '';
+        const categoryEl = document.getElementById('shareCardCategory');
+        const categoryText = categoryNames[getCardThemeId(card)] || '';
+        if (categoryEl) {
+            categoryEl.textContent = categoryText;
+            categoryEl.style.display = categoryText ? '' : 'none';
+        }
+        elements.shareCardQuestion.textContent = stripEditorialNotes(data.text) || data.question || '';
         const shareRefEl = document.getElementById('shareCardRef');
-        if (shareRefEl) shareRefEl.textContent = state.currentCard.reference ? `—— ${state.currentCard.reference}` : '';
+        if (shareRefEl) shareRefEl.textContent = data.reference ? `—— ${data.reference}` : '';
 
-        // 获取用户回答
-        const answer = getSavedAnswerForCurrentCard();
+        // 使用同一份感受
+        const answer = data.answer;
         if (answer) {
             elements.shareCardAnswer.textContent = answer;
             elements.shareCardAnswerSection.style.display = 'block';
@@ -867,29 +969,16 @@ function downloadShareImage() {
  * 包含卡牌信息和用户回答
  */
 function generateShareLink() {
-    if (!state.currentCard) {
+    const session = getShareSession();
+    if (!session) {
         showToast('请先抽取一节经文', 'error');
         return;
     }
 
     try {
-        // 获取用户回答
-        const answer = getSavedAnswerForCurrentCard();
-
-        // 构建分享数据
-        // 分享数据自带经文，不依赖对方本地有没有这条记录
+        // 分享数据自带经文与感受，不依赖对方本地有没有这条记录
         // （手记不在精选金句池里，靠 cardId 查找会失败）
-        const shareData = {
-            cardId: state.currentCard.id,
-            category: state.currentCard.category,
-            level: state.currentCard.level,
-            question: state.currentCard.question,
-            reference: state.currentCard.reference,
-            text: state.currentCard.text,
-            source: state.currentCard.isDailyVerse ? 'daily' : (state.currentCard.sourceHint || state.pendingSource || 'draw'),
-            answer: answer || '',
-            timestamp: Date.now()
-        };
+        const shareData = session.data;
 
         // Base64 编码
         const encoded = btoa(encodeURIComponent(JSON.stringify(shareData)));
@@ -945,9 +1034,15 @@ function handleShareLink() {
             return;
         }
 
-        // 设置当前卡牌
-        state.currentCard = card;
-        refreshCardView();
+        const source = shareData.source || (shareData.view === 'daily' ? 'daily' : 'draw');
+        card.sourceHint = source;
+        if (source === 'daily') {
+            card.isDailyVerse = true;
+            card.isDailyCard = true;
+        }
+
+        // 按分享来源显示到对应视图：今日经文分享进今日视图，主题/手记分享进主题视图
+        const targetView = source === 'daily' || shareData.view === 'daily' ? 'daily' : 'draw';
 
         // 如果有回答，添加到历史中
         if (shareData.answer) {
@@ -956,7 +1051,7 @@ function handleShareLink() {
                 timestamp: new Date(shareData.timestamp || Date.now()).toLocaleString('zh-CN'),
                 card: card,
                 answer: shareData.answer,
-                source: shareData.source || 'draw'
+                source: source
             };
 
             // 检查是否已存在相同经文的感受
@@ -965,16 +1060,28 @@ function handleShareLink() {
             );
             if (existingIndex === -1) {
                 state.history.unshift(historyItem);
-                saveHistory(state.history);
-                refreshHistoryView();
+                if (saveHistory(state.history)) refreshHistoryView();
             }
         }
 
-        // 清除 hash
-        window.history.replaceState(null, null, window.location.pathname + window.location.search);
+        if (targetView === 'daily') {
+            // 今日视图展示该分享经文，本次会话内保持，点「换一句」后恢复随机
+            todayVerseOverride = { ...card, isDailyVerse: true, isDailyCard: true, sourceHint: 'daily' };
+            setView('daily', { updateUrl: false });
+        } else {
+            setView('draw', { updateUrl: false });
+            state.currentCard = card;
+            refreshCardView();
+        }
 
-        showToast('已加载分享的经文', 'success');
-        elements.cardContainer.scrollIntoView({ block: 'nearest' });
+        // 清除 hash，保留 view 等查询参数并记录当前视图
+        syncFilters();
+        const url = new URL(window.location.href);
+        url.hash = '';
+        if (location.protocol !== 'file:') window.history.replaceState(null, '', url);
+
+        refreshDailyCardView();
+        if (targetView === 'draw') elements.cardContainer.scrollIntoView({ block: 'nearest' });
     } catch (error) {
         console.error('解析分享链接失败:', error);
         showToast('分享链接无效或已过期', 'error');
@@ -1090,11 +1197,20 @@ function hideDialog(modal) {
     modal.classList.remove('active');
     document.querySelector('main').inert = false;
     if (opener?.isConnected) opener.focus({ preventScroll: true });
-    else elements.drawBtn.focus({ preventScroll: true });
+    else {
+        const fallback = state.currentView === 'draw' ? elements.drawBtn : elements.verseNoteBtn;
+        if (fallback) fallback.focus({ preventScroll: true });
+    }
 }
 
 function syncFilters() {
     const url = new URL(location.href);
+    url.searchParams.delete('mode');
+    url.searchParams.delete('view');
+    // 默认今日不写 view；但 URL 带 theme（旧主题链接）时若用户显式切回今日，需写 view=daily 以免刷新又回到抽取
+    if (state.currentView !== 'daily' || state.currentCategory !== 'all') {
+        url.searchParams.set('view', state.currentView);
+    }
     const filters = { theme: state.currentCategory, ...state.historyFilters };
     for (const [key, value] of Object.entries(filters)) {
         if (value === 'all') url.searchParams.delete(key);
@@ -1126,12 +1242,19 @@ function setupEventListeners() {
             (event.shiftKey ? last : first).focus();
         }
     });
-    elements.drawBtn.addEventListener('click', drawCard);
-    elements.saveBtn.addEventListener('click', () => openSaveModal('draw'));
-    if (elements.contextBtn) {
-        elements.contextBtn.addEventListener('click', () => openContextModal());
+    if (elements.viewModeNav) {
+        elements.viewModeNav.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-view]');
+            if (!button) return;
+            setView(button.dataset.view);
+        });
     }
-    elements.shareBtn.addEventListener('click', openShareModal);
+    elements.drawBtn.addEventListener('click', drawCard);
+    elements.saveBtn.addEventListener('click', () => openSaveModal(getSourceForCard(state.currentCard), state.currentCard));
+    if (elements.contextBtn) {
+        elements.contextBtn.addEventListener('click', () => openContextModal(state.currentCard));
+    }
+    elements.shareBtn.addEventListener('click', () => openShareModal(state.currentCard));
     elements.confirmSaveBtn.addEventListener('click', saveAnswer);
     elements.cancelSaveBtn.addEventListener('click', closeSaveModal);
     elements.closeShareBtn.addEventListener('click', closeShareModal);
@@ -1185,8 +1308,9 @@ function setupEventListeners() {
     });
 
     elements.categoryFilters.addEventListener('click', (event) => {
-        if (!event.target.dataset.category) return;
-        setActiveFilterButton(elements.categoryFilters, event.target);
+        const button = event.target.closest('[data-category]');
+        if (!button) return;
+        setActiveFilterButton(elements.categoryFilters, button);
         syncFilters();
     });
 
@@ -1219,6 +1343,32 @@ function setupEventListeners() {
             if (event.target === elements.statsModal) closeStatsModal();
         });
     }
+
+    window.addEventListener('popstate', () => {
+        if (location.protocol === 'file:') return;
+        const params = new URLSearchParams(location.search);
+        const group = elements.categoryFilters;
+        const selected = [...group.children].find(button => button.dataset.category === params.get('theme'));
+        setActiveFilterButton(group, selected || group.firstElementChild);
+        setView(getViewFromParams(params), { updateUrl: false });
+        elements.historyFiltersContainer.querySelectorAll('select').forEach((select) => {
+            const key = select.dataset.filterType;
+            const value = params.get(key) || 'all';
+            if ([...select.options].some((option) => option.value === value)) {
+                select.value = value;
+                state.historyFilters[key] = value;
+            }
+        });
+        refreshHistoryView();
+        if (['browse', 'search'].includes(params.get('lookup'))) {
+            if (!elements.verseNoteModal.classList.contains('active')) openVerseNoteModal();
+        } else if (elements.verseNoteModal.classList.contains('active')) {
+            closeVerseNoteModal();
+        }
+    });
+    window.addEventListener('hashchange', () => {
+        if (location.hash.startsWith('#share=')) handleShareLink();
+    });
 
 }
 
@@ -1266,23 +1416,29 @@ function closeVerseNoteModal() {
 function initTodayVerse() {
     if (!elements.dailyCardContainer) return;
 
-    const verse = getTodayVerse(cards);
+    const verse = getActiveTodayVerse();
+    const hasTTS = state.voice.synthesizer !== null;
     renderTodayVerse({
         container: elements.dailyCardContainer,
         verse,
         history: state.history,
         streak: getStreakDays(),
-        onAnswer: () => openTodayVerseSave(),
+        isReading: state.voice.isReading,
+        readAloudDisabled: !hasTTS,
+        onAnswer: () => openTodayVerseSave(verse),
         onNext: () => handleNextVerse(),
-        onContext: () => openContextModal(verse)
+        onContext: () => openContextModal(verse),
+        onShare: () => openShareModal(verse),
+        onReadAloud: hasTTS ? handleReadAloud : null
     });
 }
 
 /**
- * 打开「写下感受」——把今日经文设为当前卡牌，来源记为 daily
+ * 打开今日经文的「写下感受」，来源记为 daily
+ * @param {Object} [targetVerse] - 默认取当前展示的今日经文
  */
-function openTodayVerseSave() {
-    const verse = getTodayVerse(cards);
+function openTodayVerseSave(targetVerse) {
+    const verse = targetVerse || getActiveTodayVerse();
     if (!verse) {
         showToast('暂时取不到今日经文', 'error');
         return;
@@ -1294,13 +1450,19 @@ function openTodayVerseSave() {
  * 换一句
  */
 function handleNextVerse() {
+    const active = document.activeElement;
+    const restoreNextFocus = Boolean(active && active.closest('#dailyCardContainer [data-action="next"]'));
+    stopReading();
+    todayVerseOverride = null;
     const verse = nextTodayVerse(cards);
     if (!verse) {
         showToast('暂时取不到今日经文', 'error');
         return;
     }
-    stopReading();
     initTodayVerse();
+    if (restoreNextFocus) {
+        elements.dailyCardContainer.querySelector('[data-action="next"]')?.focus({ preventScroll: true });
+    }
     showToast('已换一句', 'success');
 }
 
@@ -1318,7 +1480,7 @@ function initVoiceService() {
 }
 
 /**
- * 处理朗读按钮点击
+ * 处理朗读按钮点击（朗读当前阅读区的经文）
  */
 function handleReadAloud() {
     if (!state.voice.synthesizer) {
@@ -1326,13 +1488,14 @@ function handleReadAloud() {
         return;
     }
 
-    if (!state.currentCard) {
+    const card = getActiveVerseCard();
+    if (!card) {
         showToast('请先抽取一节经文', 'error');
         return;
     }
 
     // 读经文原文；手记卡没有 text 时才退回引导语
-    const verseText = stripEditorialNotes(state.currentCard.text) || state.currentCard.question || '';
+    const verseText = stripEditorialNotes(card.text) || card.question || '';
     if (!verseText) {
         showToast('这节经文没有可朗读的内容', 'error');
         return;
@@ -1340,64 +1503,58 @@ function handleReadAloud() {
 
     // 如果正在朗读，则停止
     if (state.voice.isReading) {
-        state.voice.synthesizer.cancel();
-        state.voice.isReading = false;
-        renderCardVoiceControls({
-            container: elements.cardVoiceControls,
-            onReadAloud: handleReadAloud,
-            isReading: false,
-            disabled: false
-        });
+        stopReading();
+        syncReadAloudButtons();
         return;
     }
 
     // 开始朗读
     state.voice.isReading = true;
-    renderCardVoiceControls({
-        container: elements.cardVoiceControls,
-        onReadAloud: handleReadAloud,
-        isReading: true,
-        disabled: false
-    });
+    syncReadAloudButtons();
 
     state.voice.synthesizer.speak(verseText, {
         rate: 0.9,
         pitch: 1.0,
         onEnd: () => {
             state.voice.isReading = false;
-            renderCardVoiceControls({
-                container: elements.cardVoiceControls,
-                onReadAloud: handleReadAloud,
-                isReading: false,
-                disabled: false
-            });
+            syncReadAloudButtons();
         },
         onError: (error) => {
             console.error('语音朗读错误:', error);
             showToast('朗读失败，请重试', 'error');
             state.voice.isReading = false;
-            renderCardVoiceControls({
-                container: elements.cardVoiceControls,
-                onReadAloud: handleReadAloud,
-                isReading: false,
-                disabled: false
-            });
+            syncReadAloudButtons();
         }
     });
 }
 
 /**
- * 渲染卡牌区域的语音控制
+ * 同步朗读按钮状态：只原位更新朗读按钮，不重建阅读区 DOM，保证键盘焦点不丢失
+ */
+function syncReadAloudButtons() {
+    const scope = state.currentView === 'draw'
+        ? elements.cardVoiceControls
+        : elements.dailyCardContainer;
+    const button = scope?.querySelector('.voice-read-btn');
+    if (button) {
+        updateVoiceButtonState(button, { isActive: state.voice.isReading, type: 'read' });
+    }
+}
+
+/**
+ * 渲染主题抽取卡片的朗读控制
  */
 function renderCardVoiceSection() {
     if (!elements.cardVoiceControls) return;
 
-    const hasTTS = state.voice.synthesizer !== null;
+    elements.cardVoiceControls.replaceChildren();
+    if (!state.currentCard || !state.voice.synthesizer) return;
+
     renderCardVoiceControls({
         container: elements.cardVoiceControls,
-        onReadAloud: hasTTS ? handleReadAloud : null,
+        onReadAloud: handleReadAloud,
         isReading: state.voice.isReading,
-        disabled: !hasTTS
+        disabled: false
     });
 }
 
@@ -1544,6 +1701,8 @@ function init() {
     const group = elements.categoryFilters;
     const selected = [...group.children].find(button => button.dataset.category === params.get('theme'));
     setActiveFilterButton(group, selected || group.firstElementChild);
+    setView(getViewFromParams(params), { updateUrl: false });
+    syncFilters();
     setupEventListeners();
 
     // 初始化筛选控件
@@ -1575,11 +1734,10 @@ function init() {
     });
     refreshHistoryView();
 
-    // 初始化今日经文
-    initTodayVerse();
-
-    // 初始化语音服务
+    // 初始化语音服务（initTodayVerse 在 setView 中已先行渲染，这里补齐朗读按钮）
     initVoiceService();
+    initTodayVerse();
+    renderCardVoiceSection();
 
     // 处理分享链接
     handleShareLink();

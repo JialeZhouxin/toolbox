@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#a86428">
+    <meta name="theme-color" content="#455C80">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="思维模型卡">
@@ -23,13 +23,53 @@
     </script>
     <link rel="stylesheet" href="../shared/theme.css">
     <style>
-        .is-guess { cursor: pointer; }
-        .is-guess .card-hint { color: var(--accent-strong); text-decoration: underline; }
+        /* 思维模型卡识别色：靛青 */
+        :root {
+            --accent: #455C80;
+            --accent-strong: #374A68;
+            --accent-soft: #E6EAF2;
+            --focus-ring: #455C80;
+        }
+        :root[data-theme='dark'] {
+            --accent: #9AB2DC;
+            --accent-strong: #B8C9EC;
+            --accent-soft: #2B3650;
+            --focus-ring: #9AB2DC;
+        }
+        .card-content {
+            font-size: clamp(1.65rem, 3.4vw, 2.15rem);
+            font-weight: 700;
+            line-height: 1.35;
+            color: var(--text-primary);
+        }
+        .card-content.is-prompt {
+            font-weight: 500;
+            font-size: clamp(1.3rem, 2.6vw, 1.65rem);
+            line-height: 1.65;
+        }
+        .card-hint {
+            margin-top: var(--space-4);
+            color: var(--text-primary);
+            font-size: 1.0625rem;
+            line-height: 1.8;
+        }
+        .card-source {
+            margin-top: var(--space-3);
+            font-size: 0.8125rem;
+            color: var(--text-muted);
+        }
+        .card-container.is-guess { cursor: pointer; }
+        .card-container.is-guess .card-hint {
+            color: var(--accent-strong);
+            text-decoration: underline;
+            text-underline-offset: 4px;
+            font-weight: 600;
+        }
         /* ---- 详细解释面板 ---- */
         .sheet-backdrop {
             position: fixed;
             inset: 0;
-            background: rgba(61, 44, 31, 0.42);
+            background: rgb(27 23 19 / 45%);
             z-index: 40;
         }
         .sheet {
@@ -43,57 +83,53 @@
             overflow-y: auto;
             overscroll-behavior: contain;
             background: var(--paper);
-            border: 1px solid rgba(228, 204, 176, 0.85);
+            border: 1px solid var(--line);
+            border-bottom: 0;
             border-top-left-radius: var(--radius-xl);
             border-top-right-radius: var(--radius-xl);
-            box-shadow: 0 -14px 40px rgba(95, 60, 25, 0.26);
-            padding: 22px 24px calc(28px + env(safe-area-inset-bottom));
+            box-shadow: var(--shadow-card);
+            padding: var(--space-6) var(--space-6) calc(28px + env(safe-area-inset-bottom));
         }
         .sheet-head {
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            gap: 12px;
-            margin-bottom: 6px;
+            gap: var(--space-3);
+            margin-bottom: var(--space-2);
         }
         .sheet h2 {
-            font-family: 'Noto Serif SC', 'Songti SC', serif;
+            font-family: var(--font-serif);
             font-size: 1.42rem;
-            color: #5c3d24;
-            margin: 0 0 4px;
+            color: var(--text-primary);
+            margin: 0 0 var(--space-1);
         }
-        .sheet-meta { color: var(--text-muted); font-size: 0.88rem; }
+        .sheet-meta { color: var(--text-muted); font-size: 0.875rem; }
         .sheet-close {
-            border: 1px solid #e0bf9b;
-            background: #fff3e5;
-            color: #875734;
-            border-radius: 999px;
+            border: 1px solid var(--line-strong);
+            background: transparent;
+            color: var(--text-primary);
+            border-radius: var(--radius-pill);
             min-height: 40px;
-            padding: 8px 16px;
+            padding: var(--space-2) var(--space-4);
             font-size: 0.9rem;
             cursor: pointer;
             flex: 0 0 auto;
         }
-        .sheet-close:hover { background: #f8e6d0; }
-        .sheet-close:focus-visible { outline: 2px solid #b96a2b; outline-offset: 2px; }
-        .sheet-section { margin-top: 18px; }
+        .sheet-close:hover { background: var(--surface-hover); }
+        .sheet-section { margin-top: var(--space-5); }
         .sheet-label {
             font-size: 0.9375rem;
             font-weight: 600;
-            letter-spacing: 0.08em;
-            color: var(--text-secondary);
-            margin-bottom: 6px;
+            letter-spacing: 0.06em;
+            color: var(--accent-strong);
+            margin-bottom: var(--space-2);
         }
-        .sheet p { color: var(--text-secondary); font-size: 0.97rem; line-height: 1.78; margin: 0; }
-        .sheet ol { margin: 0; padding-left: 1.3em; color: var(--text-secondary); font-size: 0.95rem; line-height: 1.78; }
-        .sheet ol li { margin-bottom: 5px; }
-        :root[data-theme='dark'] .sheet { background: var(--paper); border-color: rgba(140, 110, 80, 0.6); }
-        :root[data-theme='dark'] .sheet h2 { color: #f7e7d2; }
-        :root[data-theme='dark'] .sheet-close { background: #3a3027; border-color: #6b563f; color: #e3ccb2; }
-        :root[data-theme='dark'] .sheet-close:hover { background: #463a2e; }
+        .sheet p { color: var(--text-primary); font-size: 1rem; line-height: 1.8; margin: 0; }
+        .sheet ol { margin: 0; padding-left: 1.3em; color: var(--text-secondary); font-size: 0.95rem; line-height: 1.8; }
+        .sheet ol li { margin-bottom: var(--space-1); }
 
         @media (max-width: 600px) {
-            .sheet { max-height: 90dvh; padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); }
+            .sheet { max-height: 90dvh; padding: var(--space-5) var(--space-4) calc(24px + env(safe-area-inset-bottom)); }
             .sheet h2 { font-size: 1.26rem; }
             .sheet-close { min-height: 44px; }
         }
@@ -109,23 +145,21 @@
         <header class="page-head">
             <h1>思维模型卡</h1>
         </header>
-        <div class="filter-section">
-            <div class="filter-buttons" id="categoryFilters" role="group" aria-label="分类">
-                <button class="filter-btn active" data-cat="all">全部</button>
-                <button class="filter-btn" data-cat="use">用一下</button>
-                <button class="filter-btn" data-cat="talk">讲经历</button>
-                <button class="filter-btn" data-cat="guess">猜模型</button>
-            </div>
-        </div>
+        <nav class="mode-nav" id="categoryFilters" aria-label="模式">
+            <button class="filter-btn active" data-cat="all" aria-pressed="true">全部</button>
+            <button class="filter-btn" data-cat="use" aria-pressed="false">情境练习</button>
+            <button class="filter-btn" data-cat="talk" aria-pressed="false">经验回顾</button>
+            <button class="filter-btn" data-cat="guess" aria-pressed="false">辨认模型</button>
+        </nav>
         <div class="progress" id="progress"></div>
         <div aria-live="polite" class="card-container" id="cardContainer">
             <div class="card-content" id="cardContent"></div>
-            <div class="card-source" id="cardSource"></div>
             <div class="card-hint" id="cardHint"></div>
+            <div class="card-source" id="cardSource"></div>
         </div>
         <div class="controls">
-            <button class="btn" id="nextBtn">换一张卡</button>
-            <button class="btn-secondary btn" id="explainBtn" type="button" aria-haspopup="dialog">查看原理</button>
+            <button class="btn" id="nextBtn" type="button">换一个模型</button>
+            <button class="btn btn-secondary" id="explainBtn" type="button" aria-haspopup="dialog">查看详解</button>
         </div>
     </main>
     <script src="../shared/deck.js"></script>
@@ -404,19 +438,23 @@
             if (canReveal) {
                 card.tabIndex = 0;
                 card.setAttribute("role", "button");
+                card.setAttribute("aria-labelledby", "cardContent cardHint");
             } else {
                 card.removeAttribute("role");
                 card.removeAttribute("tabindex");
+                card.removeAttribute("aria-labelledby");
             }
-            if (guessing && !revealed) {
-                $("cardContent").textContent = m.guess;
+            const content = $("cardContent");
+            if (canReveal) {
+                content.textContent = m.guess;
+                content.classList.add("is-prompt");
+                $("cardHint").textContent = "点击卡片揭晓模型";
                 $("cardSource").textContent = "";
-                $("cardHint").textContent = "揭晓答案";
             } else {
-                $("cardContent").textContent = m.name;
+                content.textContent = m.name;
+                content.classList.remove("is-prompt");
+                $("cardHint").textContent = cat === "talk" || guessing ? m.talk : m.use;
                 $("cardSource").textContent = "《" + m.book + "》 " + m.author;
-                if (cat === "talk" || guessing) $("cardHint").textContent = m.talk;
-                else $("cardHint").textContent = m.use;
             }
             $("progress").textContent = `第 ${idx} / ${total} 个模型`;
         }

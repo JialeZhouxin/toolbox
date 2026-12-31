@@ -1,3 +1,17 @@
+/* 心语卡牌识别色：玫瑰木（与首页入口色一致） */
+:root {
+    --accent: #985D62;
+    --accent-strong: #7E484D;
+    --accent-soft: #F4E7E8;
+    --focus-ring: #985D62;
+}
+:root[data-theme='dark'] {
+    --accent: #D9989D;
+    --accent-strong: #E6B0B4;
+    --accent-soft: #4A3233;
+    --focus-ring: #D9989D;
+}
+
 .download-offline {
     display: inline-flex;
     align-items: center;
@@ -15,7 +29,36 @@
 }
 .filter-label, .card-meta { font-size: .9375rem; color: var(--text-secondary); }
 .filter-label { flex: none; }
-.card-container, .card-question { margin-top: var(--space-4); }
+.card-container { margin-top: var(--space-4); }
+.card-question { margin-top: var(--space-3); }
+.card-level { color: var(--accent-strong); }
+
+/* 首屏未抽卡时，唯一的抽卡入口就是一张可点击的卡面；
+   抽卡后变回普通主按钮，与卡片区域原位切换、不挪动 DOM。 */
+#drawBtn.draw-card-btn {
+    width: 100%;
+    min-height: 232px;
+    padding: var(--space-8);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-xl);
+    background: var(--paper);
+    box-shadow: var(--shadow-soft);
+    color: var(--accent-strong);
+    font: 600 clamp(1.35rem, 2.6vw, 1.7rem)/1.5 var(--font-serif);
+    letter-spacing: 0.06em;
+}
+#drawBtn.draw-card-btn:hover {
+    background: var(--surface-hover);
+    border-color: var(--accent);
+    color: var(--accent-strong);
+}
+#drawBtn.draw-card-btn:active {
+    background: var(--surface-hover);
+}
+
+@media (max-width: 600px) {
+    #drawBtn.draw-card-btn { min-height: 208px; padding: var(--space-5); }
+}
 .section-head { justify-content: space-between; margin-bottom: var(--space-2); }
 .section-head h2 { font: 600 1.125rem/1.5 var(--font-serif); }
 .text-btn {

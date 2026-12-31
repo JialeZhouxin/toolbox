@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#a86428">
+    <meta name="theme-color" content="#985D62">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="心语卡牌">
@@ -19,7 +19,8 @@
         (function () {
             var t = null;
             try {
-                t = localStorage.getItem('heartTalkTheme') || localStorage.getItem('toolbox-theme');
+                t = localStorage.getItem('heartTalkTheme');
+                if (t !== 'dark' && t !== 'light') t = localStorage.getItem('toolbox-theme');
             } catch (e) {}
             var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.setAttribute('data-theme', t === 'dark' || (!t && prefersDark) ? 'dark' : 'light');
@@ -51,12 +52,12 @@
                 </div>
             </div>
             <div class="filter-row">
-                <span class="filter-label" id="levelLabel">难度</span>
+                <span class="filter-label" id="levelLabel">层次</span>
                 <div class="filter-buttons" id="levelFilters" role="group" aria-labelledby="levelLabel">
                     <button class="filter-btn active" data-level="all" aria-pressed="true">全部</button>
-                    <button class="filter-btn" data-level="1" aria-pressed="false">一级</button>
-                    <button class="filter-btn" data-level="2" aria-pressed="false">二级</button>
-                    <button class="filter-btn" data-level="3" aria-pressed="false">三级</button>
+                    <button class="filter-btn" data-level="1" aria-pressed="false">轻松</button>
+                    <button class="filter-btn" data-level="2" aria-pressed="false">走近</button>
+                    <button class="filter-btn" data-level="3" aria-pressed="false">深入</button>
                 </div>
             </div>
         </div>
@@ -73,7 +74,7 @@
         </section>
 
         <div class="controls">
-            <button class="btn" id="drawBtn" type="button">抽取卡牌</button>
+            <button class="btn draw-card-btn" id="drawBtn" type="button">抽一张心语卡</button>
             <button class="btn btn-secondary" id="saveBtn" type="button" hidden>保存回答</button>
             <button class="btn btn-secondary" id="shareBtn" type="button" hidden>分享</button>
         </div>

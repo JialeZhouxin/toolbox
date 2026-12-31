@@ -22,7 +22,10 @@ export function renderCard({ currentCard, categoryNames, levelNames, progress, e
         cardContent.hidden = true;
         saveBtn.hidden = true;
         shareBtn.hidden = true;
-        if (drawBtn) drawBtn.textContent = '抽取卡牌';
+        if (drawBtn) {
+            drawBtn.textContent = '抽一张心语卡';
+            drawBtn.classList.add('draw-card-btn');
+        }
         return;
     }
 
@@ -33,7 +36,10 @@ export function renderCard({ currentCard, categoryNames, levelNames, progress, e
     cardQuestion.textContent = currentCard.question;
     saveBtn.hidden = false;
     shareBtn.hidden = false;
-    if (drawBtn) drawBtn.textContent = '再抽一张';
+    if (drawBtn) {
+        drawBtn.textContent = '再抽一张';
+        drawBtn.classList.remove('draw-card-btn');
+    }
 
     renderProgress(progress, elements);
 }

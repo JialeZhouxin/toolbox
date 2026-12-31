@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#a86428">
+    <meta name="theme-color" content="#985D62">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="心语卡牌">
@@ -15,7 +15,8 @@
         (function () {
             var t = null;
             try {
-                t = localStorage.getItem('heartTalkTheme') || localStorage.getItem('toolbox-theme');
+                t = localStorage.getItem('heartTalkTheme');
+                if (t !== 'dark' && t !== 'light') t = localStorage.getItem('toolbox-theme');
             } catch (e) {}
             var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.setAttribute('data-theme', t === 'dark' || (!t && prefersDark) ? 'dark' : 'light');
@@ -45,12 +46,12 @@
                 </div>
             </div>
             <div class="filter-row">
-                <span class="filter-label" id="levelLabel">难度</span>
+                <span class="filter-label" id="levelLabel">层次</span>
                 <div class="filter-buttons" id="levelFilters" role="group" aria-labelledby="levelLabel">
                     <button class="filter-btn active" data-level="all" aria-pressed="true">全部</button>
-                    <button class="filter-btn" data-level="1" aria-pressed="false">一级</button>
-                    <button class="filter-btn" data-level="2" aria-pressed="false">二级</button>
-                    <button class="filter-btn" data-level="3" aria-pressed="false">三级</button>
+                    <button class="filter-btn" data-level="1" aria-pressed="false">轻松</button>
+                    <button class="filter-btn" data-level="2" aria-pressed="false">走近</button>
+                    <button class="filter-btn" data-level="3" aria-pressed="false">深入</button>
                 </div>
             </div>
         </div>
@@ -67,7 +68,7 @@
         </section>
 
         <div class="controls">
-            <button class="btn" id="drawBtn" type="button">抽取卡牌</button>
+            <button class="btn draw-card-btn" id="drawBtn" type="button">抽一张心语卡</button>
             <button class="btn btn-secondary" id="saveBtn" type="button" hidden>保存回答</button>
             <button class="btn btn-secondary" id="shareBtn" type="button" hidden>分享</button>
         </div>
@@ -504,6 +505,59 @@ button {
     box-shadow: inset 0 0 0 1px var(--accent-strong);
 }
 
+/* ---- 共享模式导航（一级模式切换） ----
+   容器 .mode-nav + 子按钮 .filter-btn（选中 .active / aria-pressed="true"）：
+   紧凑文字下划线，与二级筛选胶囊 .filter-buttons 区分。 */
+.mode-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+    margin-bottom: var(--space-4);
+    border-bottom: 1px solid var(--line);
+}
+
+.mode-nav .filter-btn {
+    position: relative;
+    min-height: var(--control-height);
+    padding: 0 var(--space-1);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+    font-weight: 500;
+}
+
+.mode-nav .filter-btn:hover {
+    background: transparent;
+    color: var(--text-primary);
+}
+
+.mode-nav .filter-btn.active,
+.mode-nav .filter-btn[aria-pressed='true'] {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    color: var(--accent-strong);
+}
+
+.mode-nav .filter-btn::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: transparent;
+}
+
+.mode-nav .filter-btn.active::after,
+.mode-nav .filter-btn[aria-pressed='true']::after {
+    background: var(--accent);
+}
+
 .empty-state {
     color: var(--text-secondary);
     text-align: center;
@@ -628,8 +682,24 @@ body:has(.modal.active) { overflow: hidden; }
     .topbar { margin-bottom: var(--space-3); gap: var(--space-2); }
     .topbar-actions, .filter-buttons { gap: var(--space-1); }
     .filter-btn { font-size: .875rem; padding-inline: var(--space-2); }
+    .mode-nav { gap: var(--space-1) var(--space-4); }
+    .mode-nav .filter-btn { font-size: .9rem; padding-inline: var(--space-1); }
     .card-container { min-height: 208px; padding: var(--space-5); }
     .controls .btn, .daily-card-actions .btn { padding-inline: var(--space-3); }
+}
+
+/* 心语卡牌识别色：玫瑰木（与首页入口色一致） */
+:root {
+    --accent: #985D62;
+    --accent-strong: #7E484D;
+    --accent-soft: #F4E7E8;
+    --focus-ring: #985D62;
+}
+:root[data-theme='dark'] {
+    --accent: #D9989D;
+    --accent-strong: #E6B0B4;
+    --accent-soft: #4A3233;
+    --focus-ring: #D9989D;
 }
 
 .download-offline {
@@ -649,7 +719,36 @@ body:has(.modal.active) { overflow: hidden; }
 }
 .filter-label, .card-meta { font-size: .9375rem; color: var(--text-secondary); }
 .filter-label { flex: none; }
-.card-container, .card-question { margin-top: var(--space-4); }
+.card-container { margin-top: var(--space-4); }
+.card-question { margin-top: var(--space-3); }
+.card-level { color: var(--accent-strong); }
+
+/* 首屏未抽卡时，唯一的抽卡入口就是一张可点击的卡面；
+   抽卡后变回普通主按钮，与卡片区域原位切换、不挪动 DOM。 */
+#drawBtn.draw-card-btn {
+    width: 100%;
+    min-height: 232px;
+    padding: var(--space-8);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-xl);
+    background: var(--paper);
+    box-shadow: var(--shadow-soft);
+    color: var(--accent-strong);
+    font: 600 clamp(1.35rem, 2.6vw, 1.7rem)/1.5 var(--font-serif);
+    letter-spacing: 0.06em;
+}
+#drawBtn.draw-card-btn:hover {
+    background: var(--surface-hover);
+    border-color: var(--accent);
+    color: var(--accent-strong);
+}
+#drawBtn.draw-card-btn:active {
+    background: var(--surface-hover);
+}
+
+@media (max-width: 600px) {
+    #drawBtn.draw-card-btn { min-height: 208px; padding: var(--space-5); }
+}
 .section-head { justify-content: space-between; margin-bottom: var(--space-2); }
 .section-head h2 { font: 600 1.125rem/1.5 var(--font-serif); }
 .text-btn {
@@ -1088,7 +1187,10 @@ function renderCard({ currentCard, categoryNames, levelNames, progress, elements
         cardContent.hidden = true;
         saveBtn.hidden = true;
         shareBtn.hidden = true;
-        if (drawBtn) drawBtn.textContent = '抽取卡牌';
+        if (drawBtn) {
+            drawBtn.textContent = '抽一张心语卡';
+            drawBtn.classList.add('draw-card-btn');
+        }
         return;
     }
 
@@ -1099,7 +1201,10 @@ function renderCard({ currentCard, categoryNames, levelNames, progress, elements
     cardQuestion.textContent = currentCard.question;
     saveBtn.hidden = false;
     shareBtn.hidden = false;
-    if (drawBtn) drawBtn.textContent = '再抽一张';
+    if (drawBtn) {
+        drawBtn.textContent = '再抽一张';
+        drawBtn.classList.remove('draw-card-btn');
+    }
 
     renderProgress(progress, elements);
 }

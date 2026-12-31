@@ -8,40 +8,48 @@ function createElement(tag, className, text) {
     return node;
 }
 
-export function renderCard({ currentCard, categoryNames, elements }) {
+export function renderCard({ currentCard, elements }) {
     const {
         cardContainer,
-        cardContent,
-        cardCategory,
         cardQuestion,
+        drawBtn,
         saveBtn,
         contextBtn,
         shareBtn
     } = elements;
 
+    if (!cardContainer || !cardQuestion) return;
+
+    const show = (button, visible) => {
+        if (!button) return;
+        button.hidden = !visible;
+    };
+
+    if (drawBtn) {
+        const hasCard = Boolean(currentCard);
+        drawBtn.textContent = hasCard ? '再抽一句' : '抽取金句';
+        drawBtn.classList.toggle('btn-secondary', hasCard);
+    }
+
     if (!currentCard) {
         cardContainer.hidden = true;
-        cardContent.style.display = 'none';
-        saveBtn.style.display = 'none';
-        if (contextBtn) contextBtn.style.display = 'none';
-        shareBtn.style.display = 'none';
+        show(saveBtn, false);
+        show(contextBtn, false);
+        show(shareBtn, false);
         return;
     }
 
     cardContainer.hidden = false;
-    cardContent.style.display = 'block';
-    const themeId = getCardThemeId(currentCard);
-    cardCategory.textContent = categoryNames[themeId] || currentCard.category || '';
 
     // 正文显示经文原文；〔…〕编者注只在显示层剥离，数据源不动
     cardQuestion.innerHTML = `
         <div class="verse-text">${escapeHtml(stripEditorialNotes(currentCard.text))}</div>
-        <div class="verse-reference">${escapeHtml(currentCard.reference)}</div>
+        <div class="verse-reference">${escapeHtml(currentCard.reference || '')}</div>
     `;
 
-    saveBtn.style.display = 'inline-block';
-    if (contextBtn) contextBtn.style.display = 'inline-block';
-    shareBtn.style.display = 'inline-block';
+    show(saveBtn, true);
+    show(contextBtn, Boolean(currentCard.reference));
+    show(shareBtn, true);
 }
 
 /**

@@ -380,6 +380,59 @@ button {
     box-shadow: inset 0 0 0 1px var(--accent-strong);
 }
 
+/* ---- 共享模式导航（一级模式切换） ----
+   容器 .mode-nav + 子按钮 .filter-btn（选中 .active / aria-pressed="true"）：
+   紧凑文字下划线，与二级筛选胶囊 .filter-buttons 区分。 */
+.mode-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+    margin-bottom: var(--space-4);
+    border-bottom: 1px solid var(--line);
+}
+
+.mode-nav .filter-btn {
+    position: relative;
+    min-height: var(--control-height);
+    padding: 0 var(--space-1);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+    font-weight: 500;
+}
+
+.mode-nav .filter-btn:hover {
+    background: transparent;
+    color: var(--text-primary);
+}
+
+.mode-nav .filter-btn.active,
+.mode-nav .filter-btn[aria-pressed='true'] {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    color: var(--accent-strong);
+}
+
+.mode-nav .filter-btn::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: transparent;
+}
+
+.mode-nav .filter-btn.active::after,
+.mode-nav .filter-btn[aria-pressed='true']::after {
+    background: var(--accent);
+}
+
 .empty-state {
     color: var(--text-secondary);
     text-align: center;
@@ -504,6 +557,8 @@ body:has(.modal.active) { overflow: hidden; }
     .topbar { margin-bottom: var(--space-3); gap: var(--space-2); }
     .topbar-actions, .filter-buttons { gap: var(--space-1); }
     .filter-btn { font-size: .875rem; padding-inline: var(--space-2); }
+    .mode-nav { gap: var(--space-1) var(--space-4); }
+    .mode-nav .filter-btn { font-size: .9rem; padding-inline: var(--space-1); }
     .card-container { min-height: 208px; padding: var(--space-5); }
     .controls .btn, .daily-card-actions .btn { padding-inline: var(--space-3); }
 }

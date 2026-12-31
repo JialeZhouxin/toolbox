@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#a86428">
+    <meta name="theme-color" content="#97580F">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="脑筋急转弯">
@@ -23,13 +23,39 @@
     </script>
     <link rel="stylesheet" href="../shared/theme.css">
     <style>
+        /* 脑筋急转弯识别色：琥珀 */
+        :root {
+            --accent: #97580F;
+            --accent-strong: #7A470C;
+            --accent-soft: #F5EBDC;
+            --focus-ring: #97580F;
+        }
+        :root[data-theme='dark'] {
+            --accent: #E5A84B;
+            --accent-strong: #F0C173;
+            --accent-soft: #493718;
+            --focus-ring: #E5A84B;
+        }
+        .card-app .progress { text-align: center; }
+        .card-container { text-align: center; }
+        .card-app .card-container .question {
+            font-size: clamp(1.45rem, 3.2vw, 1.85rem);
+            line-height: 1.5;
+            font-weight: 600;
+        }
         .answer {
-            margin-top: var(--space-4);
+            margin-top: var(--space-5);
             color: var(--accent-strong);
-            font-size: 1.125rem;
+            font-size: 1.2rem;
+            font-weight: 500;
+            line-height: 1.6;
         }
         .answer:not(.show) { visibility: hidden; }
-        .controls .btn { min-width: 112px; }
+        .controls {
+            justify-content: center;
+            margin-top: var(--space-5);
+        }
+        .controls .btn { min-width: 120px; }
     </style>
     <link rel="manifest" href="./manifest.webmanifest">
 </head>

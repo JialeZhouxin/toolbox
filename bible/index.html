@@ -34,7 +34,7 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icons/icon-192.png">
     <link rel="apple-touch-icon" href="./icons/icon-192.png">
-    <meta name="theme-color" content="#a86428">
+    <meta name="theme-color" content="#28654E">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="圣经金句">
@@ -45,9 +45,9 @@
             <a class="back-link" href="../">← 返回工具箱</a>
             <div class="theme-switch-wrap">
                 <div class="topbar-actions" id="themeSelector" role="group" aria-label="主题风格切换">
-                    <button class="filter-btn theme-option-btn active" id="themeToggleBtn" type="button" data-theme-choice="forest" aria-pressed="true">浅绿</button>
-                    <button class="filter-btn theme-option-btn" type="button" data-theme-choice="warm" aria-pressed="false">暖色</button>
-                    <button class="filter-btn theme-option-btn" type="button" data-theme-choice="dark" aria-pressed="false">深色</button>
+                    <button class="filter-btn active" id="themeToggleBtn" type="button" data-theme-choice="forest" aria-pressed="true">浅绿</button>
+                    <button class="filter-btn" type="button" data-theme-choice="warm" aria-pressed="false">暖色</button>
+                    <button class="filter-btn" type="button" data-theme-choice="dark" aria-pressed="false">深色</button>
                 </div>
             </div>
         </div>
@@ -55,40 +55,45 @@
             <h1>圣经金句</h1>
         </header>
 
-        <!-- 今日经文 -->
-        <div id="dailyCardSection">
-            <div id="dailyCardContainer"></div>
-        </div>
-
-        <div class="filter-section">
-            <div class="filter-buttons" id="categoryFilters" role="group" aria-label="经文主题">
-                <button class="filter-btn active" data-category="all">全部</button>
-                <button class="filter-btn" data-category="comfort">安慰</button>
-                <button class="filter-btn" data-category="love">爱心</button>
-                <button class="filter-btn" data-category="faith">信心</button>
-                <button class="filter-btn" data-category="strength">力量</button>
-                <button class="filter-btn" data-category="wisdom">智慧</button>
-                <button class="filter-btn" data-category="forgiveness">宽恕</button>
-                <button class="filter-btn" data-category="hope">盼望</button>
+        <!-- 单阅读区：今日经文与主题抽取互斥切换，查找经文沿用弹窗 -->
+        <section class="reading-section" aria-label="经文阅读">
+            <div class="reading-nav">
+                <div class="mode-nav" id="viewModeNav" role="group" aria-label="阅读视图">
+                    <button class="filter-btn active" type="button" data-view="daily" aria-pressed="true">今日经文</button>
+                    <button class="filter-btn" type="button" data-view="draw" aria-pressed="false">主题抽取</button>
+                </div>
+                <button class="btn btn-secondary lookup-btn" id="verseNoteBtn" type="button" aria-haspopup="dialog">查找经文</button>
             </div>
-        </div>
 
-        <div class="card-container" id="cardContainer" aria-live="polite" hidden>
-            <div id="cardContent" style="display: none;">
-                <div class="card-category" id="cardCategory"></div>
-                <div class="card-question" id="cardQuestion"></div>
-                <div class="card-voice-controls" id="cardVoiceControls"></div>
+            <div id="dailyView" class="reading-view" aria-label="今日经文">
+                <div id="dailyCardContainer" aria-live="polite"></div>
             </div>
-        </div>
 
-        <!-- 控制按钮 -->
-        <div class="controls">
-            <button class="btn" id="drawBtn">抽取金句</button>
-            <button class="btn btn-secondary" id="saveBtn" style="display: none;">写下感受</button>
-            <button class="btn btn-secondary" id="contextBtn" style="display: none;">查看上下文</button>
-            <button class="btn btn-secondary" id="shareBtn" style="display: none;">分享</button>
-            <button class="btn btn-secondary" id="verseNoteBtn">查找经文</button>
-        </div>
+            <div id="drawView" class="reading-view" aria-label="主题抽取" hidden>
+                <div class="filter-buttons" id="categoryFilters" role="group" aria-label="经文主题">
+                    <button class="filter-btn active" type="button" data-category="all" aria-pressed="true">全部</button>
+                    <button class="filter-btn" type="button" data-category="comfort" aria-pressed="false">安慰</button>
+                    <button class="filter-btn" type="button" data-category="love" aria-pressed="false">爱心</button>
+                    <button class="filter-btn" type="button" data-category="faith" aria-pressed="false">信心</button>
+                    <button class="filter-btn" type="button" data-category="strength" aria-pressed="false">力量</button>
+                    <button class="filter-btn" type="button" data-category="wisdom" aria-pressed="false">智慧</button>
+                    <button class="filter-btn" type="button" data-category="forgiveness" aria-pressed="false">宽恕</button>
+                    <button class="filter-btn" type="button" data-category="hope" aria-pressed="false">盼望</button>
+                </div>
+                <div class="controls draw-controls">
+                    <button class="btn" id="drawBtn" type="button">抽取金句</button>
+                </div>
+                <div class="card-container" id="cardContainer" aria-live="polite" hidden>
+                    <div class="card-question" id="cardQuestion"></div>
+                    <div class="card-actions">
+                        <button class="btn" id="saveBtn" type="button" hidden>写下感受</button>
+                        <button class="text-btn" id="contextBtn" type="button" hidden>查看上下文</button>
+                        <button class="text-btn" id="shareBtn" type="button" hidden>分享</button>
+                        <div class="card-voice-controls" id="cardVoiceControls"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
 
         <section class="history-section">
             <div class="history-item-header">
