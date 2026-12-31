@@ -401,16 +401,18 @@ async function handleExportImage() {
 }
 
 function getStoredTheme() {
-    const value = localStorage.getItem(THEME_KEY);
-    if (THEME_CHOICES.includes(value)) return value;
-    // 共享键只有 dark / light 两个值：别的工具选了夜间，这里也进夜间。
-    // 反过来不成立 —— forest / warm 是本书独有的浅色皮肤，不外传。
+    // 本工具已显式选过浅绿 / 暖色 / 深色时优先；否则跟随共享键，再回退系统偏好。
+    // 共享键只有 dark / light 两个值：别的工具选了夜间，这里也进夜间；
+    // 反过来不成立 —— forest / warm 是本工具独有的浅色皮肤，不外传。
     try {
-        if (localStorage.getItem(SHARED_THEME_KEY) === 'dark') return 'dark';
+        const value = localStorage.getItem(THEME_KEY);
+        if (THEME_CHOICES.includes(value)) return value;
+        const shared = localStorage.getItem(SHARED_THEME_KEY);
+        if (shared === 'dark' || shared === 'light') return shared === 'dark' ? 'dark' : 'forest';
     } catch {
-        /* 隐私模式下读不到，用默认 */
+        /* 隐私模式下读不到，用系统偏好 */
     }
-    return 'forest';
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'forest';
 }
 
 function applyTheme(theme) {
@@ -1532,6 +1534,11 @@ function init() {
     state.history = loadHistory();
 
     applyTheme(getStoredTheme());
+    if (window.matchMedia) {
+        const media = window.matchMedia('(prefers-color-scheme: dark)');
+        const onSystemThemeChange = () => applyTheme(getStoredTheme());
+        if (media.addEventListener) media.addEventListener('change', onSystemThemeChange);
+    }
     refreshCardView();
     const params = new URLSearchParams(location.search);
     const group = elements.categoryFilters;

@@ -21,7 +21,8 @@
             try {
                 t = localStorage.getItem('heartTalkTheme') || localStorage.getItem('toolbox-theme');
             } catch (e) {}
-            document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+            var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.setAttribute('data-theme', t === 'dark' || (!t && prefersDark) ? 'dark' : 'light');
         })();
     </script>
 </head>

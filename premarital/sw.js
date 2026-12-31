@@ -2,7 +2,7 @@
 /* CacheStorage 按 origin 共享，activate 只清理带本前缀的键，
    否则会把同站其它工具（heart-talk / bible）的缓存一起删掉。 */
 const CACHE_PREFIX = "premarital-";
-const CACHE = "premarital-3a8983a8";
+const CACHE = "premarital-6afc6e2c";
 const ASSETS = [
   '../shared/theme.css',
   './',

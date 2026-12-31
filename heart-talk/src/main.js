@@ -98,13 +98,15 @@ function refreshHistoryView() {
 
 function getStoredTheme() {
     try {
-        // 本工具键优先；没有时跟随工具箱共享键（只会是 dark / light）
+        // 本工具键优先；其次工具箱共享键（只会是 dark / light）；都没有时跟随系统深浅色
         const own = localStorage.getItem(THEME_KEY);
         if (own === 'dark' || own === 'light') return own;
-        return localStorage.getItem(SHARED_THEME_KEY) === 'dark' ? 'dark' : 'light';
+        const shared = localStorage.getItem(SHARED_THEME_KEY);
+        if (shared === 'dark' || shared === 'light') return shared;
     } catch {
-        return 'light';
+        /* 读不到存储时继续尝试系统偏好 */
     }
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 function persistTheme(theme) {
@@ -496,6 +498,11 @@ function init() {
     refreshCardView();
     refreshHistoryView();
     setupEventListeners();
+    if (window.matchMedia) {
+        const media = window.matchMedia('(prefers-color-scheme: dark)');
+        const onSystemThemeChange = () => applyTheme(getStoredTheme());
+        if (media.addEventListener) media.addEventListener('change', onSystemThemeChange);
+    }
 }
 
 init();

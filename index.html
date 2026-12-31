@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#a86428">
+    <meta name="theme-color" content="#8B522C">
     <title>我的工具箱</title>
     <link rel="icon" href="./icon-192.png">
     <link rel="apple-touch-icon" href="./icon-192.png">
@@ -26,12 +26,12 @@
         body {
             min-height: 100vh;
             min-height: 100dvh;
-            padding: 28px 20px 40px;
+            padding: 32px 24px 40px;
         }
 
         .container {
             width: 100%;
-            max-width: 920px;
+            max-width: 960px;
             margin: 0 auto;
         }
 
@@ -39,92 +39,167 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 16px;
-            margin-bottom: 24px;
+            gap: var(--space-3);
+            margin-bottom: var(--space-6);
         }
 
         .home-head h1 {
             font-family: var(--font-serif);
-            font-size: clamp(1.65rem, 2.6vw, 2rem);
+            font-size: 2rem;
             font-weight: 700;
             line-height: 1.3;
-            letter-spacing: 0.01em;
+            letter-spacing: 0.04em;
         }
 
+        /* 三个分类各占一整行，内部依次为 2 / 2 / 3 列 */
         .tool-grid {
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 14px;
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: 32px;
         }
 
-        .tool-card {
+        /* 每组仅一条浅色细分隔 */
+        .tool-group-head {
+            margin-bottom: var(--space-2);
+            padding-bottom: var(--space-2);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .tool-group-head h2 {
+            font-family: var(--font-serif);
+            font-size: 0.875rem;
+            font-weight: 600;
+            line-height: 1.4;
+            letter-spacing: 0.1em;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        .tool-group-items {
             display: grid;
-            grid-template-columns: 1fr auto;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            column-gap: var(--space-8);
+        }
+
+        .tool-group:last-child .tool-group-items {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            column-gap: var(--space-8);
+        }
+
+        /* 整行可点击，不用卡片边框与左侧色条，识别色只落在名称与箭头上 */
+        .tool-card {
+            --tool-accent: var(--accent);
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
             align-content: center;
-            gap: var(--space-1) var(--space-3);
-            padding: var(--space-6);
-            background: var(--paper);
-            border: 1px solid var(--line);
-            border-radius: var(--radius-lg);
+            align-items: center;
+            column-gap: var(--space-3);
+            row-gap: var(--space-1);
+            padding: var(--space-3);
+            border-radius: var(--radius-md);
             color: inherit;
             text-decoration: none;
+            transition: background-color 0.15s ease;
         }
+
         .tool-card::after {
             content: "";
-            width: 8px;
-            height: 8px;
-            border: solid var(--accent-strong);
-            border-width: 2px 2px 0 0;
-            transform: rotate(45deg);
-            grid-area: 1 / 2 / 3;
+            grid-column: 2;
+            grid-row: 1 / 3;
             align-self: center;
+            width: 7px;
+            height: 7px;
+            border: solid var(--tool-accent);
+            border-width: 1.5px 1.5px 0 0;
+            transform: rotate(45deg);
         }
 
         .tool-card:hover {
-            background: var(--paper-strong);
-            border-color: var(--line-strong);
+            background: var(--paper);
         }
 
         .tool-card:focus-visible {
+            background: var(--paper);
             outline: 2px solid var(--focus-ring);
             outline-offset: 2px;
         }
 
-
-        .tool-card h2 {
+        .tool-card h3 {
+            grid-column: 1;
             font-family: var(--font-serif);
-            font-size: 1.12rem;
-            font-weight: 700;
+            font-size: 1.25rem;
+            font-weight: 600;
             line-height: 1.4;
-            color: var(--text-primary);
+            letter-spacing: 0.02em;
+            color: var(--tool-accent);
+            white-space: nowrap;
         }
 
         .tool-card p {
+            grid-column: 1;
             color: var(--text-secondary);
-            font-size: 0.9rem;
-            line-height: 1.6;
+            font-size: 0.9375rem;
+            line-height: 1.5;
         }
+
+        /* 七个入口的识别色，与各工具页主色一致；深色模式提亮 */
+        .tool-card[data-tone='premarital'] { --tool-accent: #8B522C; }
+        .tool-card[data-tone='heart-talk'] { --tool-accent: #985D62; }
+        .tool-card[data-tone='icebreaker'] { --tool-accent: #276C79; }
+        .tool-card[data-tone='brain-teaser'] { --tool-accent: #97580F; }
+        .tool-card[data-tone='mental-models'] { --tool-accent: #455C80; }
+        .tool-card[data-tone='bible'] { --tool-accent: #28654E; }
+        .tool-card[data-tone='spiritual-gifts'] { --tool-accent: #695386; }
+
+        :root[data-theme='dark'] .tool-card[data-tone='premarital'] { --tool-accent: #D79B5F; }
+        :root[data-theme='dark'] .tool-card[data-tone='heart-talk'] { --tool-accent: #D9989D; }
+        :root[data-theme='dark'] .tool-card[data-tone='icebreaker'] { --tool-accent: #7CC0D0; }
+        :root[data-theme='dark'] .tool-card[data-tone='brain-teaser'] { --tool-accent: #E5A84B; }
+        :root[data-theme='dark'] .tool-card[data-tone='mental-models'] { --tool-accent: #9AB2DC; }
+        :root[data-theme='dark'] .tool-card[data-tone='bible'] { --tool-accent: #86C7A5; }
+        :root[data-theme='dark'] .tool-card[data-tone='spiritual-gifts'] { --tool-accent: #BFA8DE; }
 
         @media (max-width: 600px) {
             body {
-                padding: 16px 12px calc(28px + env(safe-area-inset-bottom));
+                padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
             }
 
             .home-head {
-                margin-bottom: 18px;
+                margin-bottom: var(--space-4);
+            }
+
+            .home-head h1 {
+                font-size: 1.75rem;
             }
 
             .tool-grid {
+                row-gap: 16px;
+            }
+
+            .tool-group-head {
+                margin-bottom: var(--space-1);
+                padding-bottom: var(--space-1);
+            }
+
+            .tool-group-items,
+            .tool-group:last-child .tool-group-items {
                 grid-template-columns: 1fr;
-                gap: 10px;
+                column-gap: 0;
             }
 
             .tool-card {
-                min-height: 0;
-                padding: 16px;
-                gap: 6px;
+                row-gap: 3px;
+                padding: 12px var(--space-2);
             }
 
+            .tool-card h3 {
+                font-size: 1.125rem;
+            }
+
+            .tool-card p {
+                font-size: 0.875rem;
+                line-height: 1.45;
+            }
         }
     </style>
 </head>
@@ -135,34 +210,55 @@
             <button class="theme-toggle-btn" id="themeToggleBtn" type="button" aria-pressed="false">深色模式</button>
         </header>
         <main class="tool-grid">
-            <a class="tool-card" href="./premarital/">
-                <h2>婚前辅导</h2>
-                <p>7 张表单，双方分别填写后对照。</p>
-            </a>
-            <a class="tool-card" href="./heart-talk/">
-                <h2>心语卡牌</h2>
-                <p>按关系和难度抽题，记录对话。</p>
-            </a>
-            <a class="tool-card" href="./brain-teaser/">
-                <h2>脑筋急转弯</h2>
-                <p>随机出题，揭晓答案。</p>
-            </a>
-            <a class="tool-card" href="./icebreaker/">
-                <h2>破冰游戏</h2>
-                <p>抽话题、玩猜词或查找团体游戏规则。</p>
-            </a>
-            <a class="tool-card" href="./mental-models/">
-                <h2>思维模型卡</h2>
-                <p>用真实情境练习和辨认思维模型。</p>
-            </a>
-            <a class="tool-card" href="./bible/">
-                <h2>圣经金句</h2>
-                <p>阅读、查找经文，记录灵修感受。</p>
-            </a>
-            <a class="tool-card" href="./spiritual-gifts/">
-                <h2>属灵恩赐测试</h2>
-                <p>回答 125 道题，查看得分和报告。</p>
-            </a>
+            <section class="tool-group" aria-labelledby="groupRelations">
+                <div class="tool-group-head">
+                    <h2 id="groupRelations">关系与交流</h2>
+                </div>
+                <div class="tool-group-items">
+                    <a class="tool-card" data-tone="premarital" href="./premarital/">
+                        <h3>婚前辅导</h3>
+                        <p>7 张表单，分开填写再对照</p>
+                    </a>
+                    <a class="tool-card" data-tone="heart-talk" href="./heart-talk/">
+                        <h3>心语卡牌</h3>
+                        <p>按关系抽题，记录对话</p>
+                    </a>
+                </div>
+            </section>
+            <section class="tool-group" aria-labelledby="groupGames">
+                <div class="tool-group-head">
+                    <h2 id="groupGames">聚会与游戏</h2>
+                </div>
+                <div class="tool-group-items">
+                    <a class="tool-card" data-tone="icebreaker" href="./icebreaker/">
+                        <h3>破冰游戏</h3>
+                        <p>话题、猜词与团体游戏</p>
+                    </a>
+                    <a class="tool-card" data-tone="brain-teaser" href="./brain-teaser/">
+                        <h3>脑筋急转弯</h3>
+                        <p>随机出题，即时揭晓</p>
+                    </a>
+                </div>
+            </section>
+            <section class="tool-group" aria-labelledby="groupGrowth">
+                <div class="tool-group-head">
+                    <h2 id="groupGrowth">阅读与成长</h2>
+                </div>
+                <div class="tool-group-items">
+                    <a class="tool-card" data-tone="mental-models" href="./mental-models/">
+                        <h3>思维模型卡</h3>
+                        <p>练习运用和辨认思维模型</p>
+                    </a>
+                    <a class="tool-card" data-tone="bible" href="./bible/">
+                        <h3>圣经金句</h3>
+                        <p>读经、查找与灵修记录</p>
+                    </a>
+                    <a class="tool-card" data-tone="spiritual-gifts" href="./spiritual-gifts/">
+                        <h3>属灵恩赐测试</h3>
+                        <p>125 题，生成得分报告</p>
+                    </a>
+                </div>
+            </section>
         </main>
     </div>
     <script>

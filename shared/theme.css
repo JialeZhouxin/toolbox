@@ -9,26 +9,26 @@
 
 /* ---- 基础变量（全工具共用） ---- */
 :root {
-    --bg-main: #f7f0e6;
-    --bg-secondary: #efe5d7;
-    --paper: #fffdf9;
-    --paper-strong: #f8f1e7;
-    --text-primary: #302318;
-    --text-secondary: #5f4938;
-    --text-muted: #725b48;
-    --accent: #95541f;
-    --accent-strong: #864a1a;
-    --accent-soft: #ecd9c3;
-    --line: #e2d3c1;
-    --line-strong: #cdb9a2;
+    --bg-main: #F8F6F1;
+    --bg-secondary: #EFECE6;
+    --paper: #FFFEFB;
+    --paper-strong: #F2EFE9;
+    --text-primary: #292621;
+    --text-secondary: #625C53;
+    --text-muted: #6E675D;
+    --accent: #8B522C;
+    --accent-strong: #744221;
+    --accent-soft: #EFE4D8;
+    --line: #E5E0D7;
+    --line-strong: #BDB4A6;
     --success: #2f6f48;
     --danger: #a24028;
-    --input-bg: #fffdf9;
-    --surface-hover: #f3e9dc;
+    --input-bg: #FFFEFB;
+    --surface-hover: #F0ECE5;
     --selected-text: #ffffff;
 
-    --shadow-soft: 0 1px 2px rgba(56, 38, 20, 0.05);
-    --shadow-card: 0 12px 32px rgba(56, 38, 20, 0.12);
+    --shadow-soft: 0 1px 2px rgba(41, 38, 33, 0.05);
+    --shadow-card: 0 12px 32px rgba(41, 38, 33, 0.12);
 
     --radius-xl: 16px;
     --radius-lg: 14px;
@@ -47,7 +47,7 @@
 
     --font-sans: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
     --font-serif: 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'STSong', serif;
-    --focus-ring: #8a4e1c;
+    --focus-ring: #8B522C;
 }
 
 /* ---- 深色模式变量 ---- */
@@ -198,16 +198,19 @@ button {
 }
 
 /* ---- 共享控件：尺寸、描边、状态 ---- */
+/* 二态主题开关：保留固定文案「深色模式」，用滑轨位置 + 开关底色表达状态，
+   与「浅绿 / 暖色」这类筛选项按钮区分开。 */
 .theme-toggle-btn {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 6px;
+    justify-content: flex-start;
+    gap: var(--space-2);
     min-height: 40px;
-    padding: 0 var(--space-3);
-    border: 1px solid var(--line);
+    padding: 0 var(--space-2) 0 var(--space-3);
+    border: 1px solid var(--line-strong);
     border-radius: var(--radius-pill);
-    background: transparent;
+    background: var(--paper);
     color: var(--text-secondary);
     font-size: 0.85rem;
     line-height: 1;
@@ -215,16 +218,65 @@ button {
     transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
+/* 滑轨在右、文字在左：::before 排到最后并用 auto 左外边距贴齐右侧内边距 */
+.theme-toggle-btn::before {
+    content: "";
+    order: 2;
+    flex: none;
+    width: 32px;
+    height: 18px;
+    margin-left: auto;
+    border-radius: var(--radius-pill);
+    background: #6E675D;
+    transition: background-color 0.15s ease;
+}
+
+.theme-toggle-btn::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 25px;
+    width: 12px;
+    height: 12px;
+    margin-top: -6px;
+    border-radius: 50%;
+    background: #FFFEFB;
+    transition: transform 0.15s ease;
+}
+
 .theme-toggle-btn:hover {
     background: var(--surface-hover);
     color: var(--text-primary);
-    border-color: var(--line-strong);
 }
 
 .theme-toggle-btn[aria-pressed='true'] {
     background: var(--accent-soft);
-    border-color: var(--accent-soft);
+    border-color: var(--accent);
     color: var(--text-primary);
+}
+
+.theme-toggle-btn[aria-pressed='true']::before {
+    background: var(--accent);
+}
+
+.theme-toggle-btn[aria-pressed='true']::after {
+    transform: translateX(14px);
+}
+
+:root[data-theme='dark'] .theme-toggle-btn::before {
+    background: #8E867A;
+}
+
+:root[data-theme='dark'] .theme-toggle-btn::after {
+    background: #1b1713;
+}
+
+:root[data-theme='dark'] .theme-toggle-btn[aria-pressed='true']::before {
+    background: var(--accent);
+}
+
+:root[data-theme='dark'] .theme-toggle-btn[aria-pressed='true']::after {
+    background: #1b1713;
 }
 
 /* ---- 共享按钮 ---- */

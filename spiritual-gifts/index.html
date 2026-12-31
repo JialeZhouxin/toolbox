@@ -83,6 +83,56 @@
     .toolbar button:hover, .toolbar a:hover, .export-btn:not(.bg-primary-500):hover { background: rgb(168 100 40 / 12%); }
     .toolbar button:disabled { opacity: .5; cursor: not-allowed; }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    /* 顶栏主题开关与全站二态开关一致：固定文案「深色模式」+ 滑轨状态 */
+    .toolbar .theme-toggle-btn {
+      position: relative;
+      justify-content: flex-start;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 8px 0 12px;
+      border: 1px solid #bdb4a6;
+      border-radius: 999px;
+      background: #fffefb;
+      color: #625c53;
+      font-size: .85rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .toolbar .theme-toggle-btn::before {
+      content: "";
+      order: 2;
+      flex: none;
+      width: 32px;
+      height: 18px;
+      margin-left: auto;
+      border-radius: 999px;
+      background: #6e675d;
+    }
+    .toolbar .theme-toggle-btn::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      right: 25px;
+      width: 12px;
+      height: 12px;
+      margin-top: -6px;
+      border-radius: 50%;
+      background: #fffefb;
+      transition: transform .15s ease;
+    }
+    .toolbar .theme-toggle-btn[aria-pressed="true"] {
+      background: #efe4d8;
+      border-color: #8b522c;
+      color: #292621;
+    }
+    .toolbar .theme-toggle-btn[aria-pressed="true"]::before { background: #8b522c; }
+    .toolbar .theme-toggle-btn[aria-pressed="true"]::after { transform: translateX(14px); background: #fffefb; }
+    .dark .toolbar .theme-toggle-btn { background: #262019; border-color: #5b4a3b; color: #d9c5ae; }
+    .dark .toolbar .theme-toggle-btn::before { background: #8e867a; }
+    .dark .toolbar .theme-toggle-btn::after { background: #1b1713; }
+    .dark .toolbar .theme-toggle-btn[aria-pressed="true"] { background: #5a4634; border-color: #d79b5f; color: #f2e7d8; }
+    .dark .toolbar .theme-toggle-btn[aria-pressed="true"]::before { background: #d79b5f; }
+    .dark .toolbar .theme-toggle-btn[aria-pressed="true"]::after { background: #1b1713; }
     .toolbar .danger { color: #963b22; }
     .dark .toolbar .danger { color: #efad96; }
     .toolbar, .scores { font-variant-numeric: tabular-nums; }
@@ -167,7 +217,7 @@
         <header class="max-w-3xl mx-auto px-4 md:px-6 py-4">
           <div class="toolbar justify-between text-neutral-600 mb-4">
             <a class="back-link" href="../">← 返回工具箱</a>
-            <button @click="toggleDarkMode" :aria-pressed="isDark" class="border border-neutral-200">深色模式</button>
+            <button type="button" @click="toggleDarkMode" :aria-pressed="isDark" class="theme-toggle-btn">深色模式</button>
           </div>
           <h1 class="text-2xl md:text-3xl font-bold text-primary-800 mb-2">属灵恩赐测试</h1>
           <p class="text-sm text-neutral-600">按实际经历作答，约需 15–20 分钟。进度保存在此设备上。</p>

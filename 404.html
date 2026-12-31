@@ -8,10 +8,12 @@
     <link rel="icon" href="/toolbox/icon-192.png">
     <script>
         (function () {
+            var t = null;
             try {
-                var t = localStorage.getItem('toolbox-theme');
-                document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+                t = localStorage.getItem('toolbox-theme');
             } catch (e) {}
+            var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.setAttribute('data-theme', t === 'dark' || (!t && prefersDark) ? 'dark' : 'light');
         })();
     </script>
     <link rel="stylesheet" href="/toolbox/shared/theme.css">

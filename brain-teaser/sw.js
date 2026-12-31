@@ -3,7 +3,7 @@
    否则会把同站其它工具（bible / heart-talk / premarital）的缓存一起删掉。 */
 const CACHE_PREFIX = "brain-teaser-";
 /* 由 scripts/bump_sw_cache.py 按 ASSETS 内容算出，勿手改。 */
-const CACHE = "brain-teaser-e752586f";
+const CACHE = "brain-teaser-b9eaa01a";
 const ASSETS = [
   "./",
   "./index.html",
