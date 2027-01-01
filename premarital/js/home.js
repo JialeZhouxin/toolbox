@@ -167,7 +167,7 @@ async function main() {
           <details class="form-more">
             <summary class="form-more-summary">更多</summary>
             <div class="form-more-menu">
-              <button class="more-action" type="button" data-export="${escapeAnswer(form.id)}">导出双方本表</button>
+              <button class="more-action" type="button" data-export="${escapeAnswer(form.id)}">导出双方答案</button>
               <button class="more-action" type="button" data-import="${escapeAnswer(importId)}">导入本表</button>
             </div>
           </details>

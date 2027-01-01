@@ -253,10 +253,8 @@ export function planImportMessage(root, parsed, formIdFilter = null, title = "",
 
   const scopeText =
     parsed.kind === "root"
-      ? `完整备份（涉及 ${stat.forms.length} 张表单）`
-      : parsed.person
-        ? `本表文件（${describeImport(parsed)}）`
-        : "本表文件（丈夫 / 妻子两侧）";
+      ? `完整备份（含 ${stat.forms.length} 张表单）`
+      : `单表备份（${describeImport(parsed)}）`;
   return (
     `即将把${scopeText}按题合并到${targetLabel}：\n${body}\n` +
     `未包含的题目、未带出的身份答案将保留。确认导入？` +

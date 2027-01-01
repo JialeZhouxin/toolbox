@@ -100,7 +100,7 @@
             { q: "什么鸡不下蛋？", a: "公鸡" },
             { q: "什么人一年只上一天班？", a: "圣诞老人" },
             { q: "什么花没有枝？", a: "雪花（烟花）" },
-            { q: "什么蛋不能吃？", a: "笨蛋（脸蛋）" },
+            { q: "什么蛋不能吃？", a: "笨蛋、脸蛋" },
             { q: "什么鱼不能吃？", a: "木鱼" },
             { q: "什么瓜不能吃？", a: "傻瓜" },
             { q: "什么杯不能喝水？", a: "奖杯" },
@@ -118,7 +118,7 @@
             { q: "什么东西有五个手指却不会干活？", a: "手套" },
             { q: "什么东西有牙却不能咬？", a: "齿轮" },
             { q: "什么东西有嘴不会说话？", a: "茶壶" },
-            { q: "什么东西有脚却不会走路？", a: "桌子椅子" },
+            { q: "什么东西有脚却不会走路？", a: "桌子、椅子" },
             { q: "什么东西越剪越大？", a: "洞" },
             { q: "什么东西打破才能用？", a: "鸡蛋" },
             { q: "什么东西越洗越小？", a: "肥皂" },
@@ -165,6 +165,7 @@
             $("answer").textContent = "答案：" + item.a;
             const done = QUESTIONS.length - queue.length;
             $("progress").textContent = `第 ${done} / ${QUESTIONS.length} 题`;
+            $("nextBtn").textContent = queue.length ? "下一题" : "再来一轮";
         }
         $("revealBtn").addEventListener("click", () => {
             const visible = $("answer").classList.toggle("show");

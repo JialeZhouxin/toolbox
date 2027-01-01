@@ -180,6 +180,11 @@ body {
   font-size: 0.86rem;
 }
 
+.names-hint {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+}
+
 .names-form {
   display: flex;
   flex-wrap: wrap;
@@ -616,6 +621,14 @@ body {
   font-size: 0.94rem;
   font-weight: 600;
   line-height: 1.6;
+}
+
+.q-num {
+  display: inline-block;
+  margin-right: 6px;
+  color: var(--accent-strong);
+  font-size: 0.82rem;
+  font-weight: 600;
 }
 
 .scale {

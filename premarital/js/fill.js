@@ -9,10 +9,12 @@ import {
   setPersonName,
 } from "./storage.js";
 import {
+  cleanChapterTitle,
   exportOneForm,
   getAnswer,
   isAnswered,
   isOptionalChapter,
+  itemNumberMap,
   setAnswer,
 } from "./form-logic.js";
 import { viewParams, setViewParam, loadForm, offlineHref, rewireHomeLinks, isOfflinePack } from "./data-loader.js";
@@ -76,6 +78,7 @@ async function main() {
   let chapterIndex = Number.isInteger(chapter) && bank.chapters[chapter - 1] ? chapter - 1 : 0;
   const defaultLikertLabels =
     bank.scale?.labels || ["非常同意", "同意", "中立", "不同意", "非常不同意"];
+  const qNumbers = itemNumberMap(bank);
 
   const fullTitle = () =>
     `${meta.short || meta.title}（${state.people[person].displayName || (person === "a" ? "丈夫" : "妻子")}）`;
@@ -99,9 +102,10 @@ async function main() {
     state.people[person].displayName = r.name;
     $("title").textContent = fullTitle();
     document.title = `${fullTitle()} · 婚前辅导`;
-    $("btn-export-form").textContent = `导出本人（${r.name}）`;
+    $("btn-export-form").textContent = `导出我的答案（${r.name}）`;
   });
-  $("btn-export-form").textContent = `导出本人（${whoLabel()}）`;
+  $("btn-export-form").textContent = `导出我的答案（${whoLabel()}）`;
+  $("btn-export-form").title = "只导出我本人这一侧的答案，发给对方后可在同一表单中合并导入";
 
   $("btn-export-form").addEventListener("click", () => {
     exportOneForm(formId, loadState(formId), person);
@@ -187,7 +191,7 @@ async function main() {
       b.dataset.chapterIndex = String(idx);
       b.setAttribute(
         "aria-label",
-        `第 ${idx + 1} 章：${ch.title}${opt ? "（可选）" : ""}，已答 ${done}/${total}`
+        `第 ${idx + 1} 章：${cleanChapterTitle(ch.title)}${opt ? "（可选）" : ""}，已答 ${done}/${total}`
       );
       if (idx === chapterIndex) {
         b.classList.add("active");
@@ -195,7 +199,7 @@ async function main() {
       }
       const label = document.createElement("span");
       label.className = "chapter-item-title";
-      label.textContent = `${idx + 1}. ${ch.title}`;
+      label.textContent = `${idx + 1}. ${cleanChapterTitle(ch.title)}${isOptionalChapter(ch) ? "（可选）" : ""}`;
       const prog = document.createElement("span");
       prog.className = "chapter-item-progress";
       prog.textContent = opt ? `可选 ${done}/${total}` : `${done}/${total}`;
@@ -272,7 +276,7 @@ async function main() {
 
   const renderItems = () => {
     const ch = bank.chapters[chapterIndex];
-    $("chapter-title").textContent = ch.title;
+    $("chapter-title").textContent = `${chapterIndex + 1}. ${cleanChapterTitle(ch.title)}`;
     syncChapterProgressUI();
     const box = $("items");
     box.innerHTML = "";
@@ -282,7 +286,10 @@ async function main() {
       const prompt = document.createElement("div");
       prompt.className = "prompt";
       prompt.id = "prompt-" + it.id;
-      prompt.textContent = it.prompt;
+      const qn = document.createElement("span");
+      qn.className = "q-num";
+      qn.textContent = `第 ${qNumbers.get(it.id)} 题`;
+      prompt.append(qn, document.createTextNode(it.prompt));
       div.appendChild(prompt);
       if (it.type === "likert" || it.type === "choice") {
         renderChoiceOrLikert(it, div, ch);

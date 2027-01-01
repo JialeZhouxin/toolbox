@@ -6,7 +6,7 @@ import {
   parseImport,
   planImportMessage,
 } from "./storage.js";
-import { exportOneForm, isOptionalChapter, isAnswered } from "./form-logic.js";
+import { exportOneForm, isOptionalChapter, isAnswered, cleanChapterTitle, itemNumberMap } from "./form-logic.js";
 import { viewParams, setViewParam, escapeAnswer, loadForm, offlineHref, rewireHomeLinks, isOfflinePack } from "./data-loader.js";
 
 function pageRoot() {
@@ -71,8 +71,10 @@ async function main() {
     return;
   }
 
-  $("page-title").textContent = `${meta.title}对照`;
-  document.title = `${meta.title}对照 · 婚前辅导`;
+  // 表名若已含「比对/对照」，不再叠出「比对对照」
+  const compareTitle = `${meta.title}`.replace(/(比对|对照)+$/, "") + "对照";
+  $("page-title").textContent = compareTitle;
+  document.title = `${compareTitle} · 婚前辅导`;
   {
     const nm = loadState(fid).people;
     $("link-fill-a").textContent = `填 ${nm.a.displayName || "丈夫"}`;
@@ -81,7 +83,7 @@ async function main() {
   $("link-fill-a").href = offlineHref("fill", { form: fid, person: "a" });
   $("link-fill-b").href = offlineHref("fill", { form: fid, person: "b" });
 
-  $("btn-export-form").textContent = "导出双方本表";
+  $("btn-export-form").textContent = "导出双方答案";
   $("btn-export-form").addEventListener("click", () => {
     exportOneForm(fid, loadState(fid), "both");
   });
@@ -110,14 +112,17 @@ async function main() {
   const nameA = escapeAnswer(state.people.a.displayName || "丈夫");
   const nameB = escapeAnswer(state.people.b.displayName || "妻子");
 
+  const qNumbers = itemNumberMap(bank);
   const scoreItems = [];
   const openItems = [];
   for (const ch of bank.chapters) {
+    const chLabel = cleanChapterTitle(ch.title);
     for (const it of ch.items) {
+      const metaItem = { ...it, chapter: chLabel, qNum: qNumbers.get(it.id) };
       if (it.type === "likert" || it.type === "choice") {
-        scoreItems.push({ ...it, chapter: ch.title });
+        scoreItems.push(metaItem);
       } else {
-        openItems.push({ ...it, chapter: ch.title, optional: isOptionalChapter(ch) });
+        openItems.push({ ...metaItem, optional: isOptionalChapter(ch) });
       }
     }
   }
@@ -197,7 +202,7 @@ async function main() {
       const row = document.createElement("div");
       row.className = "compare-row";
       row.innerHTML = `
-        <div class="prompt">${escapeAnswer(it.prompt)}<div class="muted">${escapeAnswer(it.chapter)}</div></div>
+        <div class="prompt"><span class="q-num">第 ${it.qNum} 题</span>${escapeAnswer(it.prompt)}<div class="muted">${escapeAnswer(it.chapter)}</div></div>
         <div class="value-a">${nameA}：<strong>${escapeAnswer(labelValue(it, a))}</strong></div>
         <div class="value-b">${nameB}：<strong>${escapeAnswer(labelValue(it, b))}</strong></div>
         <div class="tag-cell"><span class="tag ${kind}">${tagLabel(kind, it)}</span></div>
@@ -226,7 +231,7 @@ async function main() {
       const card = document.createElement("div");
       card.className = "item";
       card.innerHTML = `
-        <div class="prompt">${escapeAnswer(it.prompt)}</div>
+        <div class="prompt"><span class="q-num">第 ${it.qNum} 题</span>${escapeAnswer(it.prompt)}</div>
         <div class="muted">${escapeAnswer(it.chapter)}</div>
         <div class="open-grid">
           <div><div class="muted">${nameA}</div><div class="open-box">${hasA ? escapeAnswer(a) : "（未填）"}</div></div>
@@ -251,7 +256,7 @@ async function main() {
     box.innerHTML = gaps
       .map(
         (it) =>
-          `<div class="item"><div class="prompt">${escapeAnswer(it.prompt)}</div><div class="muted">${escapeAnswer(it.chapter)}</div></div>`
+          `<div class="item"><div class="prompt"><span class="q-num">第 ${it.qNum} 题</span>${escapeAnswer(it.prompt)}</div><div class="muted">${escapeAnswer(it.chapter)}</div></div>`
       )
       .join("");
     const more = $("show-gaps");

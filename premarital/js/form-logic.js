@@ -33,6 +33,24 @@ export function isOptionalChapter(ch) {
   return ch?.optional === true || ch?.part === "optional";
 }
 
+/** Strip built-in numbering (一、 / 错误一:) so UI can prepend a single Arabic index. */
+export function cleanChapterTitle(title) {
+  return String(title || "")
+    .replace(/^错误[一二三四五六七八九十]+\s*[:：]\s*/, "")
+    .replace(/^[一二三四五六七八九十]+\s*[、.．]\s*/, "")
+    .trim();
+}
+
+/** Map item id -> 1-based sequential question number across the whole form bank. */
+export function itemNumberMap(bank) {
+  const map = new Map();
+  let n = 0;
+  for (const ch of bank?.chapters || []) {
+    for (const it of ch.items || []) map.set(it.id, ++n);
+  }
+  return map;
+}
+
 /** Read one answer from a form state. */
 export function getAnswer(state, person, itemId) {
   return state.people[person]?.answers?.[itemId];

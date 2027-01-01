@@ -356,14 +356,13 @@ async function copyShareLink() {
     if (!state.currentCard) return;
 
     const saved = getSavedItemForCurrentCard();
-    const text = [
+    const lines = [
         '心语卡牌',
         '',
-        state.currentCard.question,
-        saved ? `\n${saved.answer}` : '',
-        '',
-        '来自心语卡牌'
-    ].join('\n');
+        state.currentCard.question
+    ];
+    if (saved) lines.push('', saved.answer);
+    const text = lines.join('\n');
 
     try {
         if (navigator.clipboard?.writeText) {

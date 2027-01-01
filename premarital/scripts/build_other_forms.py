@@ -111,7 +111,7 @@ def build_expectations():
     ]
     items = [item(cid, "open", i, p) for i, p in enumerate(opens, 1)]
     ch.append({"id": cid, "title": "圣经婚姻观讨论提纲", "part": "main", "items": items})
-    dump("expectations", "期待问卷 + 婚姻观提纲", ch)
+    dump("expectations", "期待与婚姻观问卷", ch)
 
 
 def build_family():

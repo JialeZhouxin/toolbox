@@ -114,9 +114,9 @@ export function describeImport(parsed) {
     const nm =
       parsed.data?.people?.[parsed.person]?.displayName ||
       SLOT_NAMES[parsed.person];
-    return `「${nm}」一侧`;
+    return `「${nm}」的答案`;
   }
-  return "丈夫 / 妻子两侧";
+  return "丈夫和妻子的双方答案";
 }
 
 /**
@@ -172,7 +172,7 @@ export function parseImport(text) {
       throw new Error("备份中的身份无效。");
     }
     if (data.formId === undefined || data.formId === null || data.formId === "") {
-      throw new Error("备份中缺少所属表单信息，请重新导出本表。");
+      throw new Error("备份中缺少所属表单信息，请从对应表单重新导出。");
     }
     assertValidFormId(data.formId);
     assertValidPeopleMap(data.people, false);
