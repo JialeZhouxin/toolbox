@@ -793,8 +793,8 @@
         const saved = readLocal(STORAGE_KEY);
         if (saved) {
           try {
-            const parsed = JSON.parse(saved);
-            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Object.keys(parsed).length > 0) {
+            const parsed = sanitizeAnswers(JSON.parse(saved));
+            if (Object.keys(parsed).length > 0) {
               answers.value = parsed;
               canResume.value = true;
             }
@@ -843,10 +843,218 @@
           return ok;
         }
 
+        // 校验答案对象：仅保留 1..125 题号与 0..3 整数分值
+        function sanitizeAnswers(raw) {
+          const out = {};
+          if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+          for (const key of Object.keys(raw)) {
+            if (!/^(?:[1-9]|[1-9]\d|1[01]\d|12[0-5])$/.test(key)) continue;
+            const v = raw[key];
+            if (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 3) out[key] = v;
+          }
+          return out;
+        }
+
+        function readStoredAnswers() {
+          const raw = readLocal(STORAGE_KEY);
+          if (!raw) return {};
+          try { return sanitizeAnswers(JSON.parse(raw)); } catch (e) { return {}; }
+        }
+
+        const REF_FIELDS = ['r1', 'r2', 'r3', 'r4'];
+        const REF_EMPTY = { r1: '', r2: '', r3: '', r4: '' };
+        function parseRefsRaw(raw) {
+          const out = { r1: '', r2: '', r3: '', r4: '' };
+          if (!raw) return out;
+          try {
+            const r = JSON.parse(raw);
+            if (r && typeof r === 'object' && !Array.isArray(r)) {
+              REF_FIELDS.forEach(k => { if (typeof r[k] === 'string') out[k] = r[k]; });
+            }
+          } catch (e) {}
+          return out;
+        }
+        function readSavedRefs() {
+          return parseRefsRaw(readLocal(REFLECTION_KEY));
+        }
+
+        // ===== 统一存储排他锁与未落盘局部草稿 =====
+        // 所有作答/反思写入、恢复备份、重置共用同一把锁；锁内重读最新存储，
+        // 仅合并「明确未落盘的局部改动」，绝不把整页旧快照写回。
+        const STORAGE_LOCK_NAME = 'spiritual_gifts_storage';
+        let storageWritePaused = false;
+        let lockQueue = Promise.resolve();
+        let pendingAnswers = new Map(); // id -> { value }
+        let pendingRefs = {};           // r1..r4 -> { value }
+        let lastSavedRefs = { r1: reflection1.value, r2: reflection2.value, r3: reflection3.value, r4: reflection4.value };
+        const focusedRefKey = ref(null);
+        let flushTimer = null;
+        let maxWaitTimer = null;
+        let flushInFlight = null;
+        let flushAgain = false;
+
+        function withStorageLock(fn) {
+          if (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function') {
+            const run = () => navigator.locks.request(STORAGE_LOCK_NAME, { mode: 'exclusive' }, fn);
+            const task = lockQueue.then(run, run);
+            lockQueue = task.then(() => {}, () => {});
+            return task;
+          }
+          // 不支持 navigator.locks 时同步兜底执行（单次同步 read-modify-write 不被打断）
+          return new Promise((resolve, reject) => {
+            try { resolve(fn()); } catch (e) { reject(e); }
+          });
+        }
+
+        function applyAnswersToView(baseSnapshot) {
+          const next = { ...baseSnapshot };
+          for (const [id, entry] of pendingAnswers) next[id] = entry.value;
+          answers.value = next;
+          canResume.value = Object.keys(next).length > 0;
+        }
+
+        function applyRefsToView(baseRefs, skipFocused) {
+          const list = [reflection1, reflection2, reflection3, reflection4];
+          storageWritePaused = true;
+          REF_FIELDS.forEach((k, i) => {
+            if (pendingRefs[k]) return; // 保留明确未落盘的局部草稿
+            if (skipFocused && focusedRefKey.value === k) return; // 聚焦中留待失焦同步
+            const val = typeof baseRefs[k] === 'string' ? baseRefs[k] : '';
+            if (list[i].value !== val) list[i].value = val;
+          });
+          nextTick(function () { storageWritePaused = false; });
+        }
+
+        // 在锁内完成一批落盘（锁内重读存储，仅应用明确未落盘的局部草稿，绝不整页快照覆盖）
+        function writeBatchInLock() {
+          let hadFailure = false;
+          if (pendingAnswers.size) {
+            const stored = readStoredAnswers();
+            const next = { ...stored };
+            const entries = Array.from(pendingAnswers.entries());
+            for (const [id, entry] of entries) next[id] = entry.value;
+            if (persist(STORAGE_KEY, next)) {
+              for (const [id, entry] of entries) {
+                if (pendingAnswers.get(id) === entry) pendingAnswers.delete(id);
+              }
+            } else {
+              hadFailure = true;
+            }
+            // 成功或失败都保证界面与导出可见：成功的已并入 next，失败的仍在 pendingAnswers 中叠加保留
+            applyAnswersToView(next);
+          }
+          const dirtyRefKeys = REF_FIELDS.filter(k => pendingRefs[k]);
+          if (dirtyRefKeys.length) {
+            const storedRefs = readSavedRefs();
+            const nextRefs = { ...storedRefs };
+            for (const k of dirtyRefKeys) nextRefs[k] = pendingRefs[k].value;
+            if (persist(REFLECTION_KEY, nextRefs)) {
+              for (const k of dirtyRefKeys) delete pendingRefs[k];
+              lastSavedRefs = nextRefs;
+              applyRefsToView(nextRefs, true);
+            } else {
+              hadFailure = true;
+              lastSavedRefs = storedRefs;
+            }
+          }
+          // 同批一个键失败不能被另一个键成功清掉错误提示
+          if (hadFailure) {
+            storageError.value = '无法保存到此设备的浏览器存储（可能被禁用或已满），本次未保存内容仍保留在当前页面；请在刷新或关闭前到页面底部「下载 JSON 备份」留存备份。';
+          } else if (!pendingAnswers.size && !REF_FIELDS.some(k => pendingRefs[k])) {
+            storageError.value = '';
+          }
+        }
+
+        // 页面隐藏/卸载前在锁内立即刷写未落盘草稿，避免防抖窗口内刷新丢题
+        function onPageHideFlush() {
+          flushPending();
+        }
+        function onVisibilityChangeFlush() {
+          if (document.visibilityState === 'hidden') flushPending();
+        }
+
+        let microtaskFlushQueued = false;
+        function clearFlushTimers() {
+          if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+          if (maxWaitTimer) { clearTimeout(maxWaitTimer); maxWaitTimer = null; }
+        }
+
+        async function flushPending() {
+          clearFlushTimers();
+          microtaskFlushQueued = false;
+          if (flushInFlight) {
+            flushAgain = true;
+            return flushInFlight;
+          }
+          flushInFlight = (async () => {
+            try {
+              do {
+                flushAgain = false;
+                if (!pendingAnswers.size && !REF_FIELDS.some(k => pendingRefs[k])) break;
+                await withStorageLock(() => { writeBatchInLock(); });
+              } while (flushAgain);
+            } catch (e) {
+              storageError.value = '保存到浏览器存储时发生异常，本次内容仍保留在当前页面；请在刷新或关闭前下载 JSON 备份留存。';
+            }
+          })().finally(() => { flushInFlight = null; });
+          return flushInFlight;
+        }
+
+        function scheduleFlush({ immediate = false } = {}) {
+          if (immediate) {
+            // 答题：当前任务微任务末尾批量落盘（同一次连续点击的多题合并为一次写入）
+            if (!microtaskFlushQueued) {
+              microtaskFlushQueued = true;
+              queueMicrotask(() => {
+                microtaskFlushQueued = false;
+                flushPending();
+              });
+            }
+            if (flushTimer) clearTimeout(flushTimer);
+            flushTimer = setTimeout(() => { flushTimer = null; flushPending(); }, 50);
+            return;
+          }
+          // 反思连续输入：失焦立即提交，打字过程 150ms 防抖 + 600ms 最大等待批量落盘
+          if (flushTimer) clearTimeout(flushTimer);
+          flushTimer = setTimeout(() => { flushTimer = null; flushPending(); }, 150);
+          if (!maxWaitTimer) {
+            maxWaitTimer = setTimeout(() => { maxWaitTimer = null; flushPending(); }, 600);
+          }
+        }
+
+        async function onRefBlur(key) {
+          if (focusedRefKey.value === key) focusedRefKey.value = null;
+          // 等 Vue watch 先执行完（同一任务内连续派发 input/change/blur 时，watch 在微任务里才写入 pendingRefs）
+          await nextTick();
+          // 若失焦后已重新聚焦同一输入框，保留其当前输入与焦点状态，仅提交待写草稿
+          if (focusedRefKey.value === key) {
+            if (pendingRefs[key]) flushPending();
+            return;
+          }
+          const idx = REF_FIELDS.indexOf(key);
+          const refObj = [reflection1, reflection2, reflection3, reflection4][idx];
+          if (pendingRefs[key]) {
+            // 有明确未落盘的本地新输入：立即落盘，绝不回读覆盖
+            flushPending();
+            return;
+          }
+          // 未产生本地新输入（仅聚焦查看后失焦）：回读他页在聚焦期间写入的最新已存值
+          if (refObj && refObj.value !== (lastSavedRefs[key] || '')) {
+            storageWritePaused = true;
+            refObj.value = lastSavedRefs[key] || '';
+            nextTick(function () { storageWritePaused = false; });
+          }
+          flushPending();
+        }
+
+        // 本页作答：记录局部待写项并即时更新界面，当前任务微任务末尾在锁内批量落盘
         function setAnswer(id, value) {
           focusedQuestion.value = null;
-          answers.value = { ...answers.value, [id]: value };
-          persist(STORAGE_KEY, answers.value);
+          pendingAnswers.set(id, { value });
+          const next = { ...answers.value, [id]: value };
+          answers.value = next;
+          canResume.value = Object.keys(next).length > 0;
+          scheduleFlush({ immediate: true });
         }
 
         async function jumpTo(id) {
@@ -1023,15 +1231,33 @@
             closeMoreMenu(false);
           }
         }
+        function onRefFocusIn(e) {
+          const m = e.target && typeof e.target.id === 'string' ? /^reflection([1-4])$/.exec(e.target.id) : null;
+          if (m) focusedRefKey.value = 'r' + m[1];
+        }
+        function onRefFocusOut(e) {
+          const m = e.target && typeof e.target.id === 'string' ? /^reflection([1-4])$/.exec(e.target.id) : null;
+          if (m) onRefBlur('r' + m[1]);
+        }
         onMounted(() => {
           document.addEventListener('keydown', onGlobalKeydown);
           document.addEventListener('pointerdown', onDocumentPointerdown);
           document.addEventListener('focusin', onDocumentFocusin);
+          document.addEventListener('focusin', onRefFocusIn);
+          document.addEventListener('focusout', onRefFocusOut);
+          window.addEventListener('pagehide', onPageHideFlush);
+          document.addEventListener('visibilitychange', onVisibilityChangeFlush);
         });
         onUnmounted(() => {
           document.removeEventListener('keydown', onGlobalKeydown);
           document.removeEventListener('pointerdown', onDocumentPointerdown);
           document.removeEventListener('focusin', onDocumentFocusin);
+          document.removeEventListener('focusin', onRefFocusIn);
+          document.removeEventListener('focusout', onRefFocusOut);
+          window.removeEventListener('pagehide', onPageHideFlush);
+          document.removeEventListener('visibilitychange', onVisibilityChangeFlush);
+          clearFlushTimers();
+          flushPending();
         });
 
         watch([answers, isDark], async () => {
@@ -1060,22 +1286,42 @@
           isDark.value = !isDark.value;
         }
 
-        // 其它标签页或页面切换共享主题时跨页同步
-        window.addEventListener('storage', (event) => {
+        // 其它标签页或页面切换共享主题、答案或反思时跨页同步：以最新已保存快照替换，只叠加未落盘局部草稿
+        function onWindowStorage(event) {
           if (event.key === 'toolbox-theme' && (event.newValue === 'dark' || event.newValue === 'light')) {
             isDark.value = event.newValue === 'dark';
+            return;
           }
-        });
+          if (event.key === null) {
+            // 他页执行了 localStorage.clear()：已保存快照为空，仍保留本页明确未落盘的局部草稿
+            applyAnswersToView({});
+            lastSavedRefs = { ...REF_EMPTY };
+            applyRefsToView(lastSavedRefs, true);
+            return;
+          }
+          if (event.key === STORAGE_KEY) {
+            let base = {};
+            if (event.newValue) {
+              try { base = sanitizeAnswers(JSON.parse(event.newValue)); } catch (e) { return; }
+            }
+            applyAnswersToView(base);
+            return;
+          }
+          if (event.key === REFLECTION_KEY) {
+            const baseRefs = parseRefsRaw(event.newValue);
+            lastSavedRefs = baseRefs;
+            applyRefsToView(baseRefs, true);
+          }
+        }
+        onMounted(() => window.addEventListener('storage', onWindowStorage));
+        onUnmounted(() => window.removeEventListener('storage', onWindowStorage));
 
-        let storageWritePaused = false;
-        watch([reflection1, reflection2, reflection3, reflection4], () => {
+        watch([reflection1, reflection2, reflection3, reflection4], (newVals, oldVals) => {
           if (storageWritePaused) return;
-          persist(REFLECTION_KEY, {
-            r1: reflection1.value,
-            r2: reflection2.value,
-            r3: reflection3.value,
-            r4: reflection4.value
+          REF_FIELDS.forEach(function (k, i) {
+            if (newVals[i] !== oldVals[i]) pendingRefs[k] = { value: newVals[i] };
           });
+          scheduleFlush();
         });
 
 
@@ -1149,30 +1395,42 @@
         }
 
         function resetAll() {
-          if (!confirm('清空所有答案和反思？清空后无法恢复（建议先下载 JSON 备份）。')) return;
+          if (!confirm('清空所有答案和反思？清空后无法恢复（建议先下载 JSON 备份）。')) return Promise.resolve(false);
+          // 立即丢弃未落盘草稿与定时器，避免锁排队期间旧草稿在重置后写回
+          clearFlushTimers();
+          pendingAnswers.clear();
+          pendingRefs = {};
           storageWritePaused = true;
           answers.value = {};
           canResume.value = false;
           focusedQuestion.value = null;
-          reflection1.value = '';
-          reflection2.value = '';
-          reflection3.value = '';
-          reflection4.value = '';
-          // 先暂停反思 watch 写盘，待本轮 watch 回调执行完再删两键，避免异步 watch 把空对象写回存储
-          nextTick(function () {
-            storageWritePaused = false;
+          reflection1.value = reflection2.value = reflection3.value = reflection4.value = '';
+          lastSavedRefs = { ...REF_EMPTY };
+          nextTick(function () { storageWritePaused = false; });
+          return withStorageLock(() => {
+            // 锁内再次清空可能刚排队产生的草稿，然后删除两键
+            clearFlushTimers();
+            pendingAnswers.clear();
+            pendingRefs = {};
+            storageWritePaused = true;
+            answers.value = {};
+            canResume.value = false;
+            reflection1.value = reflection2.value = reflection3.value = reflection4.value = '';
+            lastSavedRefs = { ...REF_EMPTY };
             let cleared = true;
             try { localStorage.removeItem(STORAGE_KEY); } catch { cleared = false; }
             try { localStorage.removeItem(REFLECTION_KEY); } catch { cleared = false; }
+            nextTick(function () { storageWritePaused = false; });
             if (cleared) {
               storageError.value = '';
             } else {
               storageError.value = '当前页面已清空，但浏览器存储不可用，无法删除本地已存记录；刷新页面可能会重新读出旧数据。';
               exportFeedback.value = '已清空当前页面，但未能清除浏览器本地存储记录，刷新后旧数据可能恢复。';
             }
+            if (location.hash && location.protocol !== 'file:') history.replaceState(history.state, '', location.pathname + location.search);
+            window.scrollTo(0, 0);
+            return cleared;
           });
-          if (location.hash && location.protocol !== 'file:') history.replaceState(history.state, '', location.pathname + location.search);
-          window.scrollTo(0, 0);
         }
 
         // ===== EXPORT FUNCTIONS =====
@@ -1397,24 +1655,31 @@
         function applyBackupPayload(payload) {
           const nextAnswers = Object.assign({}, payload.answers);
           const nextRefs = { r1: payload.refs.r1, r2: payload.refs.r2, r3: payload.refs.r3, r4: payload.refs.r4 };
-          const written = writeBackupStorage(nextAnswers, nextRefs);
-          if (!written.ok) {
-            // 两键失败不半写成功提示，界面旧作答与反思保持不变
-            storageError.value = written.rollbackOk
-              ? '写入浏览器存储失败，本次恢复已取消，当前页面的作答与反思保持不变。'
-              : '写入浏览器存储失败且本地记录回滚未完成，已保留当前页面的作答与反思不变；刷新可能读出本地记录，请先下载 JSON 备份留存当前数据。';
-            return false;
-          }
-          storageWritePaused = true;
-          answers.value = nextAnswers;
-          canResume.value = Object.keys(nextAnswers).length > 0;
-          reflection1.value = nextRefs.r1;
-          reflection2.value = nextRefs.r2;
-          reflection3.value = nextRefs.r3;
-          reflection4.value = nextRefs.r4;
-          nextTick(function () { storageWritePaused = false; });
-          storageError.value = '';
-          return true;
+          clearFlushTimers();
+          return withStorageLock(() => {
+            const written = writeBackupStorage(nextAnswers, nextRefs);
+            if (!written.ok) {
+              // 恢复失败：绝不清除待写草稿（pendingAnswers / pendingRefs），
+              // 即使收到他页 storage 事件或后续触发刷写，本页未落盘内容也继续叠加保留
+              storageError.value = written.rollbackOk
+                ? '写入浏览器存储失败，本次恢复已取消，当前页面的作答与反思（含未落盘内容）保持不变。'
+                : '写入浏览器存储失败且本地记录回滚未完成，已保留当前页面的作答与反思不变；刷新可能读出本地记录，请先下载 JSON 备份留存当前数据。';
+              return false;
+            }
+            // 仅在锁内两键均确认写入成功后清除草稿；锁内同步段不会被新点击插入
+            clearFlushTimers();
+            pendingAnswers.clear();
+            pendingRefs = {};
+            flushAgain = false;
+            storageWritePaused = true;
+            answers.value = nextAnswers;
+            canResume.value = Object.keys(nextAnswers).length > 0;
+            lastSavedRefs = { ...nextRefs };
+            applyRefsToView(nextRefs, false);
+            nextTick(function () { storageWritePaused = false; });
+            storageError.value = '';
+            return true;
+          });
         }
 
         function onMoreBackupJson() {
@@ -1437,7 +1702,7 @@
           input.value = '';
           if (!file) return;
           const reader = new FileReader();
-          reader.onload = function () {
+          reader.onload = async function () {
             let parsed;
             try {
               parsed = parseBackupPayload(String(reader.result || ''));
@@ -1452,7 +1717,8 @@
                 exportFeedback.value = '已取消恢复，当前作答与反思未改动。';
                 return;
               }
-              if (applyBackupPayload(parsed)) {
+              const applied = await applyBackupPayload(parsed);
+              if (applied) {
                 exportFeedback.value = '已从备份恢复 ' + ansCount + '/125 题作答及事奉反思。';
               } else {
                 exportFeedback.value = '恢复到本地存储失败，未覆盖当前页面的作答与反思。请检查浏览器存储权限或空间后重试；当前数据可先下载 JSON 备份留存。';
@@ -1530,6 +1796,8 @@
         navigator.serviceWorker.register("./sw.js").catch((err) => {
           console.warn("SW register failed", err);
         });
+        // 顺带注册首页独立 SW，离线时也能回首页切换工具
+        navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});
       });
     }
   </script>

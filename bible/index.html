@@ -254,6 +254,8 @@
                 navigator.serviceWorker.register('./sw.js').catch((error) => {
                     console.warn('Service Worker 注册失败:', error);
                 });
+                // 顺带注册首页独立 SW（scope 仅覆盖首页目录），从工具页直接打开后离线也能回首页
+                navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
             });
         }
     </script>

@@ -6,7 +6,7 @@ import { generateHistoryStats } from './history-filter.js';
 import { getCardThemeId } from './card-service.js';
 import { getLocalDateString } from './date-utils.js';
 import { stripEditorialNotes } from './verse-text.js';
-import { loadHtml2canvas } from './html2canvas-loader.js';
+import { captureElementCanvas } from './html2canvas-loader.js';
 
 /**
  * 生成历史记录纪念册图片
@@ -192,20 +192,11 @@ export async function generateHistoryAlbumImage(history, categoryNames) {
             target.style.height = `${renderHeight}px`;
             target.style.overflow = 'hidden';
         }
-        const html2canvas = await loadHtml2canvas();
-        const canvas = await html2canvas(target, {
-            scale: 2,
-            useCORS: true,
-            allowTaint: true,
-            backgroundColor: null,
-            logging: false,
+        const canvas = await captureElementCanvas(target, {
             width: 800,
             height: renderHeight,
             windowWidth: 1200
         });
-        if (!canvas || !canvas.width || !canvas.height) {
-            throw new Error('生成纪念册图片失败：图片为空');
-        }
 
         return canvas.toDataURL('image/png');
     } finally {

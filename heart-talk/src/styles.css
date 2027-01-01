@@ -78,6 +78,25 @@
 }
 .text-btn:hover { text-decoration: underline; }
 
+/* 确认弹窗按用途区分：导入用常规主色，清空用危险色（覆盖共享样式默认的危险按钮色） */
+#confirmModal:not(.is-danger) #confirmOkBtn {
+    background: var(--accent);
+    border-color: var(--accent-strong);
+}
+#confirmModal:not(.is-danger) #confirmOkBtn:hover {
+    background: var(--accent-strong);
+}
+#confirmModal.is-danger #confirmOkBtn {
+    background: var(--danger);
+    border-color: var(--danger);
+}
+#confirmModal.is-danger #confirmOkBtn:hover {
+    filter: brightness(0.94);
+}
+#confirmModal.is-danger #confirmModalTitle {
+    color: var(--danger);
+}
+
 .history-card-tag {
     margin-left: var(--space-2);
     color: var(--text-muted);

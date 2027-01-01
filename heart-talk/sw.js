@@ -2,7 +2,7 @@
 /* CacheStorage 按 origin 共享，activate 只清理带本前缀的键，
    否则会把同站其它工具（bible / premarital）的缓存一起删掉。 */
 const CACHE_PREFIX = "heart-talk-";
-const CACHE = "heart-talk-e1b6f2ea";
+const CACHE = "heart-talk-106384eb";
 const ASSETS = [
   "../shared/theme.css",
   "./",
@@ -20,10 +20,52 @@ const ASSETS = [
   "./heart-talk-cards-offline.html",
 ];
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+function precache() {
+  // 强制 cache: "reload" 绕过 max-age=600 的旧 HTTP 缓存，防止升级时旧资源混入新缓存。
+  return caches.open(CACHE).then((cache) =>
+    cache.addAll(ASSETS.map((url) => new Request(url, { cache: "reload" })))
   );
+}
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(precache().then(() => self.skipWaiting()));
+});
+
+// 按本 SW 自身完整 ASSETS（含 "./"、全部 JS/CSS/字体/JSON）检查当前 CACHE，不只看 index.html
+async function findMissingAssets() {
+  const cache = await caches.open(CACHE);
+  const missing = [];
+  for (const asset of ASSETS) {
+    const url = new URL(asset, self.location.href).href;
+    const hit = await cache.match(url);
+    if (!hit) missing.push(asset);
+  }
+  return missing;
+}
+
+// MessageChannel 定向应答：只回复本次请求携带的 port，不会被其它工具 SW 的广播干扰；
+// 失败也在结果里显式回传 ok:false 与 missing/error，不吞异常。
+self.addEventListener("message", (event) => {
+  const data = event.data;
+  if (!data || (data.type !== "toolbox-cache-check" && data.type !== "toolbox-repair-cache")) return;
+  const port = event.ports && event.ports[0];
+  if (!port) return;
+
+  event.waitUntil((async () => {
+    const isRepair = data.type === "toolbox-repair-cache";
+    let reply;
+    try {
+      if (isRepair) await precache();
+      const missing = await findMissingAssets();
+      reply = { type: "toolbox-cache-status", v: 1, ok: missing.length === 0, missing, cache: CACHE, scope: self.registration.scope, repaired: isRepair };
+    } catch (err) {
+      let missing = [];
+      try { missing = await findMissingAssets(); } catch (e) {}
+      reply = { type: "toolbox-cache-status", v: 1, ok: false, missing, cache: CACHE, scope: self.registration.scope, repaired: isRepair, error: String((err && err.message) || err || "离线资源下载失败") };
+    }
+    try { port.postMessage(reply); } catch (e) {}
+    try { port.close(); } catch (e) {}
+  })());
 });
 
 self.addEventListener("activate", (event) => {
@@ -54,7 +96,7 @@ self.addEventListener("fetch", (event) => {
         .catch(() => {
           // 只有导航请求才回退到 index.html；否则 JS/CSS/图片请求失败时
           // 会拿到一坨 HTML，报错信息完全对不上。
-          if (event.request.mode === "navigate") return caches.match("./index.html");
+          if (event.request.mode === "navigate") return caches.match("./index.html", { cacheName: CACHE });
           return Response.error();
         });
     })

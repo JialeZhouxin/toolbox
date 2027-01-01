@@ -60,14 +60,18 @@ async function loadCatalogForm(formId) {
 let docChapterMenuWired = false;
 let docStorageWired = false;
 let activeFillSync = null;
+let fillRunId = 0;
 
 async function main() {
+  const myRunId = ++fillRunId;
+  activeFillSync = null;
   rewireHomeLinks();
   const { form: formId, person } = qs();
   let meta, bank;
   try {
     ({ meta, bank } = await loadCatalogForm(formId));
   } catch (e) {
+    if (myRunId !== fillRunId) return;
     showError("问卷加载失败，请返回全部表单重试。");
     $("items").closest(".card").hidden = true;
     $("person-name").closest(".fill-toolbar").hidden = true;
@@ -75,6 +79,7 @@ async function main() {
     $("link-compare").hidden = true;
     return;
   }
+  if (myRunId !== fillRunId) return;
 
   let state = loadState(formId);
   const chapter = Number(viewParams().get("chapter"));
@@ -91,9 +96,17 @@ async function main() {
   $("link-compare").hidden = meta.compare === false;
 
   const nameInput = $("person-name");
-  const whoLabel = () =>
-    loadState(formId).people[person].displayName ||
-    (person === "a" ? "丈夫" : "妻子");
+  const fallbackName = person === "a" ? "丈夫" : "妻子";
+  // 同步标题、非聚焦称呼输入框与导出按钮文字；聚焦输入框时不打断正在编辑的内容
+  const syncNameUI = (forceInput = false) => {
+    const savedName = state.people[person].displayName || fallbackName;
+    if (forceInput || document.activeElement !== nameInput) {
+      nameInput.value = state.people[person].displayName || "";
+    }
+    $("title").textContent = fullTitle();
+    document.title = `${fullTitle()} · 婚前辅导`;
+    $("btn-export-form").textContent = `导出我的答案（${savedName}）`;
+  };
   nameInput.value = state.people[person].displayName || "";
   nameInput.addEventListener("change", () => {
     const r = setPersonName(person, nameInput.value);
@@ -101,13 +114,12 @@ async function main() {
       showError(r.message);
       return;
     }
-    nameInput.value = r.name;
+    state = loadState(formId);
     state.people[person].displayName = r.name;
-    $("title").textContent = fullTitle();
-    document.title = `${fullTitle()} · 婚前辅导`;
-    $("btn-export-form").textContent = `导出我的答案（${r.name}）`;
+    showError("");
+    syncNameUI(true);
   });
-  $("btn-export-form").textContent = `导出我的答案（${whoLabel()}）`;
+  syncNameUI(true);
   $("btn-export-form").title = "只导出我本人这一侧的答案，发给对方后可在同一表单中合并导入";
 
   $("btn-export-form").addEventListener("click", () => {
@@ -137,7 +149,13 @@ async function main() {
   const persistItem = (it, value) => {
     const r = saveAnswer(formId, person, it.id, value, it.type, it.options);
     state = r.state || setAnswer(state, person, it.id, value, it.type, it.options);
-    showError(r.ok ? "" : r.message);
+    // 保存成功才清除旧错误；保存失败保留提示，绝不紧随 showError("") 消去
+    if (r.ok) {
+      showError("");
+      return true;
+    }
+    showError(r.message);
+    return false;
   };
 
   const chapterCounts = (ch) => {
@@ -236,6 +254,100 @@ async function main() {
     });
   }
 
+  const rulesMeta = bank.rules
+    ? {
+        undVal: bank.rules.undecidedValue ?? 3,
+        max: bank.rules.maxUndecided ?? 3,
+        forbidIds: new Set(bank.rules.forbidUndecidedItemIds || []),
+        origNums: bank.rules.originalQuestionNumbers || {},
+        scaleItems: bank.chapters.flatMap((ch) => ch.items).filter((it) => it.type === "likert" || it.type === "choice"),
+      }
+    : null;
+
+  // 单遍扫描量表/选择题计算「不肯定」统计（每次同步只算一次；可排除本题计算其他题已选情况）
+  const computeUndecidedSummary = (excludeItemId = null) => {
+    if (!rulesMeta) return { count: 0, max: 0, labels: [], otherLabels: [] };
+    const ans = state.people[person].answers || {};
+    let count = 0;
+    const labels = [];
+    const otherLabels = [];
+    for (const item of rulesMeta.scaleItems) {
+      if (typeof ans[item.id] !== "number" || ans[item.id] !== rulesMeta.undVal) continue;
+      count++;
+      const label = `第 ${qNumbers.get(item.id)} 题`;
+      labels.push(label);
+      if (item.id !== excludeItemId) otherLabels.push(label);
+    }
+    return { count, max: rulesMeta.max, labels, otherLabels };
+  };
+
+  const quotaRejectText = (s) =>
+    `「不肯定」最多选 ${s.max} 题，其他题已选满 ${s.otherLabels.length} 题${s.otherLabels.length ? `（${s.otherLabels.join("、")}）` : ""}，请先将其中一题改为其他选项。`;
+
+  const setItemReject = (it, kind, text) => {
+    const div = document.getElementById("prompt-" + it.id)?.parentElement;
+    const errEl = document.getElementById("rule-error-" + it.id);
+    if (!errEl) return;
+    // 先清空再写入，保证同题连续拒选也能触发 role="alert" 播报一次
+    errEl.hidden = true;
+    errEl.textContent = "";
+    errEl.dataset.kind = kind;
+    errEl.hidden = false;
+    errEl.textContent = text;
+    div?.classList.add("has-rule-error");
+    // 有红色拒选提示时暂时隐藏本题灰色常驻提示，避免同题两段重复文案
+    const grayHint = document.getElementById("rule-hint-" + it.id);
+    if (grayHint) grayHint.hidden = true;
+  };
+
+  const clearItemReject = (it) => {
+    const errEl = document.getElementById("rule-error-" + it.id);
+    if (errEl && !errEl.hidden) {
+      errEl.hidden = true;
+      errEl.textContent = "";
+      errEl.dataset.kind = "";
+    }
+    const div = document.getElementById("prompt-" + it.id)?.parentElement;
+    div?.classList.remove("has-rule-error");
+    const grayHint = document.getElementById("rule-hint-" + it.id);
+    if (grayHint) grayHint.hidden = false;
+  };
+
+  // 统一刷新规则相关 UI：全表顶部一处实时已选数、第 1/11 题题旁简短禁选说明、旧违规汇总
+  const syncRulesUI = () => {
+    if (!rulesMeta) return;
+    const s = computeUndecidedSummary();
+    const ans = state.people[person].answers || {};
+    const bankHint = document.getElementById("bank-rule-hint");
+    if (bankHint) {
+      const live = `当前已选「不肯定」${s.count}/${s.max} 题${s.count >= s.max && s.labels.length ? `（${s.labels.join("、")}）` : ""}`;
+      bankHint.textContent = `${bank.rules.hint || ""} ${live}`.trim();
+    }
+    for (const id of rulesMeta.forbidIds) {
+      const hintEl = document.getElementById("rule-hint-" + id);
+      if (!hintEl) continue;
+      const orig = rulesMeta.origNums[id] || qNumbers.get(id);
+      hintEl.textContent = ans[id] === rulesMeta.undVal
+        ? `原卷第 ${orig} 题不可选「不肯定」（当前旧答已保留，可改选其他程度）。`
+        : `原卷第 ${orig} 题不可选「不肯定」。`;
+    }
+    for (const item of rulesMeta.scaleItems) {
+      const errEl = document.getElementById("rule-error-" + item.id);
+      if (!errEl || errEl.hidden || errEl.dataset.kind !== "quota") continue;
+      const sub = computeUndecidedSummary(item.id);
+      if (sub.otherLabels.length < sub.max) clearItemReject(item);
+      else errEl.textContent = quotaRejectText(sub);
+    }
+    const banner = document.getElementById("rule-notice");
+    if (banner) {
+      const violations = findRuleViolations(bank, ans);
+      banner.hidden = !violations.length;
+      banner.textContent = violations.length
+        ? `作答规则提醒（旧答案已保留，不会被自动清除）：${violations.join("；")}`
+        : "";
+    }
+  };
+
   const renderChoiceOrLikert = (it, div, ch) => {
     const scale = document.createElement("div");
     scale.className = "scale";
@@ -271,16 +383,34 @@ async function main() {
       btn.setAttribute("aria-pressed", String(cur === opt.value));
       if (cur === opt.value) btn.classList.add("selected");
       btn.addEventListener("click", () => {
-        // 单元六等规则约束新答；既有违规只提醒、绝不清旧答
-        const check = canSelectAnswer(bank, state.people[person].answers, it, opt.value);
-        if (!check.ok) {
-          showError(check.reason);
-          syncRoleRuleBanner();
+        if (!rulesMeta) {
+          persistItem(it, opt.value);
+          for (const option of scale.children) {
+            option.classList.toggle("selected", option === btn);
+            option.setAttribute("aria-pressed", String(option === btn));
+          }
+          syncChapterProgressUI();
           return;
         }
-        showError("");
+        // 幂等：重复点击自己已选中的值不触发上限拒选
+        if (getAnswer(state, person, it.id) === opt.value) {
+          clearItemReject(it);
+          syncRulesUI();
+          return;
+        }
+        // 复用 canSelectAnswer 统一规则判定（内部已排除本题自身计数）
+        const check = canSelectAnswer(bank, state.people[person].answers, it, opt.value);
+        if (!check.ok) {
+          if (rulesMeta.forbidIds.has(it.id)) {
+            setItemReject(it, "forbid", check.reason);
+          } else {
+            setItemReject(it, "quota", quotaRejectText(computeUndecidedSummary(it.id)));
+          }
+          return;
+        }
+        clearItemReject(it);
         persistItem(it, opt.value);
-        syncRoleRuleBanner();
+        syncRulesUI();
         for (const option of scale.children) {
           option.classList.toggle("selected", option === btn);
           option.setAttribute("aria-pressed", String(option === btn));
@@ -290,17 +420,20 @@ async function main() {
       scale.appendChild(btn);
     }
     div.appendChild(scale);
-  };
-
-  // 规则提示与既有违规提醒（只提示不删改旧答案）
-  const syncRoleRuleBanner = () => {
-    const banner = document.getElementById("rule-notice");
-    if (!banner) return;
-    const violations = findRuleViolations(bank, state.people[person].answers || {});
-    banner.hidden = !violations.length;
-    banner.textContent = violations.length
-      ? `作答规则提醒（旧答案已保留，不会被自动清除）：${violations.join("；")}`
-      : "";
+    if (rulesMeta && rulesMeta.forbidIds.has(it.id)) {
+      const hintP = document.createElement("p");
+      hintP.className = "muted item-rule-hint";
+      hintP.id = "rule-hint-" + it.id;
+      div.appendChild(hintP);
+    }
+    if (rulesMeta) {
+      const errP = document.createElement("p");
+      errP.className = "rule-error";
+      errP.id = "rule-error-" + it.id;
+      errP.setAttribute("role", "alert");
+      errP.hidden = true;
+      div.appendChild(errP);
+    }
   };
 
   const renderRuleHint = (ch) => {
@@ -309,10 +442,10 @@ async function main() {
       el = document.createElement("p");
       el.id = "bank-rule-hint";
       el.className = "muted rule-hint";
+      el.setAttribute("role", "status");
     }
-    const showHere = bank.rules && ch.items.some((it) => it.type === "likert" || it.type === "choice");
+    const showHere = Boolean(rulesMeta) && ch.items.some((it) => it.type === "likert" || it.type === "choice");
     el.hidden = !showHere;
-    if (showHere) el.textContent = bank.rules.hint || "作答规则：最多 3 题选不肯定，指定题不可选不肯定。";
     const chMenu = $("chapters-nav");
     if (el.parentElement !== chMenu.parentElement || el.nextElementSibling !== $("items")) {
       chMenu.insertAdjacentElement("afterend", el);
@@ -326,7 +459,7 @@ async function main() {
       v.hidden = true;
       el.insertAdjacentElement("afterend", v);
     }
-    syncRoleRuleBanner();
+    syncRulesUI();
 
     // 表单节选/缺资料说明（如单元三知己知彼 2–16 题原题缺失）
     let noteEl = document.getElementById("bank-note");
@@ -380,6 +513,7 @@ async function main() {
       }
       box.appendChild(div);
     }
+    syncRulesUI();
   };
 
   const render = () => {
@@ -411,7 +545,10 @@ async function main() {
 
   // Sync only unfocused items from other-tab writes; never redraw focused inputs.
   activeFillSync = () => {
+    if (myRunId !== fillRunId) return;
+    if (isOfflinePack() && !location.hash.startsWith("#/fill")) return;
     state = loadState(formId);
+    syncNameUI(false);
     const focused = document.activeElement;
     for (const it of bank.chapters[chapterIndex].items) {
       const v = getAnswer(state, person, it.id);
@@ -432,10 +569,10 @@ async function main() {
         }
       }
     }
+    syncRulesUI();
     syncChapterProgressUI();
-    syncRoleRuleBanner();
   };
-  // 单页离线包靠 hash 路由重建 DOM、重入 bootFill，监听只在多页在线版挂一次，避免闭包累积
+  // 在线多页只挂一次全局 storage 监听；离线包不挂（路由内切题已由本页点击逻辑即时更新）
   if (!isOfflinePack() && !docStorageWired) {
     docStorageWired = true;
     window.addEventListener("storage", (ev) => {

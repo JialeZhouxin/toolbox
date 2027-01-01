@@ -69,6 +69,7 @@ const elements = {
     levelFilters: document.getElementById('levelFilters'),
     toastContainer: document.getElementById('toastContainer'),
     confirmModal: document.getElementById('confirmModal'),
+    confirmTitle: document.getElementById('confirmModalTitle'),
     confirmMessage: document.getElementById('confirmMessage'),
     confirmOkBtn: document.getElementById('confirmOkBtn'),
     confirmCancelBtn: document.getElementById('confirmCancelBtn'),
@@ -252,9 +253,19 @@ function closeModal(modal) {
     }
 }
 
-function showConfirm(message) {
+function showConfirm(message, options = {}) {
+    const {
+        title = '请确认操作',
+        okText = '确认',
+        tone = 'default',
+        focusCancel = false
+    } = options;
     return new Promise((resolve) => {
+        elements.confirmTitle.textContent = title;
         elements.confirmMessage.textContent = message;
+        elements.confirmOkBtn.textContent = okText;
+        elements.confirmModal.dataset.tone = tone;
+        elements.confirmModal.classList.toggle('is-danger', tone === 'danger');
 
         const settle = (value) => {
             elements.confirmOkBtn.removeEventListener('click', onConfirm);
@@ -274,7 +285,7 @@ function showConfirm(message) {
         elements.confirmCancelBtn.addEventListener('click', onCancel);
         elements.confirmModal.addEventListener('click', onOverlayClick);
         openModal(elements.confirmModal, onCancel);
-        elements.confirmOkBtn.focus();
+        (focusCancel ? elements.confirmCancelBtn : elements.confirmOkBtn).focus();
     });
 }
 
@@ -447,7 +458,12 @@ async function copyShareLink() {
 /* ---- 历史 ---- */
 
 async function clearHistory() {
-    const confirmed = await showConfirm('确定要清空所有历史记录吗？此操作不可恢复。');
+    const confirmed = await showConfirm('确定要清空所有历史记录吗？此操作不可恢复，建议先点击「导出备份」留存。', {
+        title: '确认清空记录',
+        okText: '确认清空',
+        tone: 'danger',
+        focusCancel: true
+    });
     if (!confirmed) return;
 
     if (!clearHistoryStore()) {
@@ -502,15 +518,31 @@ async function importHistoryBackup(file) {
 
     const latest = loadHistory();
     const preview = mergeHistoryRecords(latest, incoming);
+    if (!preview.added) {
+        showToast('备份中的记录均已存在于本机，没有需要新增的记录。', 'info');
+        return;
+    }
+
     const ok = await showConfirm(
         `备份共 ${incoming.length} 条记录：可新增 ${preview.added} 条，跳过重复 ${preview.skipped} 条。` +
-        `本机已有的不同回答不会被覆盖，确认导入？`
+        `本机已有的不同回答不会被覆盖，是否导入？`,
+        {
+            title: '确认导入备份',
+            okText: '确认导入',
+            tone: 'default'
+        }
     );
     if (!ok) return;
 
     // 确认时再读一次最新存储，防止确认期间另一标签写入被旧快照盖掉
     const fresh = loadHistory();
     const result = mergeHistoryRecords(fresh, incoming);
+    if (!result.added) {
+        state.history = fresh;
+        refreshHistoryView();
+        showToast('备份中的记录均已存在于本机，没有需要新增的记录。', 'info');
+        return;
+    }
     const merged = result.merged;
     if (!saveHistory(merged)) {
         showToast('导入保存失败，请检查浏览器存储权限，原记录未改动。', 'error');

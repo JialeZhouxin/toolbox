@@ -644,6 +644,27 @@ body {
   margin-bottom: 12px;
 }
 
+.item-rule-hint {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+}
+
+.rule-error {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--danger);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.item.has-rule-error .scale button[data-value="3"] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
 .item-optional-tag {
   font-size: 0.8rem;
   font-weight: 400;

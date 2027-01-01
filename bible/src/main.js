@@ -1,10 +1,10 @@
 import { cards, categories } from './data/cards.js';
 import { filterCards, drawRandomCard, getCardThemeId } from './core/card-service.js';
-import { loadHistory, saveHistory, updateHistoryItem, deleteHistoryItem } from './core/history-store.js';
+import { loadHistory, mutateHistory, importMergeHistory, historyContentKey, HISTORY_STORAGE_KEY } from './core/history-store.js';
 import { filterHistory, exportToJSON, downloadJSON, getRecordSource } from './core/history-filter.js';
-import { parseHistoryJSON, mergeHistory } from './core/history-import.js';
+import { parseHistoryJSON } from './core/history-import.js';
 import { generateHistoryAlbumImage, downloadAlbumImage } from './core/history-export.js';
-import { loadHtml2canvas } from './core/html2canvas-loader.js';
+import { captureElementCanvas } from './core/html2canvas-loader.js';
 import { renderCard, renderHistory, renderHistoryFilters, renderExportControls } from './ui/render.js';
 import { renderFullStatsReport } from './ui/stats-render.js';
 import { checkInOnSave, getStreakDays } from './core/check-in.js';
@@ -150,6 +150,8 @@ const elements = {
 // 当前生成的图片数据
 let currentGeneratedImage = null;
 let shareRequestId = 0;
+let saveAnswerInFlight = false;
+let editAnswerInFlight = false;
 // 本次打开分享弹窗时锁定的分享内容，保证预览、复制、图片、链接一致
 let shareSession = null;
 // 导出下拉控件句柄，用于随筛选条件刷新「按筛选导出」入口与数量
@@ -313,6 +315,7 @@ function handleHistoryFilterChange(filters) {
 
 function openEditModal(item) {
     state.editingItem = item;
+    state.editingFingerprint = historyContentKey(item);
     const card = item.card || {};
     elements.editModalQuestion.textContent = card.reference
         ? `${card.reference}　${stripEditorialNotes(card.text)}`
@@ -330,64 +333,164 @@ function closeEditModal() {
     stopVoiceInput();
     hideDialog(elements.editModal);
     state.editingItem = null;
+    state.editingFingerprint = null;
 }
 
-function saveEditedAnswer() {
-    if (!state.editingItem) return;
-    
+function writeEditIntoCurrent(current, targetId, newAnswer, expectedFp) {
+    const index = current.findIndex((entry) => entry.id === targetId);
+    if (index === -1) return { skip: true, result: 'missing' };
+    if (expectedFp && historyContentKey(current[index]) !== expectedFp) {
+        return { skip: true, result: 'changed' };
+    }
+    const updatedAt = new Date().toISOString();
+    const next = current.slice();
+    next[index] = { ...next[index], answer: newAnswer, updatedAt };
+    return { history: next, result: 'saved' };
+}
+
+async function saveEditedAnswer() {
+    if (!state.editingItem || editAnswerInFlight) return;
+
+    const targetId = state.editingItem.id;
     const newAnswer = elements.editAnswerInput.value.trim();
     if (!newAnswer) {
         showToast('请填写感受', 'error');
         return;
     }
-    
-    const newHistory = updateHistoryItem(state.history, state.editingItem.id, newAnswer);
-    if (newHistory === null) {
-        showToast('保存失败，请重试', 'error');
-        return;
+    const originalFp = state.editingFingerprint || historyContentKey(state.editingItem);
+
+    editAnswerInFlight = true;
+    try {
+        let res = await mutateHistory((current) => writeEditIntoCurrent(current, targetId, newAnswer, originalFp));
+
+        // 并发保护：打开弹窗后若另一页已改过这条，不静默覆盖对方，先问用户并保留当前输入
+        if (res.ok && res.result === 'changed') {
+            const liveEntry = res.history.find((entry) => entry.id === targetId);
+            const shownFp = liveEntry ? historyContentKey(liveEntry) : null;
+            const latestText = liveEntry ? liveEntry.answer : '';
+            const overwrite = await showConfirm(
+                `这条记录已在其它页面被修改，对方最新内容是：\n「${latestText}」\n\n你的输入已保留在编辑框。是否用你的内容覆盖上方这份最新内容？`,
+                '覆盖最新修改'
+            );
+            if (!overwrite) {
+                state.history = res.history;
+                refreshHistoryView();
+                state.editingFingerprint = shownFp;
+                showToast('已保留你的输入，未覆盖对方修改；核对后再次点「保存修改」即可写入', 'info', 4000);
+                return;
+            }
+            // 确认覆盖时再按刚才展示给用户的那份指纹核对：期间若又发生第三次改动则不写入
+            res = await mutateHistory((current) => writeEditIntoCurrent(current, targetId, newAnswer, shownFp));
+            if (res.ok && res.result === 'changed') {
+                const againLive = res.history.find((entry) => entry.id === targetId);
+                state.history = res.history;
+                refreshHistoryView();
+                state.editingFingerprint = againLive ? historyContentKey(againLive) : null;
+                showToast('这条记录刚才又被其它页面修改，本次未写入；你的输入已保留，请重新核对后再保存', 'info', 5000);
+                return;
+            }
+        }
+
+        if (!res.ok) {
+            if (res.history.length) {
+                state.history = res.history;
+                refreshHistoryView();
+            }
+            showToast('保存失败：本地记录写入异常或存储空间不足，请重试', 'error');
+            return;
+        }
+        if (res.result === 'missing') {
+            state.history = res.history;
+            refreshHistoryView();
+            closeEditModal();
+            showToast('这条记录已被其它页面删除，未重新写入', 'info');
+            return;
+        }
+
+        state.history = res.history;
+        refreshHistoryView();
+        closeEditModal();
+        showToast('感受已更新', 'success');
+    } finally {
+        editAnswerInFlight = false;
     }
-    
-    state.history = newHistory;
-    refreshHistoryView();
-    closeEditModal();
-    showToast('感受已更新', 'success');
+}
+
+function idMapKey(id) {
+    return `${typeof id}:${String(id)}`;
+}
+
+/**
+ * 在最新记录数组里按原有相邻顺序尽量插回原记录：优先找原位置下标，
+ * 若期间有增删则落在 min(原下标, 当前长度)，保持被恢复记录彼此先后顺序不变。
+ */
+function insertAtOriginalPosition(list, item, originalIndex) {
+    const next = list.slice();
+    next.splice(Math.min(Math.max(0, originalIndex), next.length), 0, item);
+    return next;
 }
 
 async function handleDeleteHistoryItem(item) {
+    // 弹窗前冻结目标记录内容与位置，确认后只删锁内仍与冻结内容一致的同 id 记录
+    const frozenItem = item;
+    const frozenFp = historyContentKey(frozenItem);
+
     const confirmed = await showConfirm('删除这条灵修记录？', '删除记录');
     if (!confirmed) return;
 
-    const index = state.history.findIndex((entry) => entry.id === item.id);
-    if (index === -1) {
-        showToast('这条记录已不存在', 'error');
+    const res = await mutateHistory((current) => {
+        const foundIndex = current.findIndex((entry) => entry.id === frozenItem.id);
+        if (foundIndex === -1) return { skip: true, result: { status: 'missing' } };
+        if (historyContentKey(current[foundIndex]) !== frozenFp) {
+            return { skip: true, result: { status: 'changed' } };
+        }
+        return {
+            history: current.filter((_, idx) => idx !== foundIndex),
+            result: { status: 'deleted', item: current[foundIndex], index: foundIndex }
+        };
+    });
+
+    if (!res.ok) {
+        state.history = loadHistory();
         refreshHistoryView();
+        showToast('删除失败：本地存储写入异常，记录未被删除', 'error');
         return;
     }
 
-    const newHistory = deleteHistoryItem(state.history, item.id);
-    if (newHistory === null) {
-        showToast('删除失败，请重试', 'error');
-        return;
-    }
-
-    state.history = newHistory;
+    const outcome = res.result || { status: 'missing' };
+    state.history = res.history;
     refreshHistoryView();
 
-    showUndoToast('记录已删除', () => {
-        // 撤销期间可能又保存了新记录，按 id 去重后再插回原位置
-        if (state.history.some((entry) => entry.id === item.id)) {
+    if (outcome.status === 'changed') {
+        showToast('这条记录已在其它页面被修改，未删除；请核对最新内容后再操作', 'info', 4000);
+        return;
+    }
+    if (outcome.status !== 'deleted') {
+        showToast('这条记录已不存在', 'info');
+        return;
+    }
+
+    // 单删撤销使用「锁内实际删掉的那条」，并在锁内合并恢复，不覆盖期间别页新增/修改
+    const deletedItem = outcome.item;
+    const deletedId = deletedItem.id;
+    const deletedIndex = outcome.index ?? 0;
+    showUndoToast('记录已删除', async () => {
+        const undoRes = await mutateHistory((current) => {
+            if (current.some((entry) => entry.id === deletedId)) {
+                return { skip: true, result: false };
+            }
+            return {
+                history: insertAtOriginalPosition(current, deletedItem, deletedIndex),
+                result: true
+            };
+        });
+        if (!undoRes.ok) {
+            showToast('撤销失败：浏览器存储空间不足或写入异常', 'error');
             return;
         }
-        const restored = [...state.history];
-        const insertAt = Math.min(index, restored.length);
-        restored.splice(insertAt, 0, item);
-        if (!saveHistory(restored)) {
-            showToast('撤销失败：浏览器存储空间不足', 'error');
-            return;
-        }
-        state.history = restored;
+        state.history = undoRes.history;
         refreshHistoryView();
-        showToast('已恢复删除的记录', 'success');
+        showToast(undoRes.result ? '已恢复删除的记录' : '记录已存在，无需重复恢复', 'success');
     });
 }
 
@@ -395,6 +498,8 @@ async function handleDeleteHistoryItem(item) {
  * 默认导出全部灵修记录（完整备份），不受当前筛选影响，方便之后直接导入还原
  */
 function handleExportJSON() {
+    state.history = loadHistory();
+    refreshHistoryView();
     if (!state.history.length) {
         showToast('没有可导出的记录', 'error');
         return;
@@ -409,6 +514,8 @@ function handleExportJSON() {
  * 按当前筛选条件导出记录（带筛选条件时由下拉菜单提供）
  */
 function handleExportFilteredJSON() {
+    state.history = loadHistory();
+    refreshHistoryView();
     const filteredHistory = getFilteredHistory();
     if (!filteredHistory.length) {
         showToast('当前筛选条件下没有可导出的记录', 'error');
@@ -484,19 +591,21 @@ async function handleImportFileChange(event) {
         return;
     }
 
-    const result = mergeHistory(state.history, parsed.records);
+    const result = await importMergeHistory(parsed.records);
+    if (!result.ok) {
+        if (result.history.length) {
+            state.history = result.history;
+            refreshHistoryView();
+        }
+        showToast('导入失败：本地存储异常或空间不足，原有记录未改动', 'error');
+        return;
+    }
+    state.history = result.history;
+    refreshHistoryView();
     if (!result.added) {
         showToast(`导入完成：${result.skipped} 条记录已存在，没有新增`, 'info', 4000);
         return;
     }
-
-    if (!saveHistory(result.history)) {
-        showToast('导入失败：浏览器存储空间不足或权限受限', 'error');
-        return;
-    }
-
-    state.history = result.history;
-    refreshHistoryView();
 
     const invalidNote = parsed.invalid ? `，忽略 ${parsed.invalid} 条无效记录` : '';
     showToast(
@@ -507,6 +616,8 @@ async function handleImportFileChange(event) {
 }
 
 async function handleExportImage() {
+    state.history = loadHistory();
+    refreshHistoryView();
     const filteredHistory = getFilteredHistory();
     if (!filteredHistory.length) {
         showToast('没有可导出的记录', 'error');
@@ -763,8 +874,8 @@ function closeSaveModal() {
     hideDialog(elements.saveModal);
 }
 
-function saveAnswer() {
-    if (!state.pendingCard || !elements.saveModal.classList.contains('active')) return;
+async function saveAnswer() {
+    if (!state.pendingCard || !elements.saveModal.classList.contains('active') || saveAnswerInFlight) return;
 
     const answer = elements.answerInput.value.trim();
     if (!answer) {
@@ -772,20 +883,43 @@ function saveAnswer() {
         return;
     }
 
+    const pendingCard = state.pendingCard;
+    const pendingSource = state.pendingSource || 'draw';
     const historyItem = {
         id: createRecordId(),
         timestamp: new Date().toLocaleString('zh-CN'),
-        card: state.pendingCard,
+        card: pendingCard,
         answer,
-        source: state.pendingSource || 'draw'
+        source: pendingSource
     };
-    const nextHistory = [historyItem, ...state.history];
-    if (!saveHistory(nextHistory)) {
-        showToast('保存失败，请检查浏览器存储权限。', 'error');
+
+    // 锁内重读最新存储再追加，两个标签页同时保存也不会丢掉先写的那条；本页连点只提交一次
+    saveAnswerInFlight = true;
+    let res;
+    try {
+        res = await mutateHistory((current) => ({
+            history: [historyItem, ...current],
+            result: historyItem
+        }));
+    } finally {
+        saveAnswerInFlight = false;
+    }
+    if (!res.ok) {
+        // 保存失败：保留弹窗、卡片与输入框内容，绝不关闭或清空，也不打卡
+        if (res.history.length) {
+            state.history = res.history;
+            refreshHistoryView();
+        }
+        showToast(
+            res.reason === 'unreadable'
+                ? '保存失败：本地历史数据读取异常，已停止写入以免覆盖旧记录。请先备份或检查浏览器设置。'
+                : '保存失败，请检查浏览器存储权限或空间。你的输入已保留。',
+            'error'
+        );
         return;
     }
 
-    state.history = nextHistory;
+    state.history = res.history;
     state.pendingSource = null;
     refreshHistoryView();
     closeSaveModal();
@@ -1033,7 +1167,7 @@ async function copyShareLink() {
  * - 超出 canvas 单边尺寸上限时先按上限截断 DOM 高度并给出明确提示，避免静默失败；
  * - 任一步失败都返回 null（调用方已 toast 具体原因），不会误报成功。
  */
-async function renderCanvasSafely(element, { width = 600, minHeight = 800 } = {}) {
+async function renderCanvasSafely(element, { width = 600, minHeight = 800, backgroundColor = null } = {}) {
     if (!element) {
         showToast('分享卡片模板未就绪，请重试', 'error');
         return null;
@@ -1059,22 +1193,13 @@ async function renderCanvasSafely(element, { width = 600, minHeight = 800 } = {}
             showToast('内容较长，图片已按最大尺寸导出，完整内容可复制文本查看', 'info', 4000);
         }
 
-        const html2canvas = await loadHtml2canvas();
-        const canvas = await html2canvas(element, {
+        return await captureElementCanvas(element, {
             scale,
-            useCORS: true,
-            allowTaint: true,
-            backgroundColor: null,
-            logging: false,
+            backgroundColor,
             width,
             height: renderHeight,
             windowWidth: Math.max(document.documentElement.clientWidth || 0, width + 200)
         });
-        if (!canvas || !canvas.width || !canvas.height) {
-            showToast('生成图片为空，请重试', 'error');
-            return null;
-        }
-        return canvas;
     } catch (error) {
         console.error('生成图片失败:', error);
         showToast(`生成图片失败：${error && error.message ? error.message : '请重试'}`, 'error');
@@ -1287,18 +1412,10 @@ function describeActiveFilters() {
     return parts;
 }
 
-function recordFingerprint(item) {
-    return [
-        item?.id ?? '',
-        item?.timestamp ?? '',
-        item?.updatedAt ?? '',
-        item?.card?.reference ?? '',
-        item?.card?.text ?? '',
-        item?.answer ?? ''
-    ].join('\u0000');
-}
-
 async function clearHistory() {
+    // 弹窗前重新读取并冻结要删的具体记录（id + 内容指纹 + 原位置）
+    state.history = loadHistory();
+    refreshHistoryView();
     if (!state.history.length) {
         showToast('没有可清空的记录', 'info');
         return;
@@ -1311,58 +1428,83 @@ async function clearHistory() {
         return;
     }
 
-    // 明确说明本次只清筛选命中的记录（或清空全部），不做含糊的二选一
-    const targetSet = hasFilter ? new Set(filtered) : null;
-    const removedEntries = [];
-    state.history.forEach((item, index) => {
-        if (!hasFilter || targetSet.has(item)) removedEntries.push({ item, index });
+    const filteredRefSet = new Set(filtered);
+    const exactFrozen = [];
+    state.history.forEach((item, idx) => {
+        if (!hasFilter || filteredRefSet.has(item)) {
+            exactFrozen.push({ item, index: idx, fp: historyContentKey(item) });
+        }
     });
-    const removedCount = removedEntries.length;
+
     const message = hasFilter
-        ? `当前筛选（${describeActiveFilters().join('、')}）命中 ${filtered.length} 条。仅清空这 ${filtered.length} 条已筛选记录，其余 ${state.history.length - filtered.length} 条记录保留；清空后可在提示条点击撤销。`
-        : `确定清空全部 ${state.history.length} 条灵修记录吗？清空后可在提示条点击撤销。`;
-    const actionLabel = hasFilter ? `仅清空这 ${filtered.length} 条` : '清空全部记录';
+        ? `当前筛选（${describeActiveFilters().join('、')}）命中 ${exactFrozen.length} 条。仅清空这 ${exactFrozen.length} 条已筛选记录，其余 ${state.history.length - exactFrozen.length} 条记录保留；清空后可在提示条点击撤销。`
+        : `确定清空全部 ${exactFrozen.length} 条灵修记录吗？清空后可在提示条点击撤销。`;
+    const actionLabel = hasFilter ? `仅清空这 ${exactFrozen.length} 条` : '清空全部记录';
     const confirmed = await showConfirm(message, actionLabel);
     if (!confirmed) return;
 
-    // 之前那条「删除撤销」到此生效，清空后的撤销以本次被删记录为准
+    // 之前那条「删除撤销」到此生效，清空后的撤销以本次实际删掉记录为准
     dismissPendingUndo();
 
-    // 按实际记录引用移除，不按 id 集合过滤，避免重复 id 把未命中筛选的记录一起删掉
-    const nextHistory = hasFilter ? state.history.filter((item) => !targetSet.has(item)) : [];
+    // 锁内只删「id 与内容指纹都仍与弹窗前冻结快照一致」的记录；确认期间别页新增或改过的记录一律不动
+    const targetMap = new Map();
+    for (const entry of exactFrozen) targetMap.set(idMapKey(entry.item.id), entry.fp);
+    const clearRes = await mutateHistory((current) => {
+        const removedWithIndex = [];
+        const remaining = [];
+        current.forEach((entry, idx) => {
+            if (targetMap.get(idMapKey(entry.id)) === historyContentKey(entry)) {
+                removedWithIndex.push({ item: entry, index: idx });
+            } else {
+                remaining.push(entry);
+            }
+        });
+        if (!removedWithIndex.length) return { skip: true, result: [] };
+        return { history: remaining, result: removedWithIndex };
+    });
 
-    if (!saveHistory(nextHistory)) {
-        showToast('清空失败，请检查浏览器存储权限。', 'error');
+    if (!clearRes.ok) {
+        state.history = loadHistory();
+        refreshHistoryView();
+        showToast('清空失败：本地存储写入异常，原有记录未改动', 'error');
         return;
     }
-    state.history = nextHistory;
+
+    const removedItems = clearRes.result || [];
+    const removed = removedItems.map((entry) => entry.item);
+    state.history = clearRes.history;
     refreshHistoryView();
+    if (!removed.length) {
+        showToast('确认范围内的记录已被其它页面删除或修改，本次未删除记录', 'info', 4000);
+        return;
+    }
 
     showUndoToast(
-        hasFilter ? `已清空筛选出的 ${removedCount} 条记录（其余 ${nextHistory.length} 条保留）` : `已清空全部 ${removedCount} 条记录`,
-        () => {
-            // 只补回当前仍缺失的被删记录；撤销期间新增或编辑的其它记录原样保留
-            const restored = state.history.slice();
-            const seen = new Set(restored.map(recordFingerprint));
-            let restoredCount = 0;
-            for (const { item, index } of removedEntries) {
-                const key = recordFingerprint(item);
-                if (seen.has(key)) continue;
-                seen.add(key);
-                restored.splice(Math.min(index, restored.length), 0, item);
-                restoredCount++;
-            }
-            if (!restoredCount) {
-                showToast('被清空的记录已存在，无需重复恢复', 'info');
+        hasFilter
+            ? `已清空筛选出的 ${removed.length} 条记录（其余 ${clearRes.history.length} 条保留）`
+            : `已清空全部 ${removed.length} 条记录`,
+        async () => {
+            const undoRes = await mutateHistory((current) => {
+                const currentIds = new Set(current.map((entry) => idMapKey(entry.id)));
+                // 只恢复实际删掉、且当前仍不存在的记录；removedItems 天然按原下标升序，
+                // 升序依次插回（先插前面的项再插后面的项）才能还原 A,B,C 与交错筛选的原顺序，只复制一次数组
+                const toRestore = removedItems
+                    .filter((entry) => !currentIds.has(idMapKey(entry.item.id)));
+                if (!toRestore.length) return { skip: true, result: 0 };
+                const restoredList = current.slice();
+                for (const entry of toRestore) {
+                    restoredList.splice(Math.min(Math.max(0, entry.index), restoredList.length), 0, entry.item);
+                    currentIds.add(idMapKey(entry.item.id));
+                }
+                return { history: restoredList, result: toRestore.length };
+            });
+            if (!undoRes.ok) {
+                showToast('撤销失败：浏览器存储空间不足或写入异常', 'error');
                 return;
             }
-            if (!saveHistory(restored)) {
-                showToast('撤销失败：浏览器存储空间不足', 'error');
-                return;
-            }
-            state.history = restored;
+            state.history = undoRes.history;
             refreshHistoryView();
-            showToast('已恢复被清空的记录', 'success');
+            showToast(undoRes.result ? '已恢复被清空的记录' : '被清空的记录已存在，无需重复恢复', 'success');
         },
         UI_TIMING.clearUndoVisibleMs
     );
@@ -1372,6 +1514,8 @@ async function clearHistory() {
 
 function openStatsModal() {
     if (elements.statsModal && elements.statsContainer) {
+        state.history = loadHistory();
+        refreshHistoryView();
         renderFullStatsReport({
             container: elements.statsContainer,
             history: state.history,
@@ -1411,7 +1555,7 @@ async function exportStatsImage() {
         statsContent.style.backgroundColor = '#ffffff';
         let canvas = null;
         try {
-            canvas = await renderCanvasSafely(statsContent, { width: Math.ceil(statsContent.getBoundingClientRect().width) || 640, minHeight: Math.ceil(statsContent.getBoundingClientRect().height) || 400 });
+            canvas = await renderCanvasSafely(statsContent, { width: Math.ceil(statsContent.getBoundingClientRect().width) || 640, minHeight: Math.ceil(statsContent.getBoundingClientRect().height) || 400, backgroundColor: '#ffffff' });
         } finally {
             statsContent.style.backgroundColor = prevBg;
         }
@@ -1957,6 +2101,18 @@ function init() {
     window.addEventListener('storage', (event) => {
         if (event.key === SHARED_THEME_KEY || event.key === THEME_KEY) {
             applyTheme(getStoredTheme());
+        }
+        if (event.key === HISTORY_STORAGE_KEY || event.key === null) {
+            // 另一个标签页保存/删除/导入后实时同步历史列表（不触碰正在输入的感受弹窗）
+            state.history = loadHistory();
+            refreshHistoryView();
+            if (elements.statsModal && elements.statsModal.classList.contains('active')) {
+                renderFullStatsReport({
+                    container: elements.statsContainer,
+                    history: state.history,
+                    onExportImage: exportStatsImage
+                });
+            }
         }
     });
     refreshCardView();

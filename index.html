@@ -159,6 +159,47 @@
         :root[data-theme='dark'] .tool-card[data-tone='bible'] { --tool-accent: #86C7A5; }
         :root[data-theme='dark'] .tool-card[data-tone='spiritual-gifts'] { --tool-accent: #BFA8DE; }
 
+        /* 离线状态与准备：卡片内小标记 + 底部一行入口，书卷风细分隔线 */
+        .offline-badge {
+            margin-left: var(--space-2);
+            font-family: var(--font-sans);
+            font-size: 0.75rem;
+            font-weight: 400;
+            letter-spacing: 0;
+            color: var(--success);
+            white-space: nowrap;
+        }
+
+        .offline-badge[hidden],
+        .offline-bar[hidden] {
+            display: none !important;
+        }
+
+        .offline-bar {
+            margin-top: var(--space-8);
+            padding-top: var(--space-4);
+            border-top: 1px solid var(--line);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--space-2) var(--space-4);
+        }
+
+        .offline-bar p {
+            flex: 1 1 240px;
+            font-size: 0.8125rem;
+            line-height: 1.6;
+            color: var(--text-secondary);
+        }
+
+        .offline-bar .btn {
+            flex: none;
+            min-height: 40px;
+            padding: 0 var(--space-4);
+            font-size: 0.875rem;
+        }
+
         @media (max-width: 600px) {
             body {
                 padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
@@ -216,11 +257,11 @@
                 </div>
                 <div class="tool-group-items">
                     <a class="tool-card" data-tone="premarital" href="./premarital/" data-file-href="./premarital/premarital-counseling-offline.html">
-                        <h3>婚前辅导</h3>
+                        <h3>婚前辅导<span class="offline-badge" data-offline-badge="premarital" hidden>已离线</span></h3>
                         <p>7 张表单，分开填写再对照</p>
                     </a>
                     <a class="tool-card" data-tone="heart-talk" href="./heart-talk/" data-file-href="./heart-talk/heart-talk-cards-offline.html">
-                        <h3>心语卡牌</h3>
+                        <h3>心语卡牌<span class="offline-badge" data-offline-badge="heart-talk" hidden>已离线</span></h3>
                         <p>按关系抽题，记录对话</p>
                     </a>
                 </div>
@@ -231,11 +272,11 @@
                 </div>
                 <div class="tool-group-items">
                     <a class="tool-card" data-tone="icebreaker" href="./icebreaker/" data-file-href="./icebreaker/index.html">
-                        <h3>破冰游戏</h3>
+                        <h3>破冰游戏<span class="offline-badge" data-offline-badge="icebreaker" hidden>已离线</span></h3>
                         <p>话题、猜词与团体游戏</p>
                     </a>
                     <a class="tool-card" data-tone="brain-teaser" href="./brain-teaser/" data-file-href="./brain-teaser/index.html">
-                        <h3>脑筋急转弯</h3>
+                        <h3>脑筋急转弯<span class="offline-badge" data-offline-badge="brain-teaser" hidden>已离线</span></h3>
                         <p>随机出题，即时揭晓</p>
                     </a>
                 </div>
@@ -246,20 +287,24 @@
                 </div>
                 <div class="tool-group-items">
                     <a class="tool-card" data-tone="mental-models" href="./mental-models/" data-file-href="./mental-models/index.html">
-                        <h3>思维模型卡</h3>
+                        <h3>思维模型卡<span class="offline-badge" data-offline-badge="mental-models" hidden>已离线</span></h3>
                         <p>练习运用和辨认思维模型</p>
                     </a>
                     <a class="tool-card" data-tone="bible" href="./bible/" data-file-href="./bible/index.html">
-                        <h3>圣经金句</h3>
+                        <h3>圣经金句<span class="offline-badge" data-offline-badge="bible" hidden>已离线</span></h3>
                         <p>读经、查找与灵修记录</p>
                     </a>
                     <a class="tool-card" data-tone="spiritual-gifts" href="./spiritual-gifts/" data-file-href="./spiritual-gifts/index.html">
-                        <h3>属灵恩赐测试</h3>
+                        <h3>属灵恩赐测试<span class="offline-badge" data-offline-badge="spiritual-gifts" hidden>已离线</span></h3>
                         <p>125 题，生成得分报告</p>
                     </a>
                 </div>
             </section>
         </main>
+        <div class="offline-bar" id="offlinePanel" hidden>
+            <p id="offlineStatus" role="status" aria-live="polite"></p>
+            <button class="btn btn-secondary" id="offlinePrepBtn" type="button">准备全部离线资源</button>
+        </div>
     </div>
     <script>
         (function () {
@@ -304,6 +349,306 @@
                     }
                 } catch (e) {}
                 sync();
+            });
+        })();
+    </script>
+    <script>
+        (async function () {
+            // 本地双击文件打开时不使用离线缓存，直接隐藏整个准备区
+            if (location.protocol === 'file:' || !('serviceWorker' in navigator) || !('caches' in window)) return;
+
+            var CHECK_TIMEOUT_MS = 2500;
+            var REPAIR_TIMEOUT_MS = 25000;
+            var ACTIVATE_TIMEOUT_MS = 30000;
+
+            // 工具清单直接从现有卡片读取，不重复硬编码；路径一律相对当前页解析，兼容子路径部署
+            var badges = {};
+            document.querySelectorAll('[data-offline-badge]').forEach(function (el) {
+                badges[el.getAttribute('data-offline-badge')] = el;
+            });
+            var toolTargets = [];
+            document.querySelectorAll('.tool-card[data-tone]').forEach(function (card) {
+                var id = card.getAttribute('data-tone');
+                var h3 = card.querySelector('h3');
+                var title = id;
+                if (h3) {
+                    var clone = h3.cloneNode(true);
+                    clone.querySelectorAll('.offline-badge').forEach(function (b) { b.remove(); });
+                    title = clone.textContent.trim() || id;
+                }
+                toolTargets.push({ id: id, name: title, scope: './' + id + '/', sw: './' + id + '/sw.js', isHome: false });
+            });
+            var homeTarget = { id: 'home', name: '首页', scope: './', sw: './sw.js', isHome: true };
+            var allTargets = [homeTarget].concat(toolTargets);
+
+            var panel = document.getElementById('offlinePanel');
+            var statusEl = document.getElementById('offlineStatus');
+            var btn = document.getElementById('offlinePrepBtn');
+            var preparing = false;
+            var homeRepairing = false;
+            var lastStates = {};
+            var lastHomeReady = false;
+            var lastFailedNames = [];
+
+            panel.hidden = false;
+
+            function absUrl(rel) { return new URL(rel, location.href).href; }
+
+            // 用 MessageChannel 与指定的 active worker 一对一通信：只有它自己的回复能到达本端口
+            function askWorker(worker, type, timeoutMs) {
+                return new Promise(function (resolve, reject) {
+                    if (!worker || typeof MessageChannel !== 'function') {
+                        reject(new Error('当前环境不支持消息通道'));
+                        return;
+                    }
+                    var channel = new MessageChannel();
+                    var timer = setTimeout(function () {
+                        finish(new Error('timeout'));
+                    }, timeoutMs);
+                    function finish(err, value) {
+                        clearTimeout(timer);
+                        try { channel.port1.close(); } catch (e) {}
+                        try { channel.port2.close(); } catch (e) {}
+                        if (err) reject(err); else resolve(value);
+                    }
+                    channel.port1.onmessage = function (e) {
+                        var data = e.data;
+                        if (data && data.type === 'toolbox-cache-status') {
+                            finish(null, data);
+                        }
+                    };
+                    channel.port1.start && channel.port1.start();
+                    try {
+                        worker.postMessage({ type: type }, [channel.port2]);
+                    } catch (err) {
+                        finish(err);
+                    }
+                });
+            }
+
+            // 就绪判定：由对应 active worker 按它自己的完整 ASSETS（含 "./"、JS/CSS 等）核实后回报；
+            // 旧版 SW 不支持该协议时在 2.5 秒内回退到检查本前缀缓存中的入口文件，不死等。
+            async function queryTarget(target) {
+                var scopeUrl = absUrl(target.scope);
+                try {
+                    var reg = await navigator.serviceWorker.getRegistration(scopeUrl);
+                    if (!reg || reg.scope !== scopeUrl || !reg.active) {
+                        return { ready: false, hasActiveReg: false, missing: null };
+                    }
+                    try {
+                        var reply = await askWorker(reg.active, 'toolbox-cache-check', CHECK_TIMEOUT_MS);
+                        return { ready: reply.ok === true, hasActiveReg: true, missing: reply.missing || [], worker: reg.active };
+                    } catch (err) {
+                        // 兼容旧 SW（不回应协议消息）：检查自身前缀缓存是否有入口页
+                        var names = await caches.keys();
+                        var own = names.filter(function (k) { return k.indexOf(target.id === 'home' ? 'toolbox-home-' : target.id + '-') === 0; });
+                        for (var i = 0; i < own.length; i++) {
+                            var cache = await caches.open(own[i]);
+                            if (await cache.match(absUrl(target.scope + 'index.html'))) {
+                                return { ready: true, hasActiveReg: true, missing: null, legacy: true };
+                            }
+                        }
+                        return { ready: false, hasActiveReg: true, missing: null, legacy: true };
+                    }
+                } catch (err) {
+                    return { ready: false, hasActiveReg: false, missing: null };
+                }
+            }
+
+            // 等待安装/激活中的 worker 结束：激活成功则 resolve，安装失败（redundant）立即 reject
+            function waitForWorkerSettled(reg, worker) {
+                return new Promise(function (resolve, reject) {
+                    var done = false;
+                    var timer = setTimeout(function () { finish(new Error('离线资源下载超时')); }, ACTIVATE_TIMEOUT_MS);
+                    function cleanup() {
+                        clearTimeout(timer);
+                        worker.removeEventListener('statechange', onChange);
+                    }
+                    function finish(err) {
+                        if (done) return;
+                        done = true;
+                        cleanup();
+                        if (err) reject(err); else resolve();
+                    }
+                    function onChange() {
+                        if (worker.state === 'activated') finish(null);
+                        else if (worker.state === 'redundant') finish(new Error('离线资源下载失败'));
+                        else if (!reg.installing && !reg.waiting && reg.active) finish(null);
+                    }
+                    onChange();
+                    if (!done) worker.addEventListener('statechange', onChange);
+                });
+            }
+
+            // 确保目标 scope 已注册并且完成当前安装/激活流程（支持正在安装或激活中的 SW）
+            async function ensureRegisteredAndSettled(target) {
+                var scopeUrl = absUrl(target.scope);
+                var reg = await navigator.serviceWorker.getRegistration(scopeUrl);
+                if (!reg || reg.scope !== scopeUrl) {
+                    reg = await navigator.serviceWorker.register(target.sw, { scope: target.scope });
+                }
+                // register() 内部启动更新/安装，让出一拍让 installing 就位
+                await new Promise(function (resolve) { setTimeout(resolve, 50); });
+                var worker = reg.installing || reg.waiting;
+                if (worker) {
+                    await waitForWorkerSettled(reg, worker);
+                } else if (!reg.active) {
+                    // 上次安装失败导致既无 active 也无 installing 时，重新触发安装
+                    if (typeof reg.update === 'function') {
+                        try { await reg.update(); } catch (e) {}
+                    }
+                    await new Promise(function (resolve) { setTimeout(resolve, 50); });
+                    worker = reg.installing || reg.waiting;
+                    if (!worker) {
+                        reg = await navigator.serviceWorker.register(target.sw, { scope: target.scope });
+                        await new Promise(function (resolve) { setTimeout(resolve, 50); });
+                        worker = reg.installing || reg.waiting;
+                    }
+                    if (worker) await waitForWorkerSettled(reg, worker);
+                }
+                return reg;
+            }
+
+            // 修复并核验一个目标；任何下载/校验失败都抛错，绝不吞掉
+            async function ensureTargetReady(target) {
+                var before = await queryTarget(target);
+                if (before.ready) return true;
+                if (!navigator.onLine) throw new Error('当前离线，无法下载资源');
+
+                await ensureRegisteredAndSettled(target);
+                var afterInstall = await queryTarget(target);
+                if (afterInstall.ready) return true;
+
+                var reg = await navigator.serviceWorker.getRegistration(absUrl(target.scope));
+                if (!reg || !reg.active) throw new Error('离线服务尚未就绪');
+
+                // 新版 SW 通过 MessageChannel 回报修复结果；失败时显式抛错
+                try {
+                    var reply = await askWorker(reg.active, 'toolbox-repair-cache', REPAIR_TIMEOUT_MS);
+                    if (!reply || !reply.ok) {
+                        var detail = reply && reply.error ? reply.error : (reply && reply.missing && reply.missing.length ? ('缺少 ' + reply.missing.length + ' 个文件') : '资源未齐');
+                        throw new Error(detail);
+                    }
+                } catch (err) {
+                    if (err && err.message === 'timeout') {
+                        // 可能是旧版 SW 不支持消息协议：尝试一次 update 触发新版本安装，否则如实报错
+                        try { await reg.update(); } catch (e) {}
+                        var regAfter = await navigator.serviceWorker.getRegistration(absUrl(target.scope));
+                        if (regAfter && (regAfter.installing || regAfter.waiting)) {
+                            await waitForWorkerSettled(regAfter, regAfter.installing || regAfter.waiting);
+                        }
+                    } else {
+                        throw err;
+                    }
+                }
+
+                var verified = await queryTarget(target);
+                if (!verified.ready) throw new Error('缓存校验未通过');
+                return true;
+            }
+
+            function paint() {
+                var count = 0;
+                toolTargets.forEach(function (t) {
+                    var ok = !!lastStates[t.id];
+                    if (ok) count++;
+                    if (badges[t.id]) badges[t.id].hidden = !ok;
+                });
+
+                if (preparing || homeRepairing) return;
+
+                var net = navigator.onLine ? '' : '离线中 · ';
+                var baseText = (count === toolTargets.length && lastHomeReady)
+                    ? (toolTargets.length + '/' + toolTargets.length + ' 个工具与首页已离线可用')
+                    : ('已离线 ' + count + '/' + toolTargets.length + ' 个工具' + (lastHomeReady ? '' : ' · 首页未就绪'));
+
+                // 上次失败记录只保留当前实测仍未就绪的项；一旦修好或被其它方式补上，立即去掉失败提示
+                lastFailedNames = lastFailedNames.filter(function (name) {
+                    if (name === homeTarget.name) return !lastHomeReady;
+                    var t = toolTargets.find(function (x) { return x.name === name; });
+                    return t ? !lastStates[t.id] : false;
+                });
+                var failText = lastFailedNames.length ? ('；未就绪：' + lastFailedNames.join('、') + '（可重试）') : '';
+                statusEl.textContent = net + baseText + failText;
+            }
+
+            async function refreshAll(options) {
+                var silentRepairHome = options && options.silentRepairHome;
+                var results = await Promise.all(allTargets.map(queryTarget));
+                lastHomeReady = results[0].ready;
+                toolTargets.forEach(function (t, i) { lastStates[t.id] = results[i + 1].ready; });
+                paint();
+
+                // 首页注册在但首页缓存被清时，联网状态下静默修复一次；失败也如实展示并允许按钮重试
+                if (silentRepairHome && !preparing && !homeRepairing && navigator.onLine && !results[0].ready && results[0].hasActiveReg) {
+                    homeRepairing = true;
+                    statusEl.textContent = '正在补齐首页离线缓存…';
+                    try {
+                        await ensureTargetReady(homeTarget);
+                    } catch (err) {
+                        if (lastFailedNames.indexOf(homeTarget.name) === -1) lastFailedNames.push(homeTarget.name);
+                    } finally {
+                        homeRepairing = false;
+                        await refreshAll({ silentRepairHome: false });
+                    }
+                }
+                return { homeReady: lastHomeReady, states: Object.assign({}, lastStates) };
+            }
+
+            // 初始注册首页 SW 并做首轮检测；注册失败时首页标为未就绪，如实展示状态
+            var homeRegFailed = false;
+            try {
+                await navigator.serviceWorker.register('./sw.js', { scope: './' });
+            } catch (err) {
+                homeRegFailed = true;
+            }
+            await refreshAll({ silentRepairHome: !homeRegFailed });
+            if (homeRegFailed && !lastHomeReady) {
+                statusEl.textContent = '首页离线服务注册失败，请检查浏览器隐私或存储设置后重试';
+            }
+
+            window.addEventListener('online', function () { refreshAll({ silentRepairHome: true }); });
+            window.addEventListener('offline', function () { refreshAll({ silentRepairHome: false }); });
+            navigator.serviceWorker.addEventListener('controllerchange', function () {
+                if (!preparing) refreshAll({ silentRepairHome: false });
+            });
+
+            btn.addEventListener('click', async function () {
+                if (preparing) return;
+                if (!navigator.onLine) {
+                    paint();
+                    statusEl.textContent = '离线中 · ' + statusEl.textContent.replace(/^离线中 · /, '') + '；联网后可继续补齐';
+                    return;
+                }
+
+                preparing = true;
+                btn.disabled = true;
+                var failed = [];
+                try {
+                    statusEl.textContent = '正在准备首页离线资源…';
+                    try {
+                        await ensureTargetReady(homeTarget);
+                    } catch (err) {
+                        failed.push(homeTarget.name);
+                    }
+
+                    for (var i = 0; i < toolTargets.length; i++) {
+                        var t = toolTargets[i];
+                        statusEl.textContent = '正在准备「' + t.name + '」…（' + (i + 1) + '/' + toolTargets.length + '）';
+                        try {
+                            await ensureTargetReady(t);
+                        } catch (err) {
+                            failed.push(t.name);
+                        }
+                    }
+                } finally {
+                    // 无论成功还是异常中断，都先重新实测一遍真实注册与 ASSETS 缓存状态，再放开按钮
+                    lastFailedNames = failed.slice();
+                    await refreshAll({ silentRepairHome: false });
+                    preparing = false;
+                    btn.disabled = false;
+                    paint();
+                }
             });
         })();
     </script>

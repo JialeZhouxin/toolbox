@@ -13,5 +13,7 @@ if (location.protocol === "file:" && !window.__EMBED__) {
     navigator.serviceWorker.register("./sw.js").catch((err) => {
       console.warn("SW register failed", err);
     });
+    // 顺带注册首页独立 SW，离线时也能回首页切换工具
+    navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(() => {});
   });
 }

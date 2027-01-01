@@ -198,18 +198,28 @@ function contentKey(item) {
  *
  * @param {Array} existing - 现有记录
  * @param {Array} incoming - 待导入记录
+ * @param {{ remapConflictingIds?: boolean }} [options] - remapConflictingIds=true 时：
+ *   去重内容键加入 source（区分不同来源），同 id 但时间/出处/答案/来源不同的记录不静默覆盖或丢弃，
+ *   给导入项另发新 id 保留（同来源且同内容仍幂等跳过）；
+ *   缺 id 项自动补 id。默认行为与历史签名完全一致。
  * @returns {{ history: Array, added: number, skipped: number }}
  */
-export function mergeHistory(existing, incoming) {
+export function mergeHistory(existing, incoming, options = {}) {
     const base = Array.isArray(existing) ? existing : [];
     const list = Array.isArray(incoming) ? incoming : [];
+    const remapConflictingIds = options.remapConflictingIds === true;
 
     const seenIds = new Set();
     const seenKeys = new Set();
+    const dedupeKey = (item) => remapConflictingIds
+        ? `${contentKey(item)}\u0000${(item && item.source) || 'draw'}`
+        : contentKey(item);
     const remember = (item) => {
         if (!item || typeof item !== 'object') return;
-        if (item.id) seenIds.add(String(item.id));
-        seenKeys.add(contentKey(item));
+        if (item.id !== undefined && item.id !== null && String(item.id) !== '') {
+            seenIds.add(String(item.id));
+        }
+        seenKeys.add(dedupeKey(item));
     };
 
     base.forEach(remember);
@@ -217,15 +227,30 @@ export function mergeHistory(existing, incoming) {
     const added = [];
     let skipped = 0;
 
-    list.forEach((item) => {
-        if (!item) {
+    list.forEach((raw) => {
+        if (!raw || typeof raw !== 'object') {
             skipped++;
             return;
         }
-        const id = item.id ? String(item.id) : '';
-        if ((id && seenIds.has(id)) || seenKeys.has(contentKey(item))) {
-            skipped++;
-            return;
+        let item = raw;
+        if (remapConflictingIds) {
+            const hasId = item.id !== undefined && item.id !== null && String(item.id) !== '';
+            if (!hasId) item = { ...item, id: createId() };
+            // 同内容（时间+出处+答案）已存在 → 直接幂等跳过，避免反复导入重复追加
+            if (seenKeys.has(dedupeKey(item))) {
+                skipped++;
+                return;
+            }
+            // 同 id 不同内容 → 另发新 id 保护两边
+            if (item.id !== undefined && item.id !== null && seenIds.has(String(item.id))) {
+                do { item = { ...item, id: createId() }; } while (seenIds.has(String(item.id)));
+            }
+        } else {
+            const id = item.id ? String(item.id) : '';
+            if ((id && seenIds.has(id)) || seenKeys.has(contentKey(item))) {
+                skipped++;
+                return;
+            }
         }
         remember(item);
         added.push(item);

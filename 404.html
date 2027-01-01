@@ -5,8 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
     <title>找不到此页面 · 我的工具箱</title>
-    <link rel="icon" id="iconLink" href="./icon-192.png">
-    <link rel="stylesheet" id="themeCss" href="./shared/theme.css">
     <script>
         (function () {
             // 兼容 GitHub Pages（/toolbox/）与自定义根路径部署、以及本地直接打开 404.html
@@ -16,18 +14,29 @@
                     base = location.pathname.indexOf('/toolbox/') !== -1 ? '/toolbox/' : '/';
                 }
             } catch (e) {}
-            var homeHref = base === './' ? './index.html' : base;
-            // 脚本位于 iconLink 与 themeCss 之后，二者已存在；backHome 尚未解析，待 DOMContentLoaded 再设置
-            document.getElementById('iconLink').setAttribute('href', base + 'icon-192.png');
-            document.getElementById('themeCss').setAttribute('href', base + 'shared/theme.css');
-            document.addEventListener('DOMContentLoaded', function () {
-                var backHome = document.getElementById('backHome');
-                if (backHome) backHome.setAttribute('href', homeHref);
-            });
+            // 先确定基址再创建 icon 与样式 link，避免浏览器先请求错误相对路径（深层地址下会多发出 404 请求）
+            var head = document.head || document.getElementsByTagName('head')[0];
+            var icon = document.createElement('link');
+            icon.rel = 'icon';
+            icon.id = 'iconLink';
+            icon.href = base + 'icon-192.png';
+            var css = document.createElement('link');
+            css.rel = 'stylesheet';
+            css.id = 'themeCss';
+            css.href = base + 'shared/theme.css';
+            head.appendChild(icon);
+            head.appendChild(css);
+
             var t = null;
             try { t = localStorage.getItem('toolbox-theme'); } catch (e) {}
             var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.setAttribute('data-theme', t === 'dark' || (!t && prefersDark) ? 'dark' : 'light');
+
+            var homeHref = base === './' ? './index.html' : base;
+            document.addEventListener('DOMContentLoaded', function () {
+                var backHome = document.getElementById('backHome');
+                if (backHome) backHome.setAttribute('href', homeHref);
+            });
         })();
     </script>
     <style>
