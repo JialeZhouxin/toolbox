@@ -69,3 +69,32 @@
     cursor: pointer;
 }
 .text-btn:hover { text-decoration: underline; }
+
+.history-card-tag {
+    margin-left: var(--space-2);
+    color: var(--text-muted);
+}
+.related-history {
+    margin-top: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+    font-size: .875rem;
+    color: var(--text-secondary);
+}
+.related-history summary {
+    cursor: pointer;
+    min-height: 32px;
+    line-height: 32px;
+}
+.related-history-item {
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px dashed var(--line);
+}
+.related-history-item p {
+    margin: var(--space-1) 0 0;
+    color: var(--text-primary);
+    white-space: pre-wrap;
+}

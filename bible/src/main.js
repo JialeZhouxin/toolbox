@@ -701,7 +701,7 @@ function drawCard() {
     }
 
     stopReading();
-    state.currentCard = drawRandomCard(filtered);
+    state.currentCard = drawRandomCard(filtered, state.currentCategory || 'all');
     refreshCardView();
     renderCardVoiceSection();
     elements.cardContainer.scrollIntoView({ block: 'nearest' });

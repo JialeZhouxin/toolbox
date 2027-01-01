@@ -14,7 +14,7 @@
         // 首屏防闪：只设 data-theme，切换逻辑仍由 shared/deck.js 负责。
         (function () {
             var t = null;
-            try { t = localStorage.getItem('mental-models-theme') || localStorage.getItem('toolbox-theme'); } catch (e) {}
+            try { t = localStorage.getItem('toolbox-theme') || localStorage.getItem('mental-models-theme'); } catch (e) {}
             if (t !== 'dark' && t !== 'light') {
                 t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
             }
@@ -146,7 +146,7 @@
             <h1>思维模型卡</h1>
         </header>
         <nav class="mode-nav" id="categoryFilters" aria-label="模式">
-            <button class="filter-btn active" data-cat="all" aria-pressed="true">全部</button>
+            <button class="filter-btn active" data-cat="all" aria-pressed="true">概览</button>
             <button class="filter-btn" data-cat="use" aria-pressed="false">情境练习</button>
             <button class="filter-btn" data-cat="talk" aria-pressed="false">经验回顾</button>
             <button class="filter-btn" data-cat="guess" aria-pressed="false">辨认模型</button>
@@ -428,7 +428,21 @@
             return arr;
         }
 
+        const MODE_LABELS = {
+            all: { name: "概览", next: "换一个模型" },
+            use: { name: "情境练习", next: "换一个情境" },
+            talk: { name: "经验回顾", next: "换一个回顾" },
+            guess: { name: "辨认模型", next: "再猜一个" }
+        };
+        const lastDrawn = {};
+
         function pool() { return MODELS; }
+
+        function updateButtons() {
+            const mode = MODE_LABELS[cat] || MODE_LABELS.all;
+            $("nextBtn").textContent = mode.next;
+            $("explainBtn").textContent = "查看详解";
+        }
 
         function render(m, idx, total) {
             const guessing = cat === "guess";
@@ -445,27 +459,44 @@
                 card.removeAttribute("aria-labelledby");
             }
             const content = $("cardContent");
+            const hint = $("cardHint");
             if (canReveal) {
                 content.textContent = m.guess;
                 content.classList.add("is-prompt");
-                $("cardHint").textContent = "点击卡片揭晓模型";
+                hint.textContent = "点击卡片揭晓模型与原理解释";
                 $("cardSource").textContent = "";
             } else {
                 content.textContent = m.name;
                 content.classList.remove("is-prompt");
-                $("cardHint").textContent = cat === "talk" || guessing ? m.talk : m.use;
+                hint.textContent = cat === "use" ? m.use : (cat === "talk" ? m.talk : m.principle);
                 $("cardSource").textContent = "《" + m.book + "》 " + m.author;
             }
-            $("progress").textContent = `第 ${idx} / ${total} 个模型`;
+            $("progress").textContent = `${(MODE_LABELS[cat] || MODE_LABELS.all).name} · 第 ${idx} / ${total} 个模型`;
+            updateButtons();
         }
 
         let current = null;
         let currentIdx = 1;
 
+        function revealCurrent() {
+            if (cat !== "guess" || revealed || !current) return false;
+            revealed = true;
+            render(current, currentIdx, pool().length);
+            return true;
+        }
+
         function next() {
             const p = pool();
-            if (!queues[cat] || !queues[cat].length) queues[cat] = shuffle(p.slice());
+            // 情境、回顾、辨认与概览各自维护独立队列，互不挤占进度
+            if (!queues[cat] || !queues[cat].length) {
+                const fresh = shuffle(p.slice());
+                if (fresh.length > 1 && lastDrawn[cat] && fresh[fresh.length - 1].name === lastDrawn[cat]) {
+                    [fresh[0], fresh[fresh.length - 1]] = [fresh[fresh.length - 1], fresh[0]];
+                }
+                queues[cat] = fresh;
+            }
             current = queues[cat].pop();
+            lastDrawn[cat] = current.name;
             currentIdx = p.length - queues[cat].length;
             revealed = cat !== "guess";
             render(current, currentIdx, p.length);
@@ -481,9 +512,9 @@
         $("cardContainer").addEventListener("click", () => {
             if (cat !== "guess" || revealed || !current) return;
             if (!window.getSelection().isCollapsed) return;
-            revealed = true;
-            render(current, currentIdx, pool().length);
+            revealCurrent();
         });
+
 
         // ---- 详细解释面板 ----
         function openSheet() {

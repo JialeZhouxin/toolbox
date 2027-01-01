@@ -760,6 +760,35 @@ body:has(.modal.active) { overflow: hidden; }
 }
 .text-btn:hover { text-decoration: underline; }
 
+.history-card-tag {
+    margin-left: var(--space-2);
+    color: var(--text-muted);
+}
+.related-history {
+    margin-top: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+    font-size: .875rem;
+    color: var(--text-secondary);
+}
+.related-history summary {
+    cursor: pointer;
+    min-height: 32px;
+    line-height: 32px;
+}
+.related-history-item {
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px dashed var(--line);
+}
+.related-history-item p {
+    margin: var(--space-1) 0 0;
+    color: var(--text-primary);
+    white-space: pre-wrap;
+}
+
 </style>
 <script>
 // ---- src/data/cards.js ----
@@ -1096,28 +1125,129 @@ function dedupeByQuestion(cards) {
 }
 
 /**
- * 抽卡队列：一轮内不出重复题，抽空后自动重洗。
- * 每个筛选组合（category|level）各有一条队列，切筛选不丢进度。
+ * 同场景（类别）内相同题面归为一组：同组固定取第一张为代表卡来抽，
+ * 避免 78/85 这类同场景同题卡重复出现，也避免 65(朋友) 与 78/85(自我)
+ * 被混为一谈。代表卡固定不变，保证跨筛选（如 self|2 与 all|all）抽到的
+ * 是同一代表卡，历史回读一致。跨场景仍各自保留，保证各筛选题量独立。
+ */
+function pickRepresentatives(cards) {
+    const seen = new Map();
+    for (const card of cards) {
+        const key = `${card.category}\u0000${card.question}`;
+        if (!seen.has(key)) seen.set(key, card);
+    }
+    return [...seen.values()];
+}
+
+/**
+ * 精确匹配同一张卡：id 稳定不变，只看 id 与兼容的场景（category），
+ * 不要求题面文字完全相同 —— 第三阶段校订过文案的卡仍能回读旧记录，
+ * 更新时也保留该记录原有的 card 与题面文字。
+ */
+function isSameCard(a, b) {
+    if (!a || !b || a.id === undefined || a.id === null || a.id !== b.id) return false;
+    return !a.category || !b.category || a.category === b.category;
+}
+
+/**
+ * 保存框回读/更新用的记录：
+ * 1. 优先精确 id 记录（如 78 自己已有记录）；
+ * 2. 精确记录不存在时，回读同场景、同难度、同题面的旧记录（如只有 85 旧答时抽到代表卡 78），
+ *    更新时直接改这一条原记录。绝不跨场景或跨难度借用回答。
+ */
+function findEditableHistoryForCard(history, card) {
+    if (!card || !Array.isArray(history)) return null;
+    const exact = history.find((entry) => entry && isSameCard(entry.card, card));
+    if (exact) return exact;
+
+    const question = String(card.question || '').trim();
+    if (!question) return null;
+    return history.find((entry) => {
+        const c = entry && entry.card;
+        if (!c || String(c.question || '').trim() !== question) return false;
+        if (c.category && card.category && c.category !== card.category) return false;
+        if (c.level !== undefined && card.level !== undefined && String(c.level) !== String(card.level)) return false;
+        return true;
+    }) || null;
+}
+
+/**
+ * 同题但未在编辑框中的其它记录（含同场景另一 id、跨场景同题），仅供只读查阅。
+ * excludeEntry 传当前已在编辑框回读的那条记录，避免重复列出。
+ */
+function findRelatedHistoryEntries(history, card, excludeEntry = null) {
+    if (!card || !Array.isArray(history)) return [];
+    const question = String(card.question || '').trim();
+    if (!question) return [];
+    return history.filter((entry) =>
+        entry && entry !== excludeEntry && entry.card &&
+        String(entry.card.question || '').trim() === question &&
+        !isSameCard(entry.card, card)
+    );
+}
+
+/**
+ * 抽卡队列：一轮内不出重复题，抽空后彻底重建新轮。
+ * 同一轮内优先取 excludeIds（其它筛选本轮已抽过）之外的卡；若本轮剩余都抽过，
+ * 仍只从本轮剩余队列里取一张移除，绝不把旧元素塞回队列，保证 drawn 不超过 total 且同轮不重题。
  */
 function createDeck(random = Math.random) {
     const queues = new Map();
 
+    function buildEntry(cards, lastQuestion) {
+        const unique = dedupeByQuestion(shuffle(cards, random));
+        // 换轮时避免第一张与上一轮最后一张同题
+        if (unique.length > 1 && lastQuestion && unique[unique.length - 1].question === lastQuestion) {
+            for (let i = unique.length - 2; i >= 0; i--) {
+                if (unique[i].question !== lastQuestion) {
+                    const [replacement] = unique.splice(i, 1);
+                    unique.push(replacement);
+                    break;
+                }
+            }
+        }
+        return {
+            queue: unique,
+            signature: poolSignature(cards),
+            total: unique.length,
+            lastQuestion: lastQuestion || null
+        };
+    }
+
+    function poolSignature(cards) {
+        return cards.map((card) => card.id).join(',');
+    }
+
     return {
-        draw(cards, key) {
+        draw(cards, key, excludeIds = new Set()) {
             if (!cards.length) return null;
+            const excluded = excludeIds instanceof Set ? excludeIds : new Set(excludeIds);
+            const signature = poolSignature(cards);
 
-            const prev = queues.get(key);
-            // 上一轮存在且已抽空 → 本次是重开一轮
-            const restarted = Boolean(prev && !prev.queue.length);
-            // 卡池变了（数据改动）就重洗，避免队列与筛选错位
-            let entry = prev && prev.poolSize === cards.length ? prev : null;
-
-            if (!entry || !entry.queue.length) {
-                const queue = dedupeByQuestion(shuffle(cards, random));
-                entry = { queue, poolSize: cards.length, total: queue.length };
+            let entry = queues.get(key);
+            let restarted = false;
+            if (!entry || entry.signature !== signature || !entry.queue.length) {
+                restarted = Boolean(entry && !entry.queue.length);
+                entry = buildEntry(cards, entry ? entry.lastQuestion : null);
             }
 
-            const card = entry.queue.pop();
+            let card;
+            if (restarted) {
+                // 重开新轮：队列尾已避开上一轮末题题面，直接取队尾，不受 excludeIds（其它筛选本轮抽过）干扰
+                card = entry.queue.pop();
+            } else {
+                // 本轮内：优先取未在其它筛选展示过的卡；没有则从本轮剩余直接取
+                let index = -1;
+                for (let i = entry.queue.length - 1; i >= 0; i--) {
+                    if (!excluded.has(entry.queue[i].id)) {
+                        index = i;
+                        break;
+                    }
+                }
+                if (index === -1) index = entry.queue.length - 1;
+                [card] = entry.queue.splice(index, 1);
+            }
+            entry.lastQuestion = card.question;
             queues.set(key, entry);
 
             return {
@@ -1222,7 +1352,7 @@ function renderProgress(progress, elements) {
 }
 
 function renderHistory(options) {
-    const { history, historyList, limit = 10 } = options;
+    const { history, historyList, categoryNames = {}, limit = 10 } = options;
     historyList.replaceChildren();
 
     if (!history.length) return;
@@ -1230,7 +1360,15 @@ function renderHistory(options) {
     const fragment = document.createDocumentFragment();
     history.slice(0, limit).forEach((item) => {
         const wrapper = createElement('div', 'history-item');
-        wrapper.appendChild(createElement('div', 'timestamp', item.timestamp));
+        const metaLine = createElement('div', 'timestamp');
+        metaLine.appendChild(createElement('span', '', item.timestamp));
+        if (item.card) {
+            const categoryLabel = categoryNames[item.card.category] || item.card.category || '';
+        const sceneTag = categoryLabel ? `场景：${categoryLabel}` : '';
+            const idLabel = item.card.id !== undefined ? ` #${item.card.id}` : '';
+            metaLine.appendChild(createElement('span', 'history-card-tag', `${sceneTag}${idLabel}`));
+        }
+        wrapper.appendChild(metaLine);
 
         wrapper.appendChild(createElement('div', 'question', item.card.question));
         wrapper.appendChild(createElement('div', 'answer', item.answer));
@@ -1250,12 +1388,42 @@ function renderHistory(options) {
     historyList.appendChild(fragment);
 }
 
+/**
+ * 渲染「同题但属于另一张卡（不同场景或不同 id）」的旧记录，只读折叠展示，绝不并入当前卡或分享。
+ */
+function renderRelatedHistory(container, entries, categoryNames = {}) {
+    if (!container) return;
+    container.replaceChildren();
+    if (!entries || !entries.length) {
+        container.hidden = true;
+        return;
+    }
+    container.hidden = false;
+    const details = createElement('details', 'related-history');
+    details.appendChild(createElement(
+        'summary',
+        '',
+        `同题还有 ${entries.length} 条其他场景/卡片的记录（仅查阅，不并入本卡）`
+    ));
+    for (const item of entries) {
+        const card = item.card || {};
+        const row = createElement('div', 'related-history-item');
+        const catLabel = categoryNames[card.category] || card.category || '';
+        row.appendChild(createElement('div', 'timestamp', `场景：${catLabel || '未知'}${card.id !== undefined ? ` #${card.id}` : ''} · ${item.timestamp}`));
+        row.appendChild(createElement('p', '', item.answer));
+        details.appendChild(row);
+    }
+    container.appendChild(details);
+}
+
 // ---- src/main.js ----
 const state = {
     currentCard: null,
     currentCategory: 'all',
     currentLevel: 'all',
-    history: loadHistory()
+    history: loadHistory(),
+    // 记录本轮内已经展示过的卡 id（跨筛选共享，避免切筛选又抽到同一张卡）
+    drawnIds: new Set()
 };
 
 const deck = createDeck();
@@ -1284,10 +1452,12 @@ const elements = {
     saveModal: document.getElementById('saveModal'),
     shareModal: document.getElementById('shareModal'),
     saveModalQuestion: document.getElementById('saveModalQuestion'),
+    saveModalRelated: null,
     answerInput: document.getElementById('answerInput'),
     confirmSaveBtn: document.getElementById('confirmSaveBtn'),
     cancelSaveBtn: document.getElementById('cancelSaveBtn'),
     shareQuestion: document.getElementById('shareQuestion'),
+    shareModalRelated: null,
     shareAnswer: document.getElementById('shareAnswer'),
     copyShareBtn: document.getElementById('copyShareBtn'),
     closeShareBtn: document.getElementById('closeShareBtn'),
@@ -1320,9 +1490,16 @@ function currentCardKey() {
     return `${state.currentCategory}|${state.currentLevel}`;
 }
 
-function getSavedItemForCurrentCard() {
+/**
+ * 分享与复制只取「同 id 同场景」的本人记录，绝不自动借用 78/85 另一张卡或其他场景的回答。
+ */
+function getOwnAnswerItemForCurrentCard() {
     if (!state.currentCard) return null;
-    return state.history.find((entry) => entry.card.id === state.currentCard.id) || null;
+    return state.history.find((entry) => entry && isSameCard(entry.card, state.currentCard)) || null;
+}
+
+function getEditableItemForCurrentCard() {
+    return findEditableHistoryForCard(state.history, state.currentCard);
 }
 
 function refreshCardView() {
@@ -1340,6 +1517,7 @@ function refreshHistoryView() {
     if (elements.historySection) elements.historySection.hidden = state.history.length === 0;
     renderHistory({
         history: state.history,
+        categoryNames,
         historyList: elements.historyList
     });
 }
@@ -1490,14 +1668,25 @@ function showConfirm(message) {
 
 /* ---- 抽卡 ---- */
 
+function getCurrentPool() {
+    // 同场景同题（如 78/85）只取一张代表卡；不同场景各自保留独立题量
+    return pickRepresentatives(
+        filterCards(cards, state.currentCategory, state.currentLevel),
+        state.history
+    );
+}
+
 function drawCard() {
-    const filtered = filterCards(cards, state.currentCategory, state.currentLevel);
-    if (!filtered.length) {
+    const pool = getCurrentPool();
+    if (!pool.length) {
         showToast('当前筛选条件下没有可用卡牌，请调整筛选后重试。', 'error');
         return;
     }
 
-    const result = deck.draw(filtered, currentCardKey());
+    const result = deck.draw(pool, currentCardKey(), state.drawnIds);
+    if (!result) return;
+    if (result.restarted) state.drawnIds.clear();
+    state.drawnIds.add(result.card.id);
     state.currentCard = result.card;
     state.progress = { drawn: result.drawn, total: result.total };
 
@@ -1514,8 +1703,13 @@ function openSaveModal() {
     if (!state.currentCard) return;
     elements.saveModalQuestion.textContent = state.currentCard.question;
 
-    const saved = getSavedItemForCurrentCard();
+    const saved = getEditableItemForCurrentCard();
     elements.answerInput.value = saved ? saved.answer : '';
+    renderRelatedHistory(
+        elements.saveModalRelated,
+        findRelatedHistoryEntries(state.history, state.currentCard, saved),
+        categoryNames
+    );
 
     openModal(elements.saveModal, closeSaveModal);
     elements.answerInput.focus();
@@ -1534,7 +1728,7 @@ function saveAnswer() {
         return;
     }
 
-    const existing = getSavedItemForCurrentCard();
+    const existing = getEditableItemForCurrentCard();
     const nextHistory = existing
         ? state.history.map((entry) =>
               entry === existing ? { ...entry, answer, timestamp: new Date().toLocaleString('zh-CN') } : entry
@@ -1568,9 +1762,14 @@ function openShareModal() {
     if (!state.currentCard) return;
 
     elements.shareQuestion.textContent = state.currentCard.question;
-    const saved = getSavedItemForCurrentCard();
+    const saved = getOwnAnswerItemForCurrentCard();
     elements.shareAnswer.textContent = saved?.answer || '';
     elements.shareAnswer.hidden = !saved;
+    renderRelatedHistory(
+        elements.shareModalRelated,
+        findRelatedHistoryEntries(state.history, state.currentCard, saved),
+        categoryNames
+    );
 
     openModal(elements.shareModal, closeShareModal);
     elements.copyShareBtn.focus();
@@ -1603,7 +1802,7 @@ function fallbackCopy(text) {
 async function copyShareLink() {
     if (!state.currentCard) return;
 
-    const saved = getSavedItemForCurrentCard();
+    const saved = getOwnAnswerItemForCurrentCard();
     const lines = [
         '心语卡牌',
         '',
@@ -1646,6 +1845,7 @@ async function clearHistory() {
     }
 
     state.history = [];
+    state.drawnIds.clear();
     refreshHistoryView();
     showToast('历史记录已清空。', 'success');
 }
@@ -1729,6 +1929,22 @@ function setupEventListeners() {
 }
 
 function init() {
+    // 在弹窗内动态挂载「同题其他卡记录」容器（不改 index.html）
+    const saveSub = elements.saveModalQuestion;
+    if (saveSub) {
+        elements.saveModalRelated = document.createElement('div');
+        elements.saveModalRelated.id = 'saveModalRelated';
+        elements.saveModalRelated.hidden = true;
+        saveSub.insertAdjacentElement('afterend', elements.saveModalRelated);
+    }
+    const sharePreview = elements.shareQuestion?.parentElement;
+    if (sharePreview) {
+        elements.shareModalRelated = document.createElement('div');
+        elements.shareModalRelated.id = 'shareModalRelated';
+        elements.shareModalRelated.hidden = true;
+        sharePreview.insertAdjacentElement('afterend', elements.shareModalRelated);
+    }
+
     applyTheme(getStoredTheme());
     const params = new URLSearchParams(location.search);
     const category = [...elements.categoryFilters.children].find(btn => btn.dataset.category === params.get('category'));

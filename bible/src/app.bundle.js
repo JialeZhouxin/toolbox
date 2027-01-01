@@ -3,7 +3,7 @@
  *
  * 用途：file:// 直接打开 index.html 时加载（此协议下不能用 ES modules）。
  * 生成：node scripts/build-bundle.js
- * 模块顺序（25 个）： src/data/cards.js, src/core/card-service.js, src/core/storage-migration.js, src/core/history-store.js, src/core/date-utils.js, src/core/history-filter.js, src/core/reference-utils.js, src/core/history-import.js, src/core/verse-text.js, src/core/html2canvas-loader.js, src/core/history-export.js, src/ui/render.js, src/core/stats.js, src/core/check-in.js, src/ui/stats-render.js, src/core/daily-verse-service.js, src/core/verse-search-service.js, src/core/verse-context-service.js, src/ui/voice-render.js, src/ui/daily-verse-render.js, src/ui/verse-context-render.js, src/data/book-names.js, src/ui/verse-note-render.js, src/core/voice-service.js, src/main.js
+ * 模块顺序（25 个）： src/data/cards.js, src/core/verse-text.js, src/core/card-service.js, src/core/storage-migration.js, src/core/history-store.js, src/core/date-utils.js, src/core/history-filter.js, src/core/reference-utils.js, src/core/history-import.js, src/core/html2canvas-loader.js, src/core/history-export.js, src/ui/render.js, src/core/stats.js, src/core/check-in.js, src/ui/stats-render.js, src/core/daily-verse-service.js, src/core/verse-search-service.js, src/core/verse-context-service.js, src/ui/voice-render.js, src/ui/daily-verse-render.js, src/ui/verse-context-render.js, src/data/book-names.js, src/ui/verse-note-render.js, src/core/voice-service.js, src/main.js
  * 未打包（体积大 / 动态 import）： src/data/bible-full.js
  */
 
@@ -14046,11 +14046,47 @@ function getCardById(id) {
     return cards.find(card => card.id === id);
 }
 
+// ==================== src/core/verse-text.js ====================
+/**
+ * 经文显示层文本处理
+ *
+ * CUS 原文里混有编者加的方括号注（诗篇标题、细拉、异文说明等），
+ * 如「〔大卫的诗。〕」「〔细拉〕」「〔原文作帮助〕」。它们不是经文正文，
+ * 直接显示在卡片正面会让读者困惑。
+ *
+ * 这里只在**显示层**剥离，数据源（cards.js / verses-categorized.json）
+ * 保持原样，因此不算改动经文。
+ */
+
+const EDITORIAL_NOTE_PATTERN = /〔[^〕]*〕/g;
+
+/**
+ * 去掉编者注方括号及其内容，并清理首尾空白
+ * @param {string} text
+ * @returns {string}
+ */
+function stripEditorialNotes(text) {
+    if (text == null) return '';
+    return String(text).replace(EDITORIAL_NOTE_PATTERN, '').trim();
+}
+
+/**
+ * 文本是否含有编者注
+ * @param {string} text
+ * @returns {boolean}
+ */
+function hasEditorialNotes(text) {
+    if (text == null) return false;
+    EDITORIAL_NOTE_PATTERN.lastIndex = 0;
+    return EDITORIAL_NOTE_PATTERN.test(String(text));
+}
+
 // ==================== src/core/card-service.js ====================
 /**
  * 经文主题服务
- * 提供主题 id 解析、按主题筛选、随机抽取
+ * 提供主题 id 解析、按主题筛选、按主题无放回随机抽取
  */
+
 
 /**
  * 取一张卡的主题 id（英文，如 'comfort'）
@@ -14084,14 +14120,84 @@ function filterCards(cards, category) {
 }
 
 /**
- * 随机抽取一节经文
- * @param {Array} cards - 经文数组
+ * 归一化经文文本用于「同文」判重：去掉编者注〔…〕、标点与空白，不改原文。
+ * 用于识别同一节经文的不同出处版本（如诗篇 60:12 与 108:13）或标点差异。
+ */
+function normalizeVerseText(text) {
+    return stripEditorialNotes(text || '').replace(/[\s\p{P}\p{S}]/gu, '');
+}
+
+/**
+ * 按「去编者注与标点后的同文」去重，保留原始经文对象（原文、出处均不动）。
+ * 每组同文随机由其中一条代表本轮出场，让不同出处在多轮中都有机会出现。
+ */
+function dedupeByVerseText(cards, random) {
+    const groups = new Map();
+    for (const card of cards) {
+        const key = normalizeVerseText(card.text) || `ref:${card.reference || card.id}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(card);
+    }
+    const representatives = [];
+    for (const group of groups.values()) {
+        representatives.push(group[Math.floor(random() * group.length)]);
+    }
+    // Fisher-Yates 洗牌
+    for (let i = representatives.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [representatives[i], representatives[j]] = [representatives[j], representatives[i]];
+    }
+    return representatives;
+}
+
+// 每个主题各自一条无放回抽卡队列（会话内存，不写入存储）
+const themeQueues = new Map();
+
+function buildThemeQueue(cards, lastTextKey, random) {
+    const queue = dedupeByVerseText(cards, random);
+    // 换轮相邻不同：若新轮第一张与上一轮最后一张同文，换到后面
+    if (queue.length > 1 && lastTextKey && normalizeVerseText(queue[queue.length - 1].text) === lastTextKey) {
+        const swapIndex = queue.findIndex((card) => normalizeVerseText(card.text) !== lastTextKey);
+        if (swapIndex >= 0) {
+            [queue[queue.length - 1], queue[swapIndex]] = [queue[swapIndex], queue[queue.length - 1]];
+        }
+    }
+    return queue;
+}
+
+/**
+ * 随机抽取一节经文：按主题维护无放回队列，本轮同文只出一次，换轮相邻不同。
+ * 只改抽卡顺序，不修改经文原文、出处，也不触碰任何历史数据。
+ *
+ * @param {Array} cards - 候选经文池（通常已按主题筛选）
+ * @param {string} [themeKey] - 队列所属主题 id（默认取 'all'）
  * @returns {Object|null} 随机选中的经文
  */
-function drawRandomCard(cards) {
-    if (!cards.length) return null;
-    const index = Math.floor(Math.random() * cards.length);
-    return cards[index];
+function drawRandomCard(cards, themeKey = 'all', random = Math.random) {
+    if (!cards || !cards.length) return null;
+
+    const key = themeKey || 'all';
+    const signature = cards.map((card) => card.id).join(',');
+    let entry = themeQueues.get(key);
+    if (!entry || entry.signature !== signature) {
+        entry = { queue: buildThemeQueue(cards, null, random), signature, lastTextKey: null };
+    }
+
+    if (!entry.queue.length) {
+        entry.queue = buildThemeQueue(cards, entry.lastTextKey, random);
+    }
+
+    const card = entry.queue.pop();
+    entry.lastTextKey = normalizeVerseText(card.text);
+    themeQueues.set(key, entry);
+    return card;
+}
+
+/**
+ * 清空抽卡队列（供测试或重置使用）
+ */
+function resetDrawQueues() {
+    themeQueues.clear();
 }
 
 // ==================== src/core/storage-migration.js ====================
@@ -14878,41 +14984,6 @@ function mergeHistory(existing, incoming) {
         added: added.length,
         skipped
     };
-}
-
-// ==================== src/core/verse-text.js ====================
-/**
- * 经文显示层文本处理
- *
- * CUS 原文里混有编者加的方括号注（诗篇标题、细拉、异文说明等），
- * 如「〔大卫的诗。〕」「〔细拉〕」「〔原文作帮助〕」。它们不是经文正文，
- * 直接显示在卡片正面会让读者困惑。
- *
- * 这里只在**显示层**剥离，数据源（cards.js / verses-categorized.json）
- * 保持原样，因此不算改动经文。
- */
-
-const EDITORIAL_NOTE_PATTERN = /〔[^〕]*〕/g;
-
-/**
- * 去掉编者注方括号及其内容，并清理首尾空白
- * @param {string} text
- * @returns {string}
- */
-function stripEditorialNotes(text) {
-    if (text == null) return '';
-    return String(text).replace(EDITORIAL_NOTE_PATTERN, '').trim();
-}
-
-/**
- * 文本是否含有编者注
- * @param {string} text
- * @returns {boolean}
- */
-function hasEditorialNotes(text) {
-    if (text == null) return false;
-    EDITORIAL_NOTE_PATTERN.lastIndex = 0;
-    return EDITORIAL_NOTE_PATTERN.test(String(text));
 }
 
 // ==================== src/core/html2canvas-loader.js ====================
@@ -16214,9 +16285,10 @@ function renderFullStatsReport({ container, history, onExportImage }) {
  * 打开页面时在 1000 条精选池里随机选一节，本次会话内保持不变；
  * 刷新页面即重新随机。
  *
- * 「换一句」= 随机换一条，且不与当前这条重复。
+ * 「换一句」= 随机换一条，且不与当前这条同出处或同文（去编者注、标点后相同也算同文）。
  * 同一出处只出现一次（池中有 2 处重复经文，抽前按出处去重）。
  */
+
 
 let currentVerse = null;
 
@@ -16250,12 +16322,16 @@ function dedupeByReference(cards) {
  * @param {string|null} [excludeRef] - 不返回这个出处的经文
  * @returns {Object|null}
  */
-function pickRandom(pool, excludeRef = null) {
+function pickRandom(pool, excludeRef = null, excludeText = null, excludeKey = null) {
     if (!pool.length) return null;
-    const candidates = excludeRef
-        ? pool.filter((card) => card.reference !== excludeRef)
-        : pool;
-    // 池里只有一条且正好是要排除的那条时，退回整池
+    const currentKey = excludeKey || (excludeText ? normalizeVerseText(excludeText) : '');
+    const candidates = pool.filter((card) => {
+        if (excludeRef && card.reference === excludeRef) return false;
+        // 换一句要排除同文（含去编者注与标点后的同文不同出处），而不仅是同一出处字符串
+        if (currentKey && normalizeVerseText(card.text) === currentKey) return false;
+        return true;
+    });
+    // 池里所有候选都被排除时，退回整池兜底
     const source = candidates.length ? candidates : pool;
     return source[Math.floor(Math.random() * source.length)];
 }
@@ -16283,7 +16359,7 @@ function getTodayVerse(cards) {
 }
 
 /**
- * 换一句：随机换一条不与当前重复的经文
+ * 换一句：随机换一条不与当前同出处、同文的经文
  * @param {Array} cards
  * @returns {Object|null} 换过之后的经文
  */
@@ -16292,7 +16368,8 @@ function nextTodayVerse(cards) {
 
     const picked = pickRandom(
         dedupeByReference(cards),
-        currentVerse ? currentVerse.reference : null
+        currentVerse ? currentVerse.reference : null,
+        currentVerse ? currentVerse.text : null
     );
     currentVerse = {
         ...picked,
@@ -18391,7 +18468,7 @@ function drawCard() {
     }
 
     stopReading();
-    state.currentCard = drawRandomCard(filtered);
+    state.currentCard = drawRandomCard(filtered, state.currentCategory || 'all');
     refreshCardView();
     renderCardVoiceSection();
     elements.cardContainer.scrollIntoView({ block: 'nearest' });

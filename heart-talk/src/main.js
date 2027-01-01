@@ -1,13 +1,22 @@
 import { cards } from './data/cards.js';
-import { filterCards, createDeck } from './core/card-service.js';
+import {
+    filterCards,
+    createDeck,
+    pickRepresentatives,
+    isSameCard,
+    findEditableHistoryForCard,
+    findRelatedHistoryEntries
+} from './core/card-service.js';
 import { loadHistory, saveHistory, clearHistoryStore } from './core/history-store.js';
-import { renderCard, renderHistory } from './ui/render.js';
+import { renderCard, renderHistory, renderRelatedHistory } from './ui/render.js';
 
 const state = {
     currentCard: null,
     currentCategory: 'all',
     currentLevel: 'all',
-    history: loadHistory()
+    history: loadHistory(),
+    // 记录本轮内已经展示过的卡 id（跨筛选共享，避免切筛选又抽到同一张卡）
+    drawnIds: new Set()
 };
 
 const deck = createDeck();
@@ -36,10 +45,12 @@ const elements = {
     saveModal: document.getElementById('saveModal'),
     shareModal: document.getElementById('shareModal'),
     saveModalQuestion: document.getElementById('saveModalQuestion'),
+    saveModalRelated: null,
     answerInput: document.getElementById('answerInput'),
     confirmSaveBtn: document.getElementById('confirmSaveBtn'),
     cancelSaveBtn: document.getElementById('cancelSaveBtn'),
     shareQuestion: document.getElementById('shareQuestion'),
+    shareModalRelated: null,
     shareAnswer: document.getElementById('shareAnswer'),
     copyShareBtn: document.getElementById('copyShareBtn'),
     closeShareBtn: document.getElementById('closeShareBtn'),
@@ -72,9 +83,16 @@ function currentCardKey() {
     return `${state.currentCategory}|${state.currentLevel}`;
 }
 
-function getSavedItemForCurrentCard() {
+/**
+ * 分享与复制只取「同 id 同场景」的本人记录，绝不自动借用 78/85 另一张卡或其他场景的回答。
+ */
+function getOwnAnswerItemForCurrentCard() {
     if (!state.currentCard) return null;
-    return state.history.find((entry) => entry.card.id === state.currentCard.id) || null;
+    return state.history.find((entry) => entry && isSameCard(entry.card, state.currentCard)) || null;
+}
+
+function getEditableItemForCurrentCard() {
+    return findEditableHistoryForCard(state.history, state.currentCard);
 }
 
 function refreshCardView() {
@@ -92,6 +110,7 @@ function refreshHistoryView() {
     if (elements.historySection) elements.historySection.hidden = state.history.length === 0;
     renderHistory({
         history: state.history,
+        categoryNames,
         historyList: elements.historyList
     });
 }
@@ -242,14 +261,25 @@ function showConfirm(message) {
 
 /* ---- 抽卡 ---- */
 
+function getCurrentPool() {
+    // 同场景同题（如 78/85）只取一张代表卡；不同场景各自保留独立题量
+    return pickRepresentatives(
+        filterCards(cards, state.currentCategory, state.currentLevel),
+        state.history
+    );
+}
+
 function drawCard() {
-    const filtered = filterCards(cards, state.currentCategory, state.currentLevel);
-    if (!filtered.length) {
+    const pool = getCurrentPool();
+    if (!pool.length) {
         showToast('当前筛选条件下没有可用卡牌，请调整筛选后重试。', 'error');
         return;
     }
 
-    const result = deck.draw(filtered, currentCardKey());
+    const result = deck.draw(pool, currentCardKey(), state.drawnIds);
+    if (!result) return;
+    if (result.restarted) state.drawnIds.clear();
+    state.drawnIds.add(result.card.id);
     state.currentCard = result.card;
     state.progress = { drawn: result.drawn, total: result.total };
 
@@ -266,8 +296,13 @@ function openSaveModal() {
     if (!state.currentCard) return;
     elements.saveModalQuestion.textContent = state.currentCard.question;
 
-    const saved = getSavedItemForCurrentCard();
+    const saved = getEditableItemForCurrentCard();
     elements.answerInput.value = saved ? saved.answer : '';
+    renderRelatedHistory(
+        elements.saveModalRelated,
+        findRelatedHistoryEntries(state.history, state.currentCard, saved),
+        categoryNames
+    );
 
     openModal(elements.saveModal, closeSaveModal);
     elements.answerInput.focus();
@@ -286,7 +321,7 @@ function saveAnswer() {
         return;
     }
 
-    const existing = getSavedItemForCurrentCard();
+    const existing = getEditableItemForCurrentCard();
     const nextHistory = existing
         ? state.history.map((entry) =>
               entry === existing ? { ...entry, answer, timestamp: new Date().toLocaleString('zh-CN') } : entry
@@ -320,9 +355,14 @@ function openShareModal() {
     if (!state.currentCard) return;
 
     elements.shareQuestion.textContent = state.currentCard.question;
-    const saved = getSavedItemForCurrentCard();
+    const saved = getOwnAnswerItemForCurrentCard();
     elements.shareAnswer.textContent = saved?.answer || '';
     elements.shareAnswer.hidden = !saved;
+    renderRelatedHistory(
+        elements.shareModalRelated,
+        findRelatedHistoryEntries(state.history, state.currentCard, saved),
+        categoryNames
+    );
 
     openModal(elements.shareModal, closeShareModal);
     elements.copyShareBtn.focus();
@@ -355,7 +395,7 @@ function fallbackCopy(text) {
 async function copyShareLink() {
     if (!state.currentCard) return;
 
-    const saved = getSavedItemForCurrentCard();
+    const saved = getOwnAnswerItemForCurrentCard();
     const lines = [
         '心语卡牌',
         '',
@@ -398,6 +438,7 @@ async function clearHistory() {
     }
 
     state.history = [];
+    state.drawnIds.clear();
     refreshHistoryView();
     showToast('历史记录已清空。', 'success');
 }
@@ -481,6 +522,22 @@ function setupEventListeners() {
 }
 
 function init() {
+    // 在弹窗内动态挂载「同题其他卡记录」容器（不改 index.html）
+    const saveSub = elements.saveModalQuestion;
+    if (saveSub) {
+        elements.saveModalRelated = document.createElement('div');
+        elements.saveModalRelated.id = 'saveModalRelated';
+        elements.saveModalRelated.hidden = true;
+        saveSub.insertAdjacentElement('afterend', elements.saveModalRelated);
+    }
+    const sharePreview = elements.shareQuestion?.parentElement;
+    if (sharePreview) {
+        elements.shareModalRelated = document.createElement('div');
+        elements.shareModalRelated.id = 'shareModalRelated';
+        elements.shareModalRelated.hidden = true;
+        sharePreview.insertAdjacentElement('afterend', elements.shareModalRelated);
+    }
+
     applyTheme(getStoredTheme());
     const params = new URLSearchParams(location.search);
     const category = [...elements.categoryFilters.children].find(btn => btn.dataset.category === params.get('category'));

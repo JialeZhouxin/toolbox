@@ -57,7 +57,7 @@ export function renderProgress(progress, elements) {
 }
 
 export function renderHistory(options) {
-    const { history, historyList, limit = 10 } = options;
+    const { history, historyList, categoryNames = {}, limit = 10 } = options;
     historyList.replaceChildren();
 
     if (!history.length) return;
@@ -65,7 +65,15 @@ export function renderHistory(options) {
     const fragment = document.createDocumentFragment();
     history.slice(0, limit).forEach((item) => {
         const wrapper = createElement('div', 'history-item');
-        wrapper.appendChild(createElement('div', 'timestamp', item.timestamp));
+        const metaLine = createElement('div', 'timestamp');
+        metaLine.appendChild(createElement('span', '', item.timestamp));
+        if (item.card) {
+            const categoryLabel = categoryNames[item.card.category] || item.card.category || '';
+        const sceneTag = categoryLabel ? `场景：${categoryLabel}` : '';
+            const idLabel = item.card.id !== undefined ? ` #${item.card.id}` : '';
+            metaLine.appendChild(createElement('span', 'history-card-tag', `${sceneTag}${idLabel}`));
+        }
+        wrapper.appendChild(metaLine);
 
         wrapper.appendChild(createElement('div', 'question', item.card.question));
         wrapper.appendChild(createElement('div', 'answer', item.answer));
@@ -83,4 +91,32 @@ export function renderHistory(options) {
         fragment.appendChild(more);
     }
     historyList.appendChild(fragment);
+}
+
+/**
+ * 渲染「同题但属于另一张卡（不同场景或不同 id）」的旧记录，只读折叠展示，绝不并入当前卡或分享。
+ */
+export function renderRelatedHistory(container, entries, categoryNames = {}) {
+    if (!container) return;
+    container.replaceChildren();
+    if (!entries || !entries.length) {
+        container.hidden = true;
+        return;
+    }
+    container.hidden = false;
+    const details = createElement('details', 'related-history');
+    details.appendChild(createElement(
+        'summary',
+        '',
+        `同题还有 ${entries.length} 条其他场景/卡片的记录（仅查阅，不并入本卡）`
+    ));
+    for (const item of entries) {
+        const card = item.card || {};
+        const row = createElement('div', 'related-history-item');
+        const catLabel = categoryNames[card.category] || card.category || '';
+        row.appendChild(createElement('div', 'timestamp', `场景：${catLabel || '未知'}${card.id !== undefined ? ` #${card.id}` : ''} · ${item.timestamp}`));
+        row.appendChild(createElement('p', '', item.answer));
+        details.appendChild(row);
+    }
+    container.appendChild(details);
 }

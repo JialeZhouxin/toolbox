@@ -4,11 +4,12 @@
  * 打开页面时在 1000 条精选池里随机选一节，本次会话内保持不变；
  * 刷新页面即重新随机。
  *
- * 「换一句」= 随机换一条，且不与当前这条重复。
+ * 「换一句」= 随机换一条，且不与当前这条同出处或同文（去编者注、标点后相同也算同文）。
  * 同一出处只出现一次（池中有 2 处重复经文，抽前按出处去重）。
  */
 
 import { getLocalDateString, parseTimestamp } from './date-utils.js';
+import { normalizeVerseText } from './card-service.js';
 
 let currentVerse = null;
 
@@ -42,12 +43,16 @@ export function dedupeByReference(cards) {
  * @param {string|null} [excludeRef] - 不返回这个出处的经文
  * @returns {Object|null}
  */
-function pickRandom(pool, excludeRef = null) {
+function pickRandom(pool, excludeRef = null, excludeText = null, excludeKey = null) {
     if (!pool.length) return null;
-    const candidates = excludeRef
-        ? pool.filter((card) => card.reference !== excludeRef)
-        : pool;
-    // 池里只有一条且正好是要排除的那条时，退回整池
+    const currentKey = excludeKey || (excludeText ? normalizeVerseText(excludeText) : '');
+    const candidates = pool.filter((card) => {
+        if (excludeRef && card.reference === excludeRef) return false;
+        // 换一句要排除同文（含去编者注与标点后的同文不同出处），而不仅是同一出处字符串
+        if (currentKey && normalizeVerseText(card.text) === currentKey) return false;
+        return true;
+    });
+    // 池里所有候选都被排除时，退回整池兜底
     const source = candidates.length ? candidates : pool;
     return source[Math.floor(Math.random() * source.length)];
 }
@@ -75,7 +80,7 @@ export function getTodayVerse(cards) {
 }
 
 /**
- * 换一句：随机换一条不与当前重复的经文
+ * 换一句：随机换一条不与当前同出处、同文的经文
  * @param {Array} cards
  * @returns {Object|null} 换过之后的经文
  */
@@ -84,7 +89,8 @@ export function nextTodayVerse(cards) {
 
     const picked = pickRandom(
         dedupeByReference(cards),
-        currentVerse ? currentVerse.reference : null
+        currentVerse ? currentVerse.reference : null,
+        currentVerse ? currentVerse.text : null
     );
     currentVerse = {
         ...picked,
