@@ -1,4 +1,5 @@
 import {
+  ROOT_KEY,
   commitImport,
   loadRoot,
   loadState,
@@ -105,6 +106,8 @@ async function importInto(formId, file, title, titles) {
 }
 
 let docMenuWired = false;
+let homeStorageWired = false;
+let activeHomeRefresh = null;
 
 function closeMoreMenus(except = null) {
   for (const d of document.querySelectorAll(".form-more[open]")) {
@@ -213,8 +216,8 @@ async function main() {
       try {
         const ok = await importInto(form.id, file, form.title, formTitles);
         if (ok) {
-          syncNameInputs();
-          await renderList();
+          syncNameInputs(true);
+          renderList();
           const fresh = listCardSummary(pageRoot(), form.id);
           if (fresh) fresh.focus({ preventScroll: true });
           showNotice(`已导入「${form.title}」。`);
@@ -246,12 +249,15 @@ async function main() {
   }
   renderList();
 
-  const syncNameInputs = () => {
+  const syncNameInputs = (force = false) => {
     const names = loadState(catalog.forms[0].id).people;
-    $("name-a").value = names.a.displayName || "丈夫";
-    $("name-b").value = names.b.displayName || "妻子";
+    const active = document.activeElement;
+    const aInput = $("name-a");
+    const bInput = $("name-b");
+    if (force || active !== aInput) aInput.value = names.a.displayName || "丈夫";
+    if (force || active !== bInput) bInput.value = names.b.displayName || "妻子";
   };
-  syncNameInputs();
+  syncNameInputs(true);
 
   $("names-form").addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -260,14 +266,28 @@ async function main() {
     if (!ra.ok) { showError(ra.message); showNotice(""); return; }
     if (!rb.ok) { showError(rb.message); showNotice(""); return; }
     showError("");
-    syncNameInputs();
+    syncNameInputs(true);
     renderList();
     showNotice(`已保存称呼：${ra.name}、${rb.name}。`);
   });
 
   $("btn-export").addEventListener("click", () => {
+    // 导出前重读最新存储，避免导出过期快照
     exportJSON(loadRoot(), "premarital-forms-all.json");
   });
+
+  activeHomeRefresh = () => {
+    renderList();
+    syncNameInputs(false);
+  };
+  // 模块级只挂一次 window storage 监听，避免离线包 hash 切页重复堆叠
+  if (!homeStorageWired) {
+    homeStorageWired = true;
+    window.addEventListener("storage", (ev) => {
+      if (ev.key && ev.key !== ROOT_KEY) return;
+      activeHomeRefresh?.();
+    });
+  }
 
   $("file-import").addEventListener("change", async (ev) => {
     const file = ev.target.files?.[0];
@@ -284,7 +304,7 @@ async function main() {
         return;
       }
       showError("");
-      syncNameInputs();
+      syncNameInputs(true);
       renderList();
       showNotice(`已导入 ${r.forms.length} 张表单。`);
       $("btn-export")?.focus({ preventScroll: true });

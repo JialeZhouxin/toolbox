@@ -2,7 +2,7 @@
 /* CacheStorage 按 origin 共享，activate 只清理带本前缀的键，
    否则会把同站其它工具（heart-talk / premarital）的缓存一起删掉。 */
 const CACHE_PREFIX = "bible-";
-const CACHE = "bible-1bcddae9";
+const CACHE = "bible-9777c50d";
 const ASSETS = [
   "./",
   "./index.html",
@@ -14,6 +14,7 @@ const ASSETS = [
   "./src/main.js",
   "./src/data/cards.js",
   "./src/data/book-names.js",
+  "./src/data/bible-full.js",
   "./src/core/card-service.js",
   "./src/core/date-utils.js",
   "./src/core/history-store.js",

@@ -55,8 +55,14 @@ export function initTheme() {
   }
   let saved = null;
   try {
-    // 本工具键优先；没有时跟随工具箱共享键（只会是 dark / light）
-    saved = localStorage.getItem(KEY) || localStorage.getItem('toolbox-theme');
+    // 工具箱共享键优先（只会是 dark / light），兼容本工具旧私有键
+    const shared = localStorage.getItem('toolbox-theme');
+    if (shared === 'dark' || shared === 'light') {
+      saved = shared;
+    } else {
+      const own = localStorage.getItem(KEY);
+      if (own === 'dark' || own === 'light') saved = own;
+    }
   } catch {}
   const prefersDark =
     window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;

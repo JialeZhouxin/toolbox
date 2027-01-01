@@ -14,7 +14,7 @@
         // 首屏防闪：只设 data-theme，切换逻辑仍由 shared/deck.js 负责。
         (function () {
             var t = null;
-            try { t = localStorage.getItem('brain-teaser-theme') || localStorage.getItem('toolbox-theme'); } catch (e) {}
+            try { t = localStorage.getItem('toolbox-theme') || localStorage.getItem('brain-teaser-theme'); } catch (e) {}
             if (t !== 'dark' && t !== 'light') {
                 t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
             }

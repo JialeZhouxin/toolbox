@@ -5,18 +5,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
     <title>找不到此页面 · 我的工具箱</title>
-    <link rel="icon" href="/toolbox/icon-192.png">
+    <link rel="icon" id="iconLink" href="./icon-192.png">
+    <link rel="stylesheet" id="themeCss" href="./shared/theme.css">
     <script>
         (function () {
-            var t = null;
+            // 兼容 GitHub Pages（/toolbox/）与自定义根路径部署、以及本地直接打开 404.html
+            var base = './';
             try {
-                t = localStorage.getItem('toolbox-theme');
+                if (location.protocol !== 'file:') {
+                    base = location.pathname.indexOf('/toolbox/') !== -1 ? '/toolbox/' : '/';
+                }
             } catch (e) {}
+            var homeHref = base === './' ? './index.html' : base;
+            // 脚本位于 iconLink 与 themeCss 之后，二者已存在；backHome 尚未解析，待 DOMContentLoaded 再设置
+            document.getElementById('iconLink').setAttribute('href', base + 'icon-192.png');
+            document.getElementById('themeCss').setAttribute('href', base + 'shared/theme.css');
+            document.addEventListener('DOMContentLoaded', function () {
+                var backHome = document.getElementById('backHome');
+                if (backHome) backHome.setAttribute('href', homeHref);
+            });
+            var t = null;
+            try { t = localStorage.getItem('toolbox-theme'); } catch (e) {}
             var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.setAttribute('data-theme', t === 'dark' || (!t && prefersDark) ? 'dark' : 'light');
         })();
     </script>
-    <link rel="stylesheet" href="/toolbox/shared/theme.css">
     <style>
         body { min-height: 100dvh; display: grid; place-items: center; text-align: center; }
         a { margin-top: var(--space-6); }
@@ -25,7 +38,7 @@
 <body>
     <main class="page-head">
         <h1>找不到此页面</h1>
-        <a class="btn" href="/toolbox/">返回工具箱</a>
+        <a class="btn" id="backHome" href="./index.html">返回工具箱</a>
     </main>
 </body>
 </html>

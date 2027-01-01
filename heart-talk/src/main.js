@@ -7,7 +7,14 @@ import {
     findEditableHistoryForCard,
     findRelatedHistoryEntries
 } from './core/card-service.js';
-import { loadHistory, saveHistory, clearHistoryStore } from './core/history-store.js';
+import {
+    loadHistory,
+    saveHistory,
+    clearHistoryStore,
+    serializeHistoryBackup,
+    parseHistoryBackup,
+    mergeHistoryRecords
+} from './core/history-store.js';
 import { renderCard, renderHistory, renderRelatedHistory } from './ui/render.js';
 
 const state = {
@@ -55,6 +62,9 @@ const elements = {
     copyShareBtn: document.getElementById('copyShareBtn'),
     closeShareBtn: document.getElementById('closeShareBtn'),
     clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+    exportHistoryBtn: document.getElementById('exportHistoryBtn'),
+    importHistoryBtn: document.getElementById('importHistoryBtn'),
+    importHistoryInput: document.getElementById('importHistoryInput'),
     categoryFilters: document.getElementById('categoryFilters'),
     levelFilters: document.getElementById('levelFilters'),
     toastContainer: document.getElementById('toastContainer'),
@@ -106,22 +116,31 @@ function refreshCardView() {
 }
 
 function refreshHistoryView() {
-    // 没有记录时不占页面空间：历史区只在有内容时出现。
-    if (elements.historySection) elements.historySection.hidden = state.history.length === 0;
+    // 历史区常显：没有记录时只保留「导入备份」入口，空历史也能从备份恢复。
+    const hasHistory = state.history.length > 0;
+    if (elements.historySection) elements.historySection.hidden = false;
+    if (elements.clearHistoryBtn) elements.clearHistoryBtn.hidden = !hasHistory;
+    if (elements.exportHistoryBtn) elements.exportHistoryBtn.hidden = !hasHistory;
     renderHistory({
         history: state.history,
         categoryNames,
         historyList: elements.historyList
     });
+    if (!hasHistory && elements.historyList) {
+        const empty = document.createElement('p');
+        empty.className = 'muted empty-history-tip';
+        empty.textContent = '暂无历史记录。点击上方「导入备份」可从备份文件恢复。';
+        elements.historyList.appendChild(empty);
+    }
 }
 
 function getStoredTheme() {
     try {
-        // 本工具键优先；其次工具箱共享键（只会是 dark / light）；都没有时跟随系统深浅色
-        const own = localStorage.getItem(THEME_KEY);
-        if (own === 'dark' || own === 'light') return own;
+        // 共享键 toolbox-theme 优先；旧私有键 heartTalkTheme 兼容；都没有时跟随系统深浅色
         const shared = localStorage.getItem(SHARED_THEME_KEY);
         if (shared === 'dark' || shared === 'light') return shared;
+        const own = localStorage.getItem(THEME_KEY);
+        if (own === 'dark' || own === 'light') return own;
     } catch {
         /* 读不到存储时继续尝试系统偏好 */
     }
@@ -264,8 +283,7 @@ function showConfirm(message) {
 function getCurrentPool() {
     // 同场景同题（如 78/85）只取一张代表卡；不同场景各自保留独立题量
     return pickRepresentatives(
-        filterCards(cards, state.currentCategory, state.currentLevel),
-        state.history
+        filterCards(cards, state.currentCategory, state.currentLevel)
     );
 }
 
@@ -443,6 +461,70 @@ async function clearHistory() {
     showToast('历史记录已清空。', 'success');
 }
 
+/* ---- 历史备份导入导出 ---- */
+
+function exportHistoryBackup() {
+    try {
+        // 导出前回读最新存储，避免多标签下把旧快照导出去覆盖新记录
+        state.history = loadHistory();
+        refreshHistoryView();
+        if (typeof Blob !== 'function' || !URL?.createObjectURL) {
+            throw new Error('unsupported');
+        }
+        const stamp = new Date().toISOString().slice(0, 10);
+        const blob = new Blob([serializeHistoryBackup(state.history)], {
+            type: 'application/json;charset=utf-8'
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `heart-talk-backup-${stamp}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('已导出历史备份。', 'success');
+    } catch {
+        showToast('导出失败，请检查浏览器下载权限或存储设置后重试。', 'error');
+    }
+}
+
+async function importHistoryBackup(file) {
+    if (!file) return;
+    let incoming;
+    try {
+        const text = await file.text();
+        incoming = parseHistoryBackup(text);
+    } catch (e) {
+        showToast(e.message || '备份文件无效，未做任何修改。', 'error');
+        return;
+    }
+
+    const latest = loadHistory();
+    const preview = mergeHistoryRecords(latest, incoming);
+    const ok = await showConfirm(
+        `备份共 ${incoming.length} 条记录：可新增 ${preview.added} 条，跳过重复 ${preview.skipped} 条。` +
+        `本机已有的不同回答不会被覆盖，确认导入？`
+    );
+    if (!ok) return;
+
+    // 确认时再读一次最新存储，防止确认期间另一标签写入被旧快照盖掉
+    const fresh = loadHistory();
+    const result = mergeHistoryRecords(fresh, incoming);
+    const merged = result.merged;
+    if (!saveHistory(merged)) {
+        showToast('导入保存失败，请检查浏览器存储权限，原记录未改动。', 'error');
+        return;
+    }
+
+    state.history = merged;
+    refreshHistoryView();
+    showToast(
+        result.added ? `已导入 ${result.added} 条新记录。` : '备份中的记录均已存在，无需重复导入。',
+        'success'
+    );
+}
+
 /* ---- 筛选 ---- */
 
 function setActiveFilterButton(container, target) {
@@ -471,13 +553,16 @@ function pruneLevelFilters() {
 }
 
 function updateFilterUrl() {
-    if (location.protocol === 'file:') return;
     const url = new URL(location.href);
     for (const [key, value] of [['category', state.currentCategory], ['level', state.currentLevel]]) {
         if (value === 'all') url.searchParams.delete(key);
         else url.searchParams.set(key, value);
     }
-    window.history.replaceState(window.history.state, '', url);
+    try {
+        window.history.replaceState(window.history.state, '', url);
+    } catch {
+        /* file: 协议下部分浏览器限制 replaceState，忽略即可不影响筛选 */
+    }
 }
 
 function setupEventListeners() {
@@ -489,6 +574,16 @@ function setupEventListeners() {
     elements.closeShareBtn.addEventListener('click', closeShareModal);
     elements.copyShareBtn.addEventListener('click', copyShareLink);
     elements.clearHistoryBtn.addEventListener('click', clearHistory);
+    elements.exportHistoryBtn?.addEventListener('click', exportHistoryBackup);
+    elements.importHistoryBtn?.addEventListener('click', () => {
+        elements.importHistoryInput.value = '';
+        elements.importHistoryInput.click();
+    });
+    elements.importHistoryInput?.addEventListener('change', async (event) => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (file) await importHistoryBackup(file);
+    });
     elements.themeToggleBtn.addEventListener('click', toggleTheme);
 
     elements.categoryFilters.addEventListener('click', (event) => {
@@ -559,6 +654,14 @@ function init() {
         const onSystemThemeChange = () => applyTheme(getStoredTheme());
         if (media.addEventListener) media.addEventListener('change', onSystemThemeChange);
     }
+    window.addEventListener('storage', (event) => {
+        if (event.key && event.key !== 'heartTalkHistory' && event.key !== SHARED_THEME_KEY) return;
+        if (!event.key || event.key === 'heartTalkHistory') {
+            state.history = loadHistory();
+            refreshHistoryView();
+        }
+        if (!event.key || event.key === SHARED_THEME_KEY) applyTheme(getStoredTheme());
+    });
 }
 
 init();

@@ -9,13 +9,15 @@
     /* 首屏防闪：在样式生效前套用深色模式（与 setup() 的读取优先级一致） */
     (function () {
       try {
+        var shared = localStorage.getItem('toolbox-theme');
         var saved = localStorage.getItem('spiritual_gifts_dark');
         var dark;
-        if (saved !== null) {
+        if (shared === 'dark' || shared === 'light') {
+          dark = shared === 'dark';
+        } else if (saved === 'true' || saved === 'false') {
           dark = saved === 'true';
         } else {
-          var shared = localStorage.getItem('toolbox-theme');
-          dark = shared ? shared === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         }
         if (dark) document.documentElement.classList.add('dark');
       } catch (e) {}
@@ -313,7 +315,7 @@
               <a v-if="allAnswered" href="#results">结果</a>
               <div class="more-wrap" ref="moreWrap">
                 <button type="button" ref="moreTrigger" class="more-trigger" aria-haspopup="menu" aria-controls="moreMenu"
-                  :disabled="!hasReportContent" :aria-expanded="showMoreMenu" @click="toggleMoreMenu" @keydown.down.prevent="openMoreMenu(0)" @keydown.up.prevent="openMoreMenu(-1)">更多</button>
+                  :aria-expanded="showMoreMenu" :disabled="!hasReportContent" @click="toggleMoreMenu" @keydown.down.prevent="openMoreMenu(0)" @keydown.up.prevent="openMoreMenu(-1)">更多</button>
                 <div v-if="showMoreMenu" id="moreMenu" ref="moreMenu" role="menu" aria-label="导出与重置" class="more-menu"
                   @keydown="onMoreMenuKeydown">
                   <p class="more-label">导出报告与记录</p>
@@ -322,6 +324,7 @@
                   <button type="button" role="menuitem" class="menu-item" :disabled="!answeredCount" @click="onMoreExport(exportAnswers)">作答记录</button>
                   <button type="button" role="menuitem" class="menu-item" :disabled="!hasReflections" @click="onMoreExport(exportReflections)">事奉反思</button>
                   <div class="more-sep" role="separator"></div>
+                  <button type="button" role="menuitem" class="menu-item" :disabled="!hasReportContent" @click="onMoreBackupJson">下载 JSON 备份</button>
                   <button type="button" role="menuitem" class="menu-item danger" :disabled="!hasReportContent" @click="onMoreReset">重置所有作答</button>
                 </div>
               </div>
@@ -431,13 +434,22 @@
         </section>
 
         <section id="exports" class="max-w-3xl mx-auto px-4 md:px-6 py-6">
-          <h2 class="text-lg font-bold text-neutral-700 dark:text-darktext mb-3">打印或另存为 PDF</h2>
+          <h2 class="text-lg font-bold text-neutral-700 dark:text-darktext mb-2">打印或另存为 PDF</h2>
+          <p class="text-xs text-neutral-600 dark:text-darkmuted mb-3">点击后会在新窗口生成打印页并尝试自动打开系统打印对话框，在对话框中选择「打印」或「另存为 PDF」。</p>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
             <button type="button" @click="exportFullReport" :disabled="!hasReportContent" class="px-3 min-h-[44px] rounded-lg text-sm font-semibold bg-primary-500 hover:bg-primary-600 text-white dark:bg-primary-300 dark:text-darkbg dark:hover:bg-primary-200 disabled:opacity-50 disabled:cursor-not-allowed">完整报告</button>
             <button type="button" @click="exportScores" :disabled="!answeredCount" class="px-3 min-h-[44px] rounded-lg text-sm font-medium border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darksurface text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-plumdark disabled:opacity-50 disabled:cursor-not-allowed">得分排名</button>
             <button type="button" @click="exportAnswers" :disabled="!answeredCount" class="px-3 min-h-[44px] rounded-lg text-sm font-medium border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darksurface text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-plumdark disabled:opacity-50 disabled:cursor-not-allowed">作答记录</button>
             <button type="button" @click="exportReflections" :disabled="!hasReflections" class="px-3 min-h-[44px] rounded-lg text-sm font-medium border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darksurface text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-plumdark disabled:opacity-50 disabled:cursor-not-allowed">事奉反思</button>
           </div>
+          <h3 class="text-sm font-semibold text-neutral-700 dark:text-darktext mt-5 mb-2">数据备份与恢复</h3>
+          <p class="text-xs text-neutral-600 dark:text-darkmuted mb-2">JSON 备份同时包含全部作答与事奉反思，下载不受浏览器存储禁用影响。</p>
+          <div class="grid grid-cols-2 gap-2 max-w-md">
+            <button type="button" @click="downloadJsonBackup" :disabled="!hasReportContent" class="px-3 min-h-[44px] rounded-lg text-sm font-medium border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darksurface text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-plumdark disabled:opacity-50 disabled:cursor-not-allowed">下载 JSON 备份</button>
+            <button type="button" @click="triggerBackupRestore" class="px-3 min-h-[44px] rounded-lg text-sm font-medium border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darksurface text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-plumdark disabled:opacity-50 disabled:cursor-not-allowed">从 JSON 恢复</button>
+          </div>
+          <input ref="backupFileInput" type="file" accept=".json,application/json" hidden @change="onBackupFileChange">
+          <p v-if="exportFeedback" role="status" aria-live="polite" class="text-xs text-neutral-700 dark:text-darktext mt-3 leading-relaxed">{{ exportFeedback }}</p>
         </section>
       </main>
     </div>
@@ -706,8 +718,10 @@
     }
 
     function getRadarImageData() {
-      var canvas = document.getElementById('radarChart');
-      if (canvas) return canvas.toDataURL('image/png');
+      try {
+        var canvas = document.getElementById('radarChart');
+        if (canvas && typeof canvas.toDataURL === 'function') return canvas.toDataURL('image/png');
+      } catch (e) {}
       return null;
     }
 
@@ -717,17 +731,22 @@
         + '<div class="print-btn"><button onclick="window.print()">打印 / 另存为 PDF</button></div>'
         + innerHTML
         + '</body></html>';
-      var win = window.open('', '_blank');
-      if (!win) {
-        alert('请允许打开新窗口后重新导出。');
-        return;
+      var win = null;
+      try { win = window.open('', '_blank'); } catch (e) { win = null; }
+      if (!win || win.closed) return false;
+      try {
+        win.document.open();
+        win.document.write(fullHtml);
+        win.document.close();
+        win.focus();
+      } catch (e) {
+        try { win.close(); } catch (e2) {}
+        return false;
       }
-      win.document.write(fullHtml);
-      win.document.close();
-      win.focus();
       setTimeout(function() {
-        try { if (!win.closed) win.print(); } catch(e) {}
+        try { if (!win.closed) win.print(); } catch (e) {}
       }, 1000);
+      return true;
     }
 
     // ===================== VUE APP =====================
@@ -745,6 +764,8 @@
         const moreTrigger = ref(null);
         const moreMenu = ref(null);
         const storageError = ref('');
+        const exportFeedback = ref('');
+        const backupFileInput = ref(null);
         const expandedDef = ref(null);
         const focusedQuestion = ref(null);
         const reflection1 = ref('');
@@ -753,39 +774,43 @@
         const reflection4 = ref('');
         let radarChartInstance = null;
 
-        // Restore from localStorage
-        // Dark mode initialization：优先本工具键，回退工具箱共享键 toolbox-theme
-        const savedDark = localStorage.getItem('spiritual_gifts_dark');
-        if (savedDark !== null) {
-          isDark.value = savedDark === 'true';
-        } else {
-          const toolboxTheme = localStorage.getItem('toolbox-theme');
-          isDark.value = toolboxTheme ? toolboxTheme === 'dark'
-            : window.matchMedia('(prefers-color-scheme: dark)').matches;
-        }
-        if (isDark.value) {
-          document.documentElement.classList.add('dark');
+        // 恢复本地数据：localStorage 被禁用或抛错时只跳过恢复，不中断初始化
+        function readLocal(key) {
+          try { return localStorage.getItem(key); } catch (e) { return null; }
         }
 
-        const saved = localStorage.getItem(STORAGE_KEY);
+        const sharedTheme = readLocal('toolbox-theme');
+        const savedDark = readLocal('spiritual_gifts_dark');
+        if (sharedTheme === 'dark' || sharedTheme === 'light') {
+          isDark.value = sharedTheme === 'dark';
+        } else if (savedDark === 'true' || savedDark === 'false') {
+          isDark.value = savedDark === 'true';
+        } else {
+          isDark.value = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        }
+        document.documentElement.classList.toggle('dark', isDark.value);
+
+        const saved = readLocal(STORAGE_KEY);
         if (saved) {
           try {
             const parsed = JSON.parse(saved);
-            if (Object.keys(parsed).length > 0) {
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Object.keys(parsed).length > 0) {
               answers.value = parsed;
               canResume.value = true;
             }
           } catch (e) {}
         }
 
-        const savedReflections = localStorage.getItem(REFLECTION_KEY);
+        const savedReflections = readLocal(REFLECTION_KEY);
         if (savedReflections) {
           try {
             const r = JSON.parse(savedReflections);
-            reflection1.value = r.r1 || '';
-            reflection2.value = r.r2 || '';
-            reflection3.value = r.r3 || '';
-            reflection4.value = r.r4 || '';
+            if (r && typeof r === 'object') {
+              reflection1.value = typeof r.r1 === 'string' ? r.r1 : '';
+              reflection2.value = typeof r.r2 === 'string' ? r.r2 : '';
+              reflection3.value = typeof r.r3 === 'string' ? r.r3 : '';
+              reflection4.value = typeof r.r4 === 'string' ? r.r4 : '';
+            }
           } catch (e) {}
         }
 
@@ -801,13 +826,21 @@
           else document.getElementById('results')?.scrollIntoView();
         }
 
-        function persist(key, value) {
+        function writeLocal(key, value) {
           try {
             localStorage.setItem(key, JSON.stringify(value));
-            storageError.value = '';
+            return true;
           } catch {
-            storageError.value = '无法保存到此设备，请导出备份。';
+            return false;
           }
+        }
+
+        function persist(key, value) {
+          const ok = writeLocal(key, value);
+          storageError.value = ok
+            ? ''
+            : '无法保存到此设备的浏览器存储（可能被禁用或已满），本次内容仍保留在当前页面；请在刷新或关闭前到页面底部「下载 JSON 备份」留存备份。';
+          return ok;
         }
 
         function setAnswer(id, value) {
@@ -962,9 +995,13 @@
           } else if (event.key === 'Tab') {
             // v-if 移除当前菜单项后浏览器默认 Tab 会退回 body，先阻止默认行为并在关闭后手动落位
             event.preventDefault();
-            const target = event.shiftKey ? moreTrigger.value : nextFocusableAfter(moreWrap.value);
+            const canFocusTrigger = () => moreTrigger.value && !moreTrigger.value.disabled;
+            const target = event.shiftKey ? (canFocusTrigger() ? moreTrigger.value : null) : nextFocusableAfter(moreWrap.value);
             closeMoreMenu(false);
-            nextTick(() => (target || moreTrigger.value)?.focus({ preventScroll: true }));
+            nextTick(() => {
+              const fallback = canFocusTrigger() ? moreTrigger.value : nextFocusableAfter(moreWrap.value);
+              (target || fallback)?.focus({ preventScroll: true });
+            });
           }
         }
         function onMoreExport(fn) {
@@ -999,11 +1036,13 @@
 
         watch([answers, isDark], async () => {
           await nextTick();
-          if (allAnswered.value) renderRadarChart();
-          else if (radarChartInstance) {
-            radarChartInstance.destroy();
-            radarChartInstance = null;
-          }
+          try {
+            if (allAnswered.value) renderRadarChart();
+            else if (radarChartInstance) {
+              radarChartInstance.destroy();
+              radarChartInstance = null;
+            }
+          } catch (e) {}
         }, { immediate: true });
 
         // Watch dark mode
@@ -1013,8 +1052,7 @@
           } else {
             document.documentElement.classList.remove('dark');
           }
-          try { localStorage.setItem('spiritual_gifts_dark', val); } catch {}
-          // 同步给工具箱其它工具，切主题后回首页颜色一致
+          try { localStorage.setItem('spiritual_gifts_dark', String(val)); } catch (e) {}
           try { localStorage.setItem('toolbox-theme', val ? 'dark' : 'light'); } catch (e) {}
         });
 
@@ -1022,7 +1060,16 @@
           isDark.value = !isDark.value;
         }
 
+        // 其它标签页或页面切换共享主题时跨页同步
+        window.addEventListener('storage', (event) => {
+          if (event.key === 'toolbox-theme' && (event.newValue === 'dark' || event.newValue === 'light')) {
+            isDark.value = event.newValue === 'dark';
+          }
+        });
+
+        let storageWritePaused = false;
         watch([reflection1, reflection2, reflection3, reflection4], () => {
+          if (storageWritePaused) return;
           persist(REFLECTION_KEY, {
             r1: reflection1.value,
             r2: reflection2.value,
@@ -1031,10 +1078,11 @@
           });
         });
 
-        
+
         function renderRadarChart() {
+          if (typeof Chart !== 'function') return;
           const canvas = document.getElementById('radarChart');
-          if (!canvas) return;
+          if (!canvas || typeof canvas.getContext !== 'function' || !canvas.getContext('2d')) return;
 
           if (radarChartInstance) {
             radarChartInstance.destroy();
@@ -1101,19 +1149,30 @@
         }
 
         function resetAll() {
-          if (confirm('清空所有答案和反思？清空后无法恢复。')) {
-            answers.value = {};
-            canResume.value = false;
-            focusedQuestion.value = null;
-            reflection1.value = '';
-            reflection2.value = '';
-            reflection3.value = '';
-            reflection4.value = '';
-            localStorage.removeItem(STORAGE_KEY);
-            localStorage.removeItem(REFLECTION_KEY);
-            if (location.hash && location.protocol !== 'file:') history.replaceState(history.state, '', location.pathname + location.search);
-            window.scrollTo(0, 0);
-          }
+          if (!confirm('清空所有答案和反思？清空后无法恢复（建议先下载 JSON 备份）。')) return;
+          storageWritePaused = true;
+          answers.value = {};
+          canResume.value = false;
+          focusedQuestion.value = null;
+          reflection1.value = '';
+          reflection2.value = '';
+          reflection3.value = '';
+          reflection4.value = '';
+          // 先暂停反思 watch 写盘，待本轮 watch 回调执行完再删两键，避免异步 watch 把空对象写回存储
+          nextTick(function () {
+            storageWritePaused = false;
+            let cleared = true;
+            try { localStorage.removeItem(STORAGE_KEY); } catch { cleared = false; }
+            try { localStorage.removeItem(REFLECTION_KEY); } catch { cleared = false; }
+            if (cleared) {
+              storageError.value = '';
+            } else {
+              storageError.value = '当前页面已清空，但浏览器存储不可用，无法删除本地已存记录；刷新页面可能会重新读出旧数据。';
+              exportFeedback.value = '已清空当前页面，但未能清除浏览器本地存储记录，刷新后旧数据可能恢复。';
+            }
+          });
+          if (location.hash && location.protocol !== 'file:') history.replaceState(history.state, '', location.pathname + location.search);
+          window.scrollTo(0, 0);
         }
 
         // ===== EXPORT FUNCTIONS =====
@@ -1180,7 +1239,7 @@
             + scoresHtml + radarImg
             + '<div class="page-break"></div><h2>恩赐与事奉反思</h2>' + refHtml;
 
-          openPrintWindow('属灵恩赐测试报告', bodyHtml);
+          notifyPrintResult(openPrintWindow('属灵恩赐测试报告', bodyHtml));
         }
 
         function exportScores() {
@@ -1195,7 +1254,7 @@
             + scoreSummary()
             + '<h2>全部恩赐得分一览</h2>' + scoresHtml + radarImg;
 
-          openPrintWindow('属灵恩赐测试 - 得分结果', bodyHtml);
+          notifyPrintResult(openPrintWindow('属灵恩赐测试 - 得分结果', bodyHtml));
         }
 
         function exportAnswers() {
@@ -1211,7 +1270,7 @@
 
           var bodyHtml = '<h1>属灵恩赐测试 — 作答记录</h1>' + exportMetaHtml() + qaHtml;
 
-          openPrintWindow('属灵恩赐测试 - 作答记录', bodyHtml);
+          notifyPrintResult(openPrintWindow('属灵恩赐测试 - 作答记录', bodyHtml));
         }
 
         function exportReflections() {
@@ -1227,7 +1286,185 @@
             + scoreSummary()
             + '<h2>反思记录</h2>' + refHtml;
 
-          openPrintWindow('属灵恩赐测试 - 事奉反思', bodyHtml);
+          notifyPrintResult(openPrintWindow('属灵恩赐测试 - 事奉反思', bodyHtml));
+        }
+
+        // ===== JSON 备份与恢复（不依赖 localStorage，存储被禁用时也可导出） =====
+        function notifyPrintResult(opened) {
+          if (opened) {
+            exportFeedback.value = '已在新窗口打开打印页面，请在弹出的打印对话框中选择「打印」或「另存为 PDF」。若未弹出对话框，可点新窗口顶部的「打印 / 另存为 PDF」按钮。';
+          } else {
+            exportFeedback.value = '浏览器拦截了新窗口，未能打开打印页面。请允许本站弹出窗口后重试；数据备份可改用下方「下载 JSON 备份」。';
+          }
+        }
+
+        function downloadJsonBackup() {
+          if (!hasReportContent.value) return false;
+          const payload = {
+            app: 'spiritual-gifts',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            answeredCount: answeredCount.value,
+            answers: Object.assign({}, answers.value),
+            reflections: { r1: reflection1.value, r2: reflection2.value, r3: reflection3.value, r4: reflection4.value }
+          };
+          try {
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const day = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = 'spiritual-gifts-backup-' + day + '.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 1000);
+            exportFeedback.value = 'JSON 备份文件已开始下载（包含全部作答与反思）。';
+            return true;
+          } catch (e) {
+            exportFeedback.value = '浏览器未能生成下载文件，请检查下载权限后重试。';
+            return false;
+          }
+        }
+
+        function isPlainRecord(val) {
+          return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+        }
+
+        function parseBackupPayload(raw) {
+          const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
+          if (!isPlainRecord(data)) throw new Error('not-object');
+          if (data.app !== 'spiritual-gifts' || data.version !== 1) throw new Error('app-or-version');
+          if (!Number.isInteger(data.answeredCount) || data.answeredCount < 0 || data.answeredCount > 125) throw new Error('answered-count');
+          const srcAns = data.answers;
+          if (!isPlainRecord(srcAns)) throw new Error('no-answers');
+          const validAns = {};
+          for (const key of Object.keys(srcAns)) {
+            if (!/^(?:[1-9]|[1-9]\d|1[01]\d|12[0-5])$/.test(key)) throw new Error('invalid-question-id');
+            const v = srcAns[key];
+            if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 3) throw new Error('invalid-answer');
+            validAns[key] = v;
+          }
+          if (Object.keys(validAns).length !== data.answeredCount) throw new Error('answered-count-mismatch');
+          const srcRef = data.reflections;
+          if (!isPlainRecord(srcRef) || !['r1', 'r2', 'r3', 'r4'].every(k => typeof srcRef[k] === 'string')) throw new Error('invalid-reflections');
+          const refs = { r1: srcRef.r1, r2: srcRef.r2, r3: srcRef.r3, r4: srcRef.r4 };
+          if (data.answeredCount === 0 && ![refs.r1, refs.r2, refs.r3, refs.r4].some(text => text.trim())) throw new Error('empty-backup');
+          return { answers: validAns, refs: refs };
+        }
+
+        // 原子写两键：先快照原值，任一写入未生效或抛错都尽力回滚已写键并读回校验；返回是否成功及回滚是否完整
+        function writeBackupStorage(nextAnswers, nextRefs) {
+          let prevAnsRaw = null, prevRefRaw = null, prevAnsOk = false, prevRefOk = false;
+          try { prevAnsRaw = localStorage.getItem(STORAGE_KEY); prevAnsOk = true; } catch (e) {}
+          try { prevRefRaw = localStorage.getItem(REFLECTION_KEY); prevRefOk = true; } catch (e) {}
+          const writeRaw = function (key, raw) {
+            try {
+              if (raw === null) localStorage.removeItem(key);
+              else localStorage.setItem(key, raw);
+              return true;
+            } catch (e) { return false; }
+          };
+          const readEquals = function (key, expected) {
+            try { return localStorage.getItem(key) === expected; } catch (e) { return null; }
+          };
+          const nextAnsRaw = JSON.stringify(nextAnswers);
+          const nextRefRaw = JSON.stringify(nextRefs);
+          const ansCallOk = writeRaw(STORAGE_KEY, nextAnsRaw);
+          const ansCurrent = readEquals(STORAGE_KEY, nextAnsRaw);
+          if (!ansCallOk || ansCurrent === false) {
+            // 有原快照则写回并读回校验；无快照时只在未确认写入新值（抛错未写入或未生效）时视为本地未被改动
+            let rollbackOk = ansCurrent !== true;
+            if (prevAnsOk) {
+              writeRaw(STORAGE_KEY, prevAnsRaw);
+              rollbackOk = readEquals(STORAGE_KEY, prevAnsRaw) === true;
+            }
+            return { ok: false, rollbackOk: rollbackOk };
+          }
+          const refCallOk = writeRaw(REFLECTION_KEY, nextRefRaw);
+          const refCurrent = readEquals(REFLECTION_KEY, nextRefRaw);
+          if (!refCallOk || refCurrent === false) {
+            if (prevAnsOk) writeRaw(STORAGE_KEY, prevAnsRaw);
+            if (prevRefOk) writeRaw(REFLECTION_KEY, prevRefRaw);
+            let rollbackOk = prevAnsOk && prevRefOk
+              ? (readEquals(STORAGE_KEY, prevAnsRaw) === true && readEquals(REFLECTION_KEY, prevRefRaw) === true)
+              : (ansCurrent !== true && refCurrent !== true);
+            return { ok: false, rollbackOk: Boolean(rollbackOk) };
+          }
+          return { ok: true, rollbackOk: true };
+        }
+
+        function applyBackupPayload(payload) {
+          const nextAnswers = Object.assign({}, payload.answers);
+          const nextRefs = { r1: payload.refs.r1, r2: payload.refs.r2, r3: payload.refs.r3, r4: payload.refs.r4 };
+          const written = writeBackupStorage(nextAnswers, nextRefs);
+          if (!written.ok) {
+            // 两键失败不半写成功提示，界面旧作答与反思保持不变
+            storageError.value = written.rollbackOk
+              ? '写入浏览器存储失败，本次恢复已取消，当前页面的作答与反思保持不变。'
+              : '写入浏览器存储失败且本地记录回滚未完成，已保留当前页面的作答与反思不变；刷新可能读出本地记录，请先下载 JSON 备份留存当前数据。';
+            return false;
+          }
+          storageWritePaused = true;
+          answers.value = nextAnswers;
+          canResume.value = Object.keys(nextAnswers).length > 0;
+          reflection1.value = nextRefs.r1;
+          reflection2.value = nextRefs.r2;
+          reflection3.value = nextRefs.r3;
+          reflection4.value = nextRefs.r4;
+          nextTick(function () { storageWritePaused = false; });
+          storageError.value = '';
+          return true;
+        }
+
+        function onMoreBackupJson() {
+          if (!hasReportContent.value) return;
+          closeMoreMenu(false);
+          downloadJsonBackup();
+          nextTick(function () {
+            if (moreTrigger.value && !moreTrigger.value.disabled) moreTrigger.value.focus({ preventScroll: true });
+            else nextFocusableAfter(moreWrap.value)?.focus({ preventScroll: true });
+          });
+        }
+
+        function triggerBackupRestore() {
+          if (backupFileInput.value) backupFileInput.value.click();
+        }
+
+        function onBackupFileChange(event) {
+          const input = event.target;
+          const file = input.files && input.files[0];
+          input.value = '';
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = function () {
+            let parsed;
+            try {
+              parsed = parseBackupPayload(String(reader.result || ''));
+            } catch (e) {
+              exportFeedback.value = '备份文件格式不正确或内容无效，未做任何恢复。请选择由本工具下载的 JSON 备份文件。';
+              return;
+            }
+            try {
+              const ansCount = Object.keys(parsed.answers).length;
+              const ok = confirm('备份校验通过：含 ' + ansCount + '/125 题作答及事奉反思。恢复将覆盖当前页面上的作答与反思，是否继续？');
+              if (!ok) {
+                exportFeedback.value = '已取消恢复，当前作答与反思未改动。';
+                return;
+              }
+              if (applyBackupPayload(parsed)) {
+                exportFeedback.value = '已从备份恢复 ' + ansCount + '/125 题作答及事奉反思。';
+              } else {
+                exportFeedback.value = '恢复到本地存储失败，未覆盖当前页面的作答与反思。请检查浏览器存储权限或空间后重试；当前数据可先下载 JSON 备份留存。';
+              }
+            } catch (e) {
+              exportFeedback.value = '恢复过程中出现异常，未完成的恢复已中止；请确认当前页面作答无误后再下载 JSON 备份。';
+            }
+          };
+          reader.onerror = function () {
+            exportFeedback.value = '读取备份文件失败，请重试。';
+          };
+          reader.readAsText(file);
         }
 
         return {
@@ -1247,7 +1484,13 @@
           onMoreMenuKeydown,
           onMoreExport,
           onMoreReset,
+          onMoreBackupJson,
+          downloadJsonBackup,
+          triggerBackupRestore,
+          onBackupFileChange,
+          backupFileInput,
           storageError,
+          exportFeedback,
           focusedQuestion,
           reflection1, reflection2, reflection3, reflection4,
           answeredCount,

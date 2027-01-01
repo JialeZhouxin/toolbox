@@ -11,13 +11,18 @@
     <title>心语卡牌（离线包）</title>
     <script>
         // 首屏防闪：主题必须在 CSS 生效前定好，否则深色用户会先看到一帧浅色。
-        // 这里只设 data-theme，业务逻辑仍由 src/main.js 负责。
+        // 共享键 toolbox-theme 优先，旧私有键 heartTalkTheme 兼容；阻断 localStorage 时安全降级。
         (function () {
             var t = null;
             try {
-                t = localStorage.getItem('heartTalkTheme');
-                if (t !== 'dark' && t !== 'light') t = localStorage.getItem('toolbox-theme');
-            } catch (e) {}
+                t = localStorage.getItem('toolbox-theme');
+                if (t !== 'dark' && t !== 'light') {
+                    var own = localStorage.getItem('heartTalkTheme');
+                    t = (own === 'dark' || own === 'light') ? own : null;
+                }
+            } catch (e) {
+                t = null;
+            }
             var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.setAttribute('data-theme', t === 'dark' || (!t && prefersDark) ? 'dark' : 'light');
         })();
@@ -73,10 +78,15 @@
             <button class="btn btn-secondary" id="shareBtn" type="button" hidden>分享</button>
         </div>
 
-        <section class="history-section" id="historySection" hidden>
+        <section class="history-section" id="historySection">
             <div class="section-head">
                 <h2>对话历史</h2>
-                <button class="text-btn" id="clearHistoryBtn" type="button">清空</button>
+                <div class="history-header-actions">
+                    <button class="text-btn" id="exportHistoryBtn" type="button" hidden>导出备份</button>
+                    <button class="text-btn" id="importHistoryBtn" type="button">导入备份</button>
+                    <button class="text-btn" id="clearHistoryBtn" type="button" hidden>清空</button>
+                    <input id="importHistoryInput" type="file" accept="application/json,.json" hidden />
+                </div>
             </div>
             <div class="history-list" id="historyList" aria-live="polite"></div>
         </section>
@@ -749,7 +759,15 @@ body:has(.modal.active) { overflow: hidden; }
 @media (max-width: 600px) {
     #drawBtn.draw-card-btn { min-height: 208px; padding: var(--space-5); }
 }
-.section-head { justify-content: space-between; margin-bottom: var(--space-2); }
+.section-head { justify-content: space-between; margin-bottom: var(--space-2); flex-wrap: wrap; }
+.history-header-actions { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.history-header-actions .text-btn { color: var(--text-secondary); font-size: .875rem; min-height: 36px; padding: 0 var(--space-2); }
+.history-header-actions .text-btn:hover { color: var(--accent-strong); }
+@media (max-width: 480px) {
+    .section-head { align-items: flex-start; gap: var(--space-2); }
+    .history-header-actions { justify-content: flex-end; gap: 0 var(--space-1); }
+    .history-header-actions .text-btn { font-size: .8125rem; padding: 0 6px; }
+}
 .section-head h2 { font: 600 1.125rem/1.5 var(--font-serif); }
 .text-btn {
     min-height: 40px;
@@ -1261,7 +1279,12 @@ function createDeck(random = Math.random) {
 }
 
 // ---- src/core/history-store.js ----
+const CARD_BANK = cards;
+
 const HISTORY_KEY = 'heartTalkHistory';
+const BACKUP_APP = 'heart-talk';
+const BACKUP_VERSION = 1;
+const NO_TIME_LABEL = '早期记录（时间未记录）';
 
 function loadHistory() {
     try {
@@ -1290,6 +1313,171 @@ function clearHistoryStore() {
     } catch {
         return false;
     }
+}
+
+/** Lightweight full backup JSON text. */
+function serializeHistoryBackup(history) {
+    return JSON.stringify(
+        {
+            app: 'heart-talk',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            records: history
+        },
+        null,
+        2
+    );
+}
+
+function isRecordObject(v) {
+    return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+function validateRecord(item, index) {
+    if (!isRecordObject(item)) {
+        throw new Error(`备份第 ${index + 1} 条记录格式不正确，已取消导入。`);
+    }
+    const card = item.card;
+    if (!isRecordObject(card) || card.reference !== undefined || card.text !== undefined) {
+        throw new Error(`备份第 ${index + 1} 条记录不是心语卡牌记录（可能来自圣经或其他工具），已取消导入。`);
+    }
+    const numId = Number(card.id);
+    if (!Number.isInteger(numId) || numId < 1 || String(card.id).trim() === '') {
+        throw new Error(`备份第 ${index + 1} 条记录的卡片编号无效，已取消导入。`);
+    }
+    const realCard = CARD_BANK.find((c) => c.id === numId);
+    if (!realCard) {
+        throw new Error(`备份第 ${index + 1} 条的卡片编号（${numId}）不在心语卡库中，已取消导入。`);
+    }
+    // 场景与难度必须与卡库中该编号的真实身份一致（拒绝错配场景或其他工具的 card）
+    if (card.category !== realCard.category) {
+        throw new Error(`备份第 ${index + 1} 条的卡片场景与编号不符，已取消导入。`);
+    }
+    if (card.level !== undefined && Number(card.level) !== realCard.level) {
+        throw new Error(`备份第 ${index + 1} 条的卡片层次与编号不符，已取消导入。`);
+    }
+    if (typeof card.question !== 'string' || !card.question.trim()) {
+        throw new Error(`备份第 ${index + 1} 条记录缺少题目文字，已取消导入。`);
+    }
+    if (typeof item.answer !== 'string' || !item.answer.trim()) {
+        throw new Error(`备份第 ${index + 1} 条记录的回答为空或格式不正确，已取消导入。`);
+    }
+    if (item.timestamp !== undefined && item.timestamp !== null && typeof item.timestamp !== 'string') {
+        throw new Error(`备份第 ${index + 1} 条记录的时间格式不正确，已取消导入。`);
+    }
+    // 保留旧题面原文（兼容第三阶段校订前的题面）与原始字段；时间缺失给固定占位以保证幂等
+    const cleanCard = { ...card, id: realCard.id };
+    delete cleanCard.reference;
+    delete cleanCard.text;
+    return {
+        id: item.id !== undefined && item.id !== null ? item.id : null,
+        timestamp: typeof item.timestamp === 'string' && item.timestamp.trim() ? item.timestamp : NO_TIME_LABEL,
+        card: cleanCard,
+        answer: item.answer
+    };
+}
+
+/** Strictly parse a JSON history backup; throws on any invalid record. */
+function parseHistoryBackup(text) {
+    let data;
+    try {
+        data = JSON.parse(text);
+    } catch {
+        throw new Error('文件不是有效的 JSON，请选择从心语卡牌导出的备份文件。');
+    }
+    let list = null;
+    if (Array.isArray(data)) {
+        // 旧版纯数组备份：逐条严格校验卡片身份
+        list = data;
+    } else if (isRecordObject(data)) {
+        if (data.app === 'bible' || data.source === 'bible' || ('exportDate' in data && 'totalCount' in data && data.app !== BACKUP_APP)) {
+            throw new Error('这是其他工具（如圣经金句）的备份，不能导入心语卡牌。');
+        }
+        if (data.app !== BACKUP_APP) {
+            throw new Error('备份不是心语卡牌导出的文件（来源标识不符），已取消导入。');
+        }
+        if (data.version !== BACKUP_VERSION) {
+            throw new Error('备份版本不受支持，请选择本版本导出的备份文件。');
+        }
+        if (!Array.isArray(data.records)) {
+            throw new Error('备份中缺少有效的历史记录列表，已取消导入。');
+        }
+        list = data.records;
+    }
+    if (!list) {
+        throw new Error('备份格式不正确，未找到历史记录列表，已取消导入。');
+    }
+    if (list.length > 50000) {
+        throw new Error('备份记录数量异常，已取消导入。');
+    }
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+        const rec = validateRecord(list[i], i);
+        if (rec.id === null) rec.id = `legacy-import-${i + 1}`;
+        out.push(rec);
+    }
+    return out;
+}
+
+function recordFingerprint(item) {
+    return JSON.stringify([
+        item.card?.id ?? null,
+        item.card?.category ?? '',
+        item.timestamp || '',
+        item.answer || ''
+    ]);
+}
+
+/**
+ * Merge incoming backup records into existing history:
+ * - idempotent: importing the same backup again adds 0 records;
+ * - never overwrites different existing answers (same id with different content gets a fresh id);
+ * - deduplicates identical records inside the backup file itself as well.
+ */
+function mergeHistoryRecords(existing, incoming) {
+    const base = Array.isArray(existing) ? existing.slice() : [];
+    const seenFingerprints = new Set(base.map(recordFingerprint));
+    // 兼容此前无时间记录已按导入时刻写入本地的情况：同一卡同一回答的补录不会重复进
+    const contentKey = (r) => JSON.stringify([r.card?.id ?? null, r.card?.category ?? '', r.answer || '']);
+    const seenContent = new Set(base.map(contentKey));
+    const usedIds = new Set(base.map((r) => r?.id).filter((id) => id !== null && id !== undefined));
+    const toAdd = [];
+    let skipped = 0;
+    let salt = 0;
+
+    for (const rec of incoming) {
+        const fp = recordFingerprint(rec);
+        if (seenFingerprints.has(fp) || (rec.timestamp === NO_TIME_LABEL && seenContent.has(contentKey(rec)))) {
+            skipped++;
+            continue;
+        }
+        seenFingerprints.add(fp);
+        seenContent.add(contentKey(rec));
+        let nextId = rec.id;
+        if (usedIds.has(nextId)) {
+            salt++;
+            nextId = `imp-${Date.now()}-${salt}`;
+            while (usedIds.has(nextId)) {
+                salt++;
+                nextId = `imp-${Date.now()}-${salt}`;
+            }
+        }
+        usedIds.add(nextId);
+        // 时间戳沿用 validateRecord 归一化后的值（缺失时为固定 NO_TIME_LABEL），
+        // 保证落盘值与下次导入计算指纹的输入完全一致，重复导入幂等。
+        toAdd.push({
+            id: nextId,
+            timestamp: rec.timestamp || NO_TIME_LABEL,
+            card: { ...rec.card },
+            answer: rec.answer
+        });
+    }
+
+    return {
+        merged: [...base, ...toAdd],
+        added: toAdd.length,
+        skipped
+    };
 }
 
 // ---- src/ui/render.js ----
@@ -1462,6 +1650,9 @@ const elements = {
     copyShareBtn: document.getElementById('copyShareBtn'),
     closeShareBtn: document.getElementById('closeShareBtn'),
     clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+    exportHistoryBtn: document.getElementById('exportHistoryBtn'),
+    importHistoryBtn: document.getElementById('importHistoryBtn'),
+    importHistoryInput: document.getElementById('importHistoryInput'),
     categoryFilters: document.getElementById('categoryFilters'),
     levelFilters: document.getElementById('levelFilters'),
     toastContainer: document.getElementById('toastContainer'),
@@ -1513,22 +1704,31 @@ function refreshCardView() {
 }
 
 function refreshHistoryView() {
-    // 没有记录时不占页面空间：历史区只在有内容时出现。
-    if (elements.historySection) elements.historySection.hidden = state.history.length === 0;
+    // 历史区常显：没有记录时只保留「导入备份」入口，空历史也能从备份恢复。
+    const hasHistory = state.history.length > 0;
+    if (elements.historySection) elements.historySection.hidden = false;
+    if (elements.clearHistoryBtn) elements.clearHistoryBtn.hidden = !hasHistory;
+    if (elements.exportHistoryBtn) elements.exportHistoryBtn.hidden = !hasHistory;
     renderHistory({
         history: state.history,
         categoryNames,
         historyList: elements.historyList
     });
+    if (!hasHistory && elements.historyList) {
+        const empty = document.createElement('p');
+        empty.className = 'muted empty-history-tip';
+        empty.textContent = '暂无历史记录。点击上方「导入备份」可从备份文件恢复。';
+        elements.historyList.appendChild(empty);
+    }
 }
 
 function getStoredTheme() {
     try {
-        // 本工具键优先；其次工具箱共享键（只会是 dark / light）；都没有时跟随系统深浅色
-        const own = localStorage.getItem(THEME_KEY);
-        if (own === 'dark' || own === 'light') return own;
+        // 共享键 toolbox-theme 优先；旧私有键 heartTalkTheme 兼容；都没有时跟随系统深浅色
         const shared = localStorage.getItem(SHARED_THEME_KEY);
         if (shared === 'dark' || shared === 'light') return shared;
+        const own = localStorage.getItem(THEME_KEY);
+        if (own === 'dark' || own === 'light') return own;
     } catch {
         /* 读不到存储时继续尝试系统偏好 */
     }
@@ -1671,8 +1871,7 @@ function showConfirm(message) {
 function getCurrentPool() {
     // 同场景同题（如 78/85）只取一张代表卡；不同场景各自保留独立题量
     return pickRepresentatives(
-        filterCards(cards, state.currentCategory, state.currentLevel),
-        state.history
+        filterCards(cards, state.currentCategory, state.currentLevel)
     );
 }
 
@@ -1850,6 +2049,70 @@ async function clearHistory() {
     showToast('历史记录已清空。', 'success');
 }
 
+/* ---- 历史备份导入导出 ---- */
+
+function exportHistoryBackup() {
+    try {
+        // 导出前回读最新存储，避免多标签下把旧快照导出去覆盖新记录
+        state.history = loadHistory();
+        refreshHistoryView();
+        if (typeof Blob !== 'function' || !URL?.createObjectURL) {
+            throw new Error('unsupported');
+        }
+        const stamp = new Date().toISOString().slice(0, 10);
+        const blob = new Blob([serializeHistoryBackup(state.history)], {
+            type: 'application/json;charset=utf-8'
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `heart-talk-backup-${stamp}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('已导出历史备份。', 'success');
+    } catch {
+        showToast('导出失败，请检查浏览器下载权限或存储设置后重试。', 'error');
+    }
+}
+
+async function importHistoryBackup(file) {
+    if (!file) return;
+    let incoming;
+    try {
+        const text = await file.text();
+        incoming = parseHistoryBackup(text);
+    } catch (e) {
+        showToast(e.message || '备份文件无效，未做任何修改。', 'error');
+        return;
+    }
+
+    const latest = loadHistory();
+    const preview = mergeHistoryRecords(latest, incoming);
+    const ok = await showConfirm(
+        `备份共 ${incoming.length} 条记录：可新增 ${preview.added} 条，跳过重复 ${preview.skipped} 条。` +
+        `本机已有的不同回答不会被覆盖，确认导入？`
+    );
+    if (!ok) return;
+
+    // 确认时再读一次最新存储，防止确认期间另一标签写入被旧快照盖掉
+    const fresh = loadHistory();
+    const result = mergeHistoryRecords(fresh, incoming);
+    const merged = result.merged;
+    if (!saveHistory(merged)) {
+        showToast('导入保存失败，请检查浏览器存储权限，原记录未改动。', 'error');
+        return;
+    }
+
+    state.history = merged;
+    refreshHistoryView();
+    showToast(
+        result.added ? `已导入 ${result.added} 条新记录。` : '备份中的记录均已存在，无需重复导入。',
+        'success'
+    );
+}
+
 /* ---- 筛选 ---- */
 
 function setActiveFilterButton(container, target) {
@@ -1878,13 +2141,16 @@ function pruneLevelFilters() {
 }
 
 function updateFilterUrl() {
-    if (location.protocol === 'file:') return;
     const url = new URL(location.href);
     for (const [key, value] of [['category', state.currentCategory], ['level', state.currentLevel]]) {
         if (value === 'all') url.searchParams.delete(key);
         else url.searchParams.set(key, value);
     }
-    window.history.replaceState(window.history.state, '', url);
+    try {
+        window.history.replaceState(window.history.state, '', url);
+    } catch {
+        /* file: 协议下部分浏览器限制 replaceState，忽略即可不影响筛选 */
+    }
 }
 
 function setupEventListeners() {
@@ -1896,6 +2162,16 @@ function setupEventListeners() {
     elements.closeShareBtn.addEventListener('click', closeShareModal);
     elements.copyShareBtn.addEventListener('click', copyShareLink);
     elements.clearHistoryBtn.addEventListener('click', clearHistory);
+    elements.exportHistoryBtn?.addEventListener('click', exportHistoryBackup);
+    elements.importHistoryBtn?.addEventListener('click', () => {
+        elements.importHistoryInput.value = '';
+        elements.importHistoryInput.click();
+    });
+    elements.importHistoryInput?.addEventListener('change', async (event) => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (file) await importHistoryBackup(file);
+    });
     elements.themeToggleBtn.addEventListener('click', toggleTheme);
 
     elements.categoryFilters.addEventListener('click', (event) => {
@@ -1966,6 +2242,14 @@ function init() {
         const onSystemThemeChange = () => applyTheme(getStoredTheme());
         if (media.addEventListener) media.addEventListener('change', onSystemThemeChange);
     }
+    window.addEventListener('storage', (event) => {
+        if (event.key && event.key !== 'heartTalkHistory' && event.key !== SHARED_THEME_KEY) return;
+        if (!event.key || event.key === 'heartTalkHistory') {
+            state.history = loadHistory();
+            refreshHistoryView();
+        }
+        if (!event.key || event.key === SHARED_THEME_KEY) applyTheme(getStoredTheme());
+    });
 }
 
 init();

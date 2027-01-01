@@ -15,9 +15,9 @@
             try {
                 saved =
                     localStorage.getItem('toolbox-theme') ||
-                    localStorage.getItem('brain-teaser-theme') ||
-                    localStorage.getItem('theme');
+                    localStorage.getItem('brain-teaser-theme');
             } catch (e) {}
+            if (saved !== 'dark' && saved !== 'light') saved = null;
             var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.setAttribute('data-theme', saved === 'dark' || (!saved && prefersDark) ? 'dark' : 'light');
         })();
@@ -215,11 +215,11 @@
                     <h2 id="groupRelations">关系与交流</h2>
                 </div>
                 <div class="tool-group-items">
-                    <a class="tool-card" data-tone="premarital" href="./premarital/">
+                    <a class="tool-card" data-tone="premarital" href="./premarital/" data-file-href="./premarital/premarital-counseling-offline.html">
                         <h3>婚前辅导</h3>
                         <p>7 张表单，分开填写再对照</p>
                     </a>
-                    <a class="tool-card" data-tone="heart-talk" href="./heart-talk/">
+                    <a class="tool-card" data-tone="heart-talk" href="./heart-talk/" data-file-href="./heart-talk/heart-talk-cards-offline.html">
                         <h3>心语卡牌</h3>
                         <p>按关系抽题，记录对话</p>
                     </a>
@@ -230,11 +230,11 @@
                     <h2 id="groupGames">聚会与游戏</h2>
                 </div>
                 <div class="tool-group-items">
-                    <a class="tool-card" data-tone="icebreaker" href="./icebreaker/">
+                    <a class="tool-card" data-tone="icebreaker" href="./icebreaker/" data-file-href="./icebreaker/index.html">
                         <h3>破冰游戏</h3>
                         <p>话题、猜词与团体游戏</p>
                     </a>
-                    <a class="tool-card" data-tone="brain-teaser" href="./brain-teaser/">
+                    <a class="tool-card" data-tone="brain-teaser" href="./brain-teaser/" data-file-href="./brain-teaser/index.html">
                         <h3>脑筋急转弯</h3>
                         <p>随机出题，即时揭晓</p>
                     </a>
@@ -245,15 +245,15 @@
                     <h2 id="groupGrowth">阅读与成长</h2>
                 </div>
                 <div class="tool-group-items">
-                    <a class="tool-card" data-tone="mental-models" href="./mental-models/">
+                    <a class="tool-card" data-tone="mental-models" href="./mental-models/" data-file-href="./mental-models/index.html">
                         <h3>思维模型卡</h3>
                         <p>练习运用和辨认思维模型</p>
                     </a>
-                    <a class="tool-card" data-tone="bible" href="./bible/">
+                    <a class="tool-card" data-tone="bible" href="./bible/" data-file-href="./bible/index.html">
                         <h3>圣经金句</h3>
                         <p>读经、查找与灵修记录</p>
                     </a>
-                    <a class="tool-card" data-tone="spiritual-gifts" href="./spiritual-gifts/">
+                    <a class="tool-card" data-tone="spiritual-gifts" href="./spiritual-gifts/" data-file-href="./spiritual-gifts/index.html">
                         <h3>属灵恩赐测试</h3>
                         <p>125 题，生成得分报告</p>
                     </a>
@@ -265,6 +265,18 @@
         (function () {
             var root = document.documentElement;
             var btn = document.getElementById('themeToggleBtn');
+            // file:// 直接双击打开时，目录链接与 ES module 会失效：指向可直接打开的 HTML / 离线单文件包
+            if (location.protocol === 'file:') {
+                document.querySelectorAll('.tool-card[data-file-href]').forEach(function (a) {
+                    a.setAttribute('href', a.getAttribute('data-file-href'));
+                });
+            }
+            window.addEventListener('storage', function (e) {
+                if (e.key !== 'toolbox-theme') return;
+                if (e.newValue !== 'dark' && e.newValue !== 'light') return;
+                root.setAttribute('data-theme', e.newValue);
+                sync();
+            });
             function sync() {
                 btn.setAttribute('aria-pressed', String(root.getAttribute('data-theme') === 'dark'));
             }
@@ -272,12 +284,14 @@
             btn.addEventListener('click', function () {
                 var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
                 root.setAttribute('data-theme', next);
+                try { localStorage.setItem('toolbox-theme', next); } catch (e) {}
                 try {
-                    localStorage.setItem('toolbox-theme', next);
                     ['heartTalkTheme', 'brain-teaser-theme', 'icebreaker-theme', 'mental-models-theme', 'premarital-theme'].forEach(function (key) {
-                        localStorage.setItem(key, next);
+                        try { localStorage.setItem(key, next); } catch (e) {}
                     });
                     localStorage.setItem('spiritual_gifts_dark', String(next === 'dark'));
+                } catch (e) {}
+                try {
                     var bibleTheme = localStorage.getItem('bibleTheme');
                     if (next === 'dark') {
                         if (bibleTheme === 'forest' || bibleTheme === 'warm') {

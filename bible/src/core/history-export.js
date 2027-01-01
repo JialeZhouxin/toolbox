@@ -41,7 +41,6 @@ export async function generateHistoryAlbumImage(history, categoryNames) {
             border-radius: 20px;
             padding: 50px;
             box-shadow: 0 20px 60px rgba(0,0,0,0.1);
-            min-height: 1000px;
         ">
             <!-- 封面 -->
             <div style="text-align: center; margin-bottom: 50px; padding-bottom: 40px; border-bottom: 3px solid #e8f5e9;">
@@ -118,20 +117,27 @@ export async function generateHistoryAlbumImage(history, categoryNames) {
                     color: #333;
                     font-weight: 600;
                     margin-bottom: 10px;
-                    line-height: 1.5;
+                    line-height: 1.6;
+                    overflow-wrap: anywhere;
+                    word-break: break-word;
+                    white-space: pre-wrap;
                 ">${escapeHtml(stripEditorialNotes(card.text || ''))}</div>
                 <div style="
                     font-size: 13px;
                     color: #8a7561;
                     margin-bottom: 10px;
+                    overflow-wrap: anywhere;
                 ">—— ${escapeHtml(card.reference || '')}</div>
                 <div style="
                     font-size: 14px;
                     color: #555;
-                    line-height: 1.6;
+                    line-height: 1.7;
                     padding: 12px;
                     background: white;
                     border-radius: 8px;
+                    overflow-wrap: anywhere;
+                    word-break: break-word;
+                    white-space: pre-wrap;
                 ">${escapeHtml(item.answer)}</div>
             </div>
         `;
@@ -176,17 +182,30 @@ export async function generateHistoryAlbumImage(history, categoryNames) {
             throw new Error('请打开网页版生成图片。');
         }
 
-        // 使用 html2canvas 生成图片（首次导出时按需加载，不占首屏）
+        // 使用 html2canvas 生成图片（首次导出时按需加载，不占首屏），高度按实际内容自适应
+        const target = container.firstElementChild;
+        target.style.height = 'auto';
+        const naturalHeight = Math.max(400, Math.ceil(target.scrollHeight), Math.ceil(target.getBoundingClientRect().height));
+        const maxSide = 12000;
+        const renderHeight = Math.min(naturalHeight, Math.floor(maxSide / 2));
+        if (naturalHeight * 2 > maxSide) {
+            target.style.height = `${renderHeight}px`;
+            target.style.overflow = 'hidden';
+        }
         const html2canvas = await loadHtml2canvas();
-        const canvas = await html2canvas(container.firstElementChild, {
+        const canvas = await html2canvas(target, {
             scale: 2,
             useCORS: true,
             allowTaint: true,
             backgroundColor: null,
             logging: false,
             width: 800,
-            height: container.firstElementChild.scrollHeight
+            height: renderHeight,
+            windowWidth: 1200
         });
+        if (!canvas || !canvas.width || !canvas.height) {
+            throw new Error('生成纪念册图片失败：图片为空');
+        }
 
         return canvas.toDataURL('image/png');
     } finally {

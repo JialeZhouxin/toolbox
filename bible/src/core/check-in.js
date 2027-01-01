@@ -133,6 +133,13 @@ export function checkInOnSave() {
  */
 export function getStreakDays() {
     const data = loadCheckInData();
+    if (!data.streak || !data.lastDate) return 0;
+    const today = getLocalDateString();
+    const diff = daysBetween(data.lastDate, today);
+    const last = parseLocalDateString(data.lastDate);
+    const now = parseLocalDateString(today);
+    // 最后打卡日既不是今天也不是昨天（或日期异常）即视为已断签，不能继续显示旧连续天数
+    if (Number.isNaN(last.getTime()) || last > now || diff > 1) return 0;
     return data.streak;
 }
 
@@ -146,7 +153,7 @@ export function getMonthlyCheckInCount() {
     const currentMonth = now.getMonth();
     const currentYear = now.getFullYear();
 
-    return data.dates.filter(dateStr => {
+    return [...new Set(data.dates)].filter(dateStr => {
         const date = parseLocalDateString(dateStr);
         if (Number.isNaN(date.getTime())) return false;
         return date.getMonth() === currentMonth && date.getFullYear() === currentYear;

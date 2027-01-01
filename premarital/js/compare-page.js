@@ -1,5 +1,6 @@
 import { compareKind, matchesFilter, summarizeMixed } from "./compare.js";
 import {
+  ROOT_KEY,
   commitImport,
   loadRoot,
   loadState,
@@ -57,67 +58,61 @@ function labelValue(it, v) {
   return String(v);
 }
 
+// 离线单文件内各视图共享同一 document：模块级只挂一次全局监听，转发给当前活跃视图回调
+let activeStorageRefresh = null;
+let activePrintPrepare = null;
+let activePrintCleanup = null;
+let storageListenerWired = false;
+let printListenersWired = false;
+let mainRunId = 0;
+
+function wireStorageOnce() {
+  if (storageListenerWired) return;
+  storageListenerWired = true;
+  window.addEventListener("storage", (ev) => {
+    if (ev.key && ev.key !== ROOT_KEY) return;
+    activeStorageRefresh?.();
+  });
+}
+
+function wirePrintOnce() {
+  if (printListenersWired) return;
+  printListenersWired = true;
+  window.addEventListener("beforeprint", () => activePrintPrepare?.());
+  window.addEventListener("afterprint", () => activePrintCleanup?.());
+}
+
 async function main() {
+  const myRunId = ++mainRunId;
+  activeStorageRefresh = null;
+  activePrintPrepare = null;
+  activePrintCleanup = null;
   rewireHomeLinks();
   const fid = formId();
+  const isActiveCompareView = () =>
+    myRunId === mainRunId &&
+    (!isOfflinePack() || location.hash.startsWith("#/compare"));
   let meta, bank;
   try {
     ({ meta, bank } = await loadCatalogForm(fid));
   } catch (e) {
+    if (!isActiveCompareView()) return;
     showError("问卷加载失败，请返回全部表单重试。");
     $("link-fill-a").hidden = true;
     $("link-fill-b").hidden = true;
     pageRoot().querySelectorAll(".card").forEach(card => { card.hidden = true; });
     return;
   }
+  if (!isActiveCompareView()) return;
 
   // 表名若已含「比对/对照」，不再叠出「比对对照」
   const compareTitle = `${meta.title}`.replace(/(比对|对照)+$/, "") + "对照";
   $("page-title").textContent = compareTitle;
   document.title = `${compareTitle} · 婚前辅导`;
-  {
-    const nm = loadState(fid).people;
-    $("link-fill-a").textContent = `填 ${nm.a.displayName || "丈夫"}`;
-    $("link-fill-b").textContent = `填 ${nm.b.displayName || "妻子"}`;
-  }
-  $("link-fill-a").href = offlineHref("fill", { form: fid, person: "a" });
-  $("link-fill-b").href = offlineHref("fill", { form: fid, person: "b" });
 
-  $("btn-export-form").textContent = "导出双方答案";
-  if (bank.note) {
-    const noteP = document.createElement("p");
-    noteP.className = "muted bank-note-compare";
-    noteP.textContent = bank.note;
-    const listEl = $("list");
-    listEl.parentNode.insertBefore(noteP, $("summary"));
-  }
-  $("btn-export-form").addEventListener("click", () => {
-    exportOneForm(fid, loadState(fid), "both");
-  });
-  $("file-import-form").addEventListener("change", async (ev) => {
-    const file = ev.target.files?.[0];
-    ev.target.value = "";
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const parsed = parseImport(text);
-      const msg = planImportMessage(loadRoot(), parsed, fid, meta.title);
-      if (!confirm(msg)) return;
-      const r = commitImport(parsed, fid);
-      if (!r.ok) {
-        showError(r.message);
-      } else {
-        showError("");
-        location.reload();
-      }
-    } catch (e) {
-      showError(e.message || String(e));
-    }
-  });
-
-  const state = loadState(fid);
-  const nameA = escapeAnswer(state.people.a.displayName || "丈夫");
-  const nameB = escapeAnswer(state.people.b.displayName || "妻子");
+  let state = loadState(fid);
+  let nameA = escapeAnswer(state.people.a.displayName || "丈夫");
+  let nameB = escapeAnswer(state.people.b.displayName || "妻子");
 
   const qNumbers = itemNumberMap(bank);
   const scoreItems = [];
@@ -157,11 +152,15 @@ async function main() {
       }))
       .filter((p) => !(p.a === undefined && p.b === undefined));
 
-  const likertStats = summarizeMixed(answeredPairs().filter((p) => p.it.type === "likert"));
-  const choiceStats = summarizeMixed(answeredPairs().filter((p) => p.it.type === "choice"));
-  const missingTotal = likertStats.missing + choiceStats.missing;
+  const computeStats = () => {
+    const pairs = answeredPairs();
+    const l = summarizeMixed(pairs.filter((p) => p.it.type === "likert"));
+    const c = summarizeMixed(pairs.filter((p) => p.it.type === "choice"));
+    return { l, c, missingTotal: l.missing + c.missing };
+  };
 
   const renderSummary = () => {
+    const { l: likertStats, c: choiceStats, missingTotal } = computeStats();
     const chips = [];
     if (hasLikert) {
       chips.push(`<span class="pill match">一致 ${likertStats.match}</span>`);
@@ -189,14 +188,21 @@ async function main() {
   const currentFilter = () =>
     pageRoot().querySelector('input[name="filter"]:checked')?.value || "diff_only";
 
-  const renderList = () => {
-    if (!scoreItems.length) {
-      $("list").innerHTML = "";
-      return;
-    }
-    const filter = currentFilter();
+  const renderList = (hasScoreRows, hasOpenRows) => {
     const list = $("list");
     list.innerHTML = "";
+    if (!hasScoreRows) {
+      list.hidden = hasOpenRows;
+      if (!hasOpenRows) {
+        const empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = "请先选择上方的填写入口，填写后即可对照。";
+        list.appendChild(empty);
+      }
+      return;
+    }
+    list.hidden = false;
+    const filter = currentFilter();
     let shown = 0;
     for (const it of scoreItems) {
       if (isMissing(it)) continue;
@@ -255,9 +261,11 @@ async function main() {
   const requiredOpenItems = openItems.filter((it) => !it.optional);
   const missingCount = () => requiredOpenItems.filter((it) => isMissing(it)).length;
   const answeredOpenCount = () => openItems.filter((it) => !isMissing(it)).length;
+  let gapsExpanded = false;
   const renderGaps = () => {
     const box = $("gap-list");
     const gaps = requiredOpenItems.filter((it) => isMissing(it));
+    if (gaps.length <= 3) gapsExpanded = false;
     $("gap-section").hidden = !gaps.length;
     $("print-include-gaps").closest("label").hidden = !gaps.length;
     $("gap-count").textContent = `${gaps.length} 题（不含可选章）`;
@@ -267,18 +275,20 @@ async function main() {
           `<div class="item"><div class="prompt"><span class="q-num">第 ${it.qNum} 题</span>${escapeAnswer(it.prompt)}</div><div class="muted">${escapeAnswer(it.chapter)}</div></div>`
       )
       .join("");
+    box.classList.toggle("collapsed", !gapsExpanded);
     const more = $("show-gaps");
-    more.hidden = gaps.length <= 3;
-    if (more.hidden) return;
-    more.textContent = `查看其余 ${gaps.length - 3} 题`;
-    more.addEventListener("click", () => {
-      box.classList.remove("collapsed");
-      more.hidden = true;
-      const firstNew = box.children[3];
+    more.hidden = gapsExpanded || gaps.length <= 3;
+    more.textContent = `查看其余 ${Math.max(0, gaps.length - 3)} 题`;
+  };
+  $("show-gaps").addEventListener("click", () => {
+    gapsExpanded = true;
+    renderGaps();
+    const firstNew = $("gap-list").children[3];
+    if (firstNew) {
       firstNew.tabIndex = -1;
       firstNew.focus();
-    });
-  };
+    }
+  });
 
   const filterLabel = () => {
     const v = currentFilter();
@@ -291,11 +301,16 @@ async function main() {
     }[v] || v;
   };
 
-  const syncPrintHint = () => {
+  const syncPrintHint = (hasScoreRows) => {
     const hint = $("print-hint");
     if (!hint) return;
-    hint.hidden = !hasScoreRows;
-    hint.textContent = `打印当前筛选（${filterLabel()}）的题目结果`;
+    if (hasLikert || hasChoice) {
+      hint.hidden = !hasScoreRows;
+      hint.textContent = `打印当前筛选（${filterLabel()}）的题目结果`;
+    } else {
+      hint.hidden = false;
+      hint.textContent = "打印双方开放题回答";
+    }
   };
 
   // Only apply URL filter when its option exists for this form's item types
@@ -303,8 +318,9 @@ async function main() {
     if (el.value === viewParams().get("filter") && !el.closest("label")?.hidden) el.checked = true;
     el.addEventListener("change", () => {
       setViewParam("filter", currentFilter());
-      renderList();
-      syncPrintHint();
+      const hasScoreRows = scoreItems.some((it) => !isMissing(it));
+      renderList(hasScoreRows, !$("open-section").hidden);
+      syncPrintHint(hasScoreRows);
     });
   });
 
@@ -315,6 +331,7 @@ async function main() {
     const when = new Date();
     const stamp = `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, "0")}-${String(when.getDate()).padStart(2, "0")}`;
     const hasScore = hasLikert || hasChoice;
+    const { l: likertStats, c: choiceStats, missingTotal } = computeStats();
     const parts = [];
     if (hasLikert) parts.push(`一致 ${likertStats.match}`, `差1 ${likertStats.near}`, `差≥2 ${likertStats.far}`);
     if (hasChoice) parts.push(`答案一致 ${choiceStats.match}`, `意见不同 ${choiceStats.disagree}`);
@@ -335,35 +352,122 @@ async function main() {
     if (foot) foot.hidden = false;
   };
 
-  $("btn-print-report")?.addEventListener("click", () => {
+  const syncHeaderNames = () => {
+    const nm = state.people;
+    nameA = escapeAnswer(nm.a.displayName || "丈夫");
+    nameB = escapeAnswer(nm.b.displayName || "妻子");
+    $("link-fill-a").textContent = `填 ${nm.a.displayName || "丈夫"}`;
+    $("link-fill-b").textContent = `填 ${nm.b.displayName || "妻子"}`;
+  };
+  $("link-fill-a").href = offlineHref("fill", { form: fid, person: "a" });
+  $("link-fill-b").href = offlineHref("fill", { form: fid, person: "b" });
+  syncHeaderNames();
+
+  $("btn-export-form").textContent = "导出双方答案";
+  if (bank.note && !pageRoot().querySelector(".bank-note-compare")) {
+    const noteP = document.createElement("p");
+    noteP.className = "muted bank-note-compare";
+    noteP.textContent = bank.note;
+    $("list").parentNode.insertBefore(noteP, $("summary"));
+  }
+
+  const renderAll = () => {
+    const hasScoreRows = scoreItems.some((it) => !isMissing(it));
+    syncHeaderNames();
+    renderSummary();
+    renderOpen();
+    renderList(hasScoreRows, !$("open-section").hidden);
+    renderGaps();
+    syncPrintHint(hasScoreRows);
+  };
+
+  // 导出/打印前回读最新存储，避免导出旧页面内存中的过期快照
+  const reloadLatestState = () => {
+    state = loadState(fid);
+  };
+
+  const applyPrintOptions = () => {
     const includeOpen = $("print-include-open")?.checked !== false;
     const includeGaps = $("print-include-gaps")?.checked !== false;
     $("open-section")?.classList.toggle("print-hide", !includeOpen);
     $("gap-section")?.classList.toggle("print-hide", !includeGaps);
-    fillPrintMeta();
-    // ensure list matches current filter (default diff_only)
-    renderList();
-    window.print();
+  };
+
+  const cleanupPrintState = () => {
+    $("open-section")?.classList.remove("print-hide");
+    $("gap-section")?.classList.remove("print-hide");
+  };
+
+  const syncPrintVisibility = () => {
+    if ($("open-section")?.classList.contains("print-hide") || $("gap-section")?.classList.contains("print-hide")) {
+      applyPrintOptions();
+    }
+  };
+  $("print-include-open")?.addEventListener("change", syncPrintVisibility);
+  $("print-include-gaps")?.addEventListener("change", syncPrintVisibility);
+
+  $("btn-export-form").addEventListener("click", () => {
+    reloadLatestState();
+    exportOneForm(fid, state, "both");
+    renderAll();
+  });
+  $("file-import-form").addEventListener("change", async (ev) => {
+    const file = ev.target.files?.[0];
+    ev.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = parseImport(text);
+      const msg = planImportMessage(loadRoot(), parsed, fid, meta.title);
+      if (!confirm(msg)) return;
+      if (!isActiveCompareView()) return;
+      const r = commitImport(parsed, fid);
+      if (!r.ok) {
+        showError(r.message);
+      } else {
+        showError("");
+        reloadLatestState();
+        renderAll();
+      }
+    } catch (e) {
+      if (!isActiveCompareView()) return;
+      showError(e.message || String(e));
+    }
   });
 
-  renderSummary();
-  renderList();
-  renderOpen();
-  renderGaps();
-  const hasScoreRows = scoreItems.some((it) => !isMissing(it));
-  syncPrintHint();
-  if (!hasLikert && !hasChoice) {
-    if ($("filters")) $("filters").hidden = true;
-    if ($("summary")) $("summary").hidden = true;
-    const hint = $("print-hint");
-    if (hint) {
-      hint.hidden = false;
-      hint.textContent = "本表为开放讨论题，无选项打分对照；打印将输出双方开放题回答。";
-    }
-  }
-  if ($("open-section").hidden && !hasScoreRows) {
-    $("list").textContent = "请先选择上方的填写入口，填写后即可对照。";
-  }
+  $("btn-print-report")?.addEventListener("click", () => {
+    if (!isActiveCompareView()) return;
+    reloadLatestState();
+    renderAll();
+    applyPrintOptions();
+    fillPrintMeta();
+    window.print();
+    if (!isActiveCompareView()) return;
+    cleanupPrintState();
+    renderAll();
+  });
+
+  // 其他标签写入、Ctrl+P 打印或 afterprint 时只刷新当前活跃视图，不触碰已切换走的离线路由
+  wireStorageOnce();
+  wirePrintOnce();
+  activeStorageRefresh = () => {
+    if (!isActiveCompareView()) return;
+    reloadLatestState();
+    renderAll();
+  };
+  activePrintPrepare = () => {
+    if (!isActiveCompareView()) return;
+    reloadLatestState();
+    renderAll();
+    applyPrintOptions();
+    fillPrintMeta();
+  };
+  activePrintCleanup = () => {
+    if (!isActiveCompareView()) return;
+    cleanupPrintState();
+  };
+
+  renderAll();
 }
 
 main();

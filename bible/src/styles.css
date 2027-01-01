@@ -349,15 +349,20 @@
 /* ==================== 分享卡片图片样式 - 绿色生命力风格 ==================== */
 .share-card-visual {
     width: 600px;
-    height: 800px;
+    min-height: 800px;
+    height: auto;
     background: #e8f5e9;
     position: relative;
     overflow: hidden;
-    font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+    font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
     display: flex;
     flex-direction: column;
     padding: 50px 45px;
     box-sizing: border-box;
+}
+.share-card-visual.share-exporting {
+    height: auto;
+    overflow: visible;
 }
 
 /* 头部区域 */
@@ -387,7 +392,7 @@
 
 /* 内容区域 */
 .share-card-content {
-    flex: 1;
+    flex: 1 0 auto;
     display: flex;
     flex-direction: column;
     gap: 25px;
@@ -420,6 +425,9 @@
     font-weight: 600;
     text-align: center;
     padding: 20px 0 12px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: pre-wrap;
 }
 
 .share-card-ref {
@@ -429,6 +437,7 @@
     padding-bottom: 18px;
     border-bottom: 1px dashed rgba(46, 125, 50, 0.2);
     font-weight: 500;
+    overflow-wrap: anywhere;
 }
 
 /* 回答区域 */
@@ -452,6 +461,9 @@
     line-height: 1.7;
     color: #33691e;
     font-weight: 500;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: pre-wrap;
 }
 
 
@@ -730,4 +742,15 @@
         max-width: none;
         flex: 1 1 100%;
     }
+}
+
+/* 打印与导出 PDF：隐藏交互控件，正文长文按中文自动折行不溢出 */
+@media print {
+    .topbar, .reading-nav, .filters, .filter-buttons, .controls, .card-actions, .verse-actions,
+    .history-filters, .export-controls, .history-item-actions, .modal, .toast, #toastContainer,
+    #shareCardTemplate { display: none !important; }
+    body, .container, .card-container, .verse-reader { background: #ffffff !important; color: #000000 !important; box-shadow: none !important; }
+    .verse-body, .card-question .verse-text, .history-item .answer, .history-item .question,
+    .context-verse-text { overflow-wrap: anywhere; word-break: break-word; white-space: pre-wrap; }
+    .history-item { break-inside: avoid; }
 }

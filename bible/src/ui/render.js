@@ -1,5 +1,6 @@
 ﻿import { getCardThemeId } from '../core/card-service.js';
 import { stripEditorialNotes } from '../core/verse-text.js';
+import { getRecordSource } from '../core/history-filter.js';
 
 function createElement(tag, className, text) {
     const node = document.createElement(tag);
@@ -104,7 +105,7 @@ export function renderHistory(options) {
         // 主题标签 + 来源 + 经文出处（容忍旧数据里缺失 card 的记录）
         const card = item.card || {};
         const SOURCE_LABELS = { draw: '抽取金句', daily: '今日经文', note: '手记' };
-        const source = item.source || 'draw';
+        const source = getRecordSource(item);
         const tagsRow = createElement('div', 'history-item-tags');
         const sourceTag = createElement('span', 'source-tag', SOURCE_LABELS[source] || source);
         tagsRow.appendChild(sourceTag);
@@ -194,10 +195,12 @@ export function renderHistoryFilters({ container, categoryNames, onFilterChange 
     const categorySelect = createElement('select', 'filter-select');
     categorySelect.id = 'history-category';
     categorySelect.dataset.filterType = 'category';
+    // 「手记」只在来源下拉提供，主题下拉不再重复出现同一个「手记」入口
     const categoryOptions = [
         { value: 'all', label: '全部主题' },
-        ...Object.entries(categoryNames).map(([key, name]) => ({ value: key, label: name })),
-        { value: 'note', label: '手记' }
+        ...Object.entries(categoryNames)
+            .filter(([key]) => key !== 'note')
+            .map(([key, name]) => ({ value: key, label: name }))
     ];
     categoryOptions.forEach(opt => {
         const option = document.createElement('option');

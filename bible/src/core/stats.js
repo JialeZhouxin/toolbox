@@ -6,6 +6,7 @@
 import { categories } from '../data/cards.js';
 import { getCardThemeId } from './card-service.js';
 import { getLocalDateString, parseTimestamp } from './date-utils.js';
+import { filterByDate } from './history-filter.js';
 
 // 主题名称/配色（以 cards.js 的 categories 为唯一真源）
 const CATEGORY_NAMES = {};
@@ -33,35 +34,12 @@ export function calculateBasicStats(history) {
         };
     }
 
-    const now = new Date();
-    const today = getLocalDateString(now);
-    const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const monthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
-
-    let todayCount = 0;
-    let weekCount = 0;
-    let monthCount = 0;
-
-    history.forEach(item => {
-        const itemDate = parseTimestamp(item.timestamp);
-        const itemDateStr = getLocalDateString(itemDate);
-
-        if (itemDateStr === today) {
-            todayCount++;
-        }
-        if (itemDate >= weekAgo) {
-            weekCount++;
-        }
-        if (itemDate >= monthAgo) {
-            monthCount++;
-        }
-    });
-
+    // 与历史列表的日期筛选共用 filterByDate，保证「近 7 天」等数字与筛选结果完全一致
     return {
         totalCount: history.length,
-        todayCount,
-        weekCount,
-        monthCount
+        todayCount: filterByDate(history, 'today').length,
+        weekCount: filterByDate(history, 'week').length,
+        monthCount: filterByDate(history, 'month').length
     };
 }
 

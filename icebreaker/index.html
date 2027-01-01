@@ -14,7 +14,7 @@
         // 首屏防闪：只设 data-theme，切换逻辑仍由 shared/deck.js 负责。
         (function () {
             var t = null;
-            try { t = localStorage.getItem('icebreaker-theme') || localStorage.getItem('toolbox-theme'); } catch (e) {}
+            try { t = localStorage.getItem('toolbox-theme') || localStorage.getItem('icebreaker-theme'); } catch (e) {}
             if (t !== 'dark' && t !== 'light') {
                 t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
             }
@@ -310,17 +310,31 @@
         ));
 
         function formatGameRules(rulesText) {
-            return String(rulesText || "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
-                .map((p) => {
-                    const step = p.match(/^(\d{1,2}[.、])\s*([\s\S]*)$/);
-                    if (step) {
-                        return `<p class="game-step"><span class="game-step-num">${esc(step[1])}</span><span class="game-step-text">${esc(step[2])}</span></p>`;
-                    }
-                    if (p.length <= 10 && /[：:]$/.test(p)) {
-                        return `<h3 class="game-subhead">${esc(p)}</h3>`;
-                    }
-                    return `<p class="game-para">${esc(p)}</p>`;
-                }).join("");
+            // 按行拆分（兼容 OCR 段落内只隔单个换行的相邻编号），参考答案区的编号不当游戏步骤
+            const blocks = [];
+            String(rulesText || "").split(/\n+/).forEach((line) => {
+                const text = line.trim();
+                if (!text) return;
+                const isStepOrHead = /^\d{1,2}[.、]/.test(text) || /[：:]$/.test(text);
+                if (blocks.length && !isStepOrHead && !/[：:]$/.test(blocks[blocks.length - 1])) {
+                    blocks[blocks.length - 1] += " " + text;
+                } else {
+                    blocks.push(text);
+                }
+            });
+            let inAnswers = false;
+            return blocks.map((p) => {
+                const isHead = p.length <= 16 && /[：:]$/.test(p);
+                if (isHead) {
+                    inAnswers = /参考答案|^答案[:：]$/.test(p);
+                    return `<h3 class="game-subhead">${esc(p)}</h3>`;
+                }
+                const step = p.match(/^(\d{1,2}[.、])\s*([\s\S]*)$/);
+                if (step && !inAnswers) {
+                    return `<p class="game-step"><span class="game-step-num">${esc(step[1])}</span><span class="game-step-text">${esc(step[2])}</span></p>`;
+                }
+                return `<p class="game-para">${esc(p)}</p>`;
+            }).join("");
         }
 
         function renderClassic(game) {

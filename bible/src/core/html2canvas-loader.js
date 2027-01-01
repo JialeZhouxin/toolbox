@@ -25,11 +25,11 @@ export function loadHtml2canvas() {
         script.async = true;
         script.onload = () => {
             if (window.html2canvas) resolve(window.html2canvas);
-            else reject(new Error('html2canvas 未就绪'));
+            else { canvasLoadingPromise = null; reject(new Error('出图组件未就绪，请重试')); }
         };
         script.onerror = () => {
             canvasLoadingPromise = null;
-            reject(new Error('html2canvas 加载失败'));
+            reject(new Error('出图组件加载失败，请检查网络后重试'));
         };
         document.head.appendChild(script);
     });

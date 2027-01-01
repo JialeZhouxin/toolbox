@@ -17,8 +17,12 @@
     /* 首屏防闪（置于 head，早于样式计算） */
     (function () {
       try {
-        // 本工具键优先；没有时跟随工具箱共享键（只会是 dark / light）
-        var t = localStorage.getItem('premarital-theme') || localStorage.getItem('toolbox-theme');
+        // 共享键 toolbox-theme 优先，旧私有键 premarital-theme 兼容；读不到时安全降级
+        var t = localStorage.getItem('toolbox-theme');
+        if (t !== 'dark' && t !== 'light') {
+          var own = localStorage.getItem('premarital-theme');
+          t = (own === 'dark' || own === 'light') ? own : null;
+        }
         if (!t) {
           t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }

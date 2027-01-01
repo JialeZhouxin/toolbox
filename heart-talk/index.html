@@ -15,13 +15,18 @@
     <link rel="stylesheet" href="./src/styles.css">
     <script>
         // 首屏防闪：主题必须在 CSS 生效前定好，否则深色用户会先看到一帧浅色。
-        // 这里只设 data-theme，业务逻辑仍由 src/main.js 负责。
+        // 共享键 toolbox-theme 优先，旧私有键 heartTalkTheme 兼容；阻断 localStorage 时安全降级。
         (function () {
             var t = null;
             try {
-                t = localStorage.getItem('heartTalkTheme');
-                if (t !== 'dark' && t !== 'light') t = localStorage.getItem('toolbox-theme');
-            } catch (e) {}
+                t = localStorage.getItem('toolbox-theme');
+                if (t !== 'dark' && t !== 'light') {
+                    var own = localStorage.getItem('heartTalkTheme');
+                    t = (own === 'dark' || own === 'light') ? own : null;
+                }
+            } catch (e) {
+                t = null;
+            }
             var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.setAttribute('data-theme', t === 'dark' || (!t && prefersDark) ? 'dark' : 'light');
         })();
@@ -79,10 +84,15 @@
             <button class="btn btn-secondary" id="shareBtn" type="button" hidden>分享</button>
         </div>
 
-        <section class="history-section" id="historySection" hidden>
+        <section class="history-section" id="historySection">
             <div class="section-head">
                 <h2>对话历史</h2>
-                <button class="text-btn" id="clearHistoryBtn" type="button">清空</button>
+                <div class="history-header-actions">
+                    <button class="text-btn" id="exportHistoryBtn" type="button" hidden>导出备份</button>
+                    <button class="text-btn" id="importHistoryBtn" type="button">导入备份</button>
+                    <button class="text-btn" id="clearHistoryBtn" type="button" hidden>清空</button>
+                    <input id="importHistoryInput" type="file" accept="application/json,.json" hidden />
+                </div>
             </div>
             <div class="history-list" id="historyList" aria-live="polite"></div>
         </section>

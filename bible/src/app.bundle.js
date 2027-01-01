@@ -14542,48 +14542,79 @@ function startOfToday() {
 }
 
 /**
- * 按日期范围筛选
+ * 取最近 N 个自然日的起始零点（含今天，如 7 天 = 今天往前推 6 天）
+ * 用本地零点加减日期而不是减毫秒，避免夏令时误差与「7*24小时前」混入一周前当天尾巴。
+ * @param {number} days
+ * @param {Date} [now]
+ * @returns {Date}
+ */
+function getNaturalDaysStart(days, now = new Date()) {
+    const todayKey = getLocalDateString(now);
+    const start = parseLocalDateString(todayKey);
+    start.setDate(start.getDate() - (days - 1));
+    return start;
+}
+
+/**
+ * 按日期范围筛选（按自然日计算：最近 7 天 / 最近 30 天均含今天）
  * @param {Array} history
  * @param {string} dateFilter - 'all' | 'today' | 'week' | 'month' | 'year'
+ * @param {Date} [now]
  * @returns {Array}
  */
-function filterByDate(history, dateFilter) {
+function filterByDate(history, dateFilter, now = new Date()) {
     if (dateFilter === 'all' || !dateFilter) {
         return history;
     }
 
-    const today = startOfToday();
+    const todayKey = getLocalDateString(now);
+    const yearStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    yearStart.setFullYear(yearStart.getFullYear() - 1);
+    let start = null;
+    switch (dateFilter) {
+        case 'today':
+            return history.filter(item => getLocalDateString(parseTimestamp(item.timestamp)) === todayKey);
+        case 'week':
+            start = getNaturalDaysStart(7, now);
+            break;
+        case 'month':
+            start = getNaturalDaysStart(30, now);
+            break;
+        case 'year':
+            start = yearStart;
+            break;
+        default:
+            return history;
+    }
 
     return history.filter(item => {
         const itemDate = parseTimestamp(item.timestamp);
-        if (Number.isNaN(itemDate.getTime())) return true;
-
-        switch (dateFilter) {
-            case 'today':
-                return itemDate >= today;
-            case 'week': {
-                const weekAgo = new Date(today);
-                weekAgo.setDate(weekAgo.getDate() - 7);
-                return itemDate >= weekAgo;
-            }
-            case 'month': {
-                const monthAgo = new Date(today);
-                monthAgo.setMonth(monthAgo.getMonth() - 1);
-                return itemDate >= monthAgo;
-            }
-            case 'year': {
-                const yearAgo = new Date(today);
-                yearAgo.setFullYear(yearAgo.getFullYear() - 1);
-                return itemDate >= yearAgo;
-            }
-            default:
-                return true;
-        }
+        if (Number.isNaN(itemDate.getTime())) return false;
+        return itemDate >= start;
     });
 }
 
 /**
- * 按主题筛选
+ * 手记条目判定：source 为 note，或卡片 category/sourceHint 标记为手记（兼容缺 source 的旧手记记录）
+ */
+function isNoteRecord(item) {
+    if (!item) return false;
+    if (item.source === 'note') return true;
+    return !item.source && Boolean(item.card && (item.card.category === 'note' || item.card.sourceHint === 'note'));
+}
+
+/**
+ * 记录自身来源（旧数据缺 source 时按卡片标记推断，避免手记被当成抽取金句）
+ */
+function getRecordSource(item) {
+    if (isNoteRecord(item)) return 'note';
+    if (item && (item.source === 'daily' || item.source === 'draw')) return item.source;
+    return 'draw';
+}
+
+/**
+ * 按主题筛选。'note' 只命中真正的手记来源记录，避免非手记记录因卡片带 category='note'
+ * 或主题下拉/来源下拉两边都叫「手记」而出现重复/误命中；主题本身不再混入 'note' 选项。
  * @param {Array} history
  * @param {string} categoryFilter - 'all' | 主题 id | 'note'
  * @returns {Array}
@@ -14592,7 +14623,10 @@ function filterByCategory(history, categoryFilter) {
     if (categoryFilter === 'all' || !categoryFilter) {
         return history;
     }
-    return history.filter(item => getCardThemeId(item.card) === categoryFilter);
+    if (categoryFilter === 'note') {
+        return history.filter(isNoteRecord);
+    }
+    return history.filter(item => !isNoteRecord(item) && getCardThemeId(item.card) === categoryFilter);
 }
 
 /**
@@ -14605,8 +14639,7 @@ function filterBySource(history, sourceFilter) {
     if (sourceFilter === 'all' || !sourceFilter) {
         return history;
     }
-    // 旧数据没有 source 字段，视为抽卡
-    return history.filter(item => (item.source || 'draw') === sourceFilter);
+    return history.filter(item => getRecordSource(item) === sourceFilter);
 }
 
 /**
@@ -14644,7 +14677,7 @@ function exportToJSON(history) {
         totalCount: history.length,
         records: history.map((item) => ({
             ...item,
-            sourceLabel: SOURCE_LABELS[item.source || 'draw'] || item.source
+            sourceLabel: SOURCE_LABELS[getRecordSource(item)] || getRecordSource(item)
         }))
     };
     return JSON.stringify(exportData, null, 2);
@@ -14686,7 +14719,7 @@ function generateHistoryStats(history) {
         const category = getCardThemeId(card) || 'unknown';
         stats.byCategory[category] = (stats.byCategory[category] || 0) + 1;
 
-        const source = item.source || 'draw';
+        const source = getRecordSource(item);
         stats.bySource[source] = (stats.bySource[source] || 0) + 1;
 
         const date = parseTimestamp(item.timestamp);
@@ -14777,6 +14810,8 @@ function normalizeReference(reference) {
 
 
 const VALID_SOURCES = new Set(['draw', 'daily', 'note']);
+const HEART_TALK_APP = 'heart-talk';
+const HEART_TALK_CATEGORIES = new Set(['couple', 'friend', 'family', 'self']);
 
 const CARD_FIELDS = [
     'id',
@@ -14876,10 +14911,28 @@ function normalizeRecord(raw) {
 }
 
 /**
+ * 判断是否为「明确属于心语卡牌」的记录：无圣经出处/经文原文，且卡片带心语四类场景（couple/friend/family/self）。
+ * 手写 JSON 只要带 reference 或 text 就不会命中，避免误拒圣经导入。
+ * @param {*} raw
+ * @returns {boolean}
+ */
+function isHeartTalkRecord(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+    if (typeof raw.reference === 'string' && raw.reference.trim()) return false;
+    if (typeof raw.text === 'string' && raw.text.trim()) return false;
+    const card = raw.card;
+    if (!card || typeof card !== 'object' || Array.isArray(card)) return false;
+    if (typeof card.reference === 'string' && card.reference.trim()) return false;
+    if (typeof card.text === 'string' && card.text.trim()) return false;
+    // 只认心语四类场景（心语所有历史记录均带 card.category），不靠题面/卡号猜测，避免误拒手写圣经 JSON
+    return HEART_TALK_CATEGORIES.has(card.category) || HEART_TALK_CATEGORIES.has(card.categoryEn);
+}
+
+/**
  * 解析导入文件
  * @param {string} text - 文件内容
  * @returns {{ records: Array, invalid: number }}
- * @throws {Error} 文件不是 JSON、结构不受支持或没有一条有效记录
+ * @throws {Error} 文件不是 JSON、结构不受支持、属于心语卡牌备份或没有一条有效记录
  */
 function parseHistoryJSON(text) {
     let data;
@@ -14887,6 +14940,10 @@ function parseHistoryJSON(text) {
         data = JSON.parse(text);
     } catch {
         throw new Error('文件不是有效的 JSON 格式');
+    }
+
+    if (!Array.isArray(data) && data && typeof data === 'object' && data.app === HEART_TALK_APP) {
+        throw new Error('这是心语卡牌的备份文件，不能导入圣经灵修记录。');
     }
 
     const list = Array.isArray(data)
@@ -14897,6 +14954,9 @@ function parseHistoryJSON(text) {
     }
     if (!list.length) {
         throw new Error('文件中没有记录');
+    }
+    if (list.some(isHeartTalkRecord)) {
+        throw new Error('导入内容包含心语卡牌记录，为避免私人回答混入灵修历史，已取消导入。');
     }
 
     const records = [];
@@ -15014,11 +15074,11 @@ function loadHtml2canvas() {
         script.async = true;
         script.onload = () => {
             if (window.html2canvas) resolve(window.html2canvas);
-            else reject(new Error('html2canvas 未就绪'));
+            else { canvasLoadingPromise = null; reject(new Error('出图组件未就绪，请重试')); }
         };
         script.onerror = () => {
             canvasLoadingPromise = null;
-            reject(new Error('html2canvas 加载失败'));
+            reject(new Error('出图组件加载失败，请检查网络后重试'));
         };
         document.head.appendChild(script);
     });
@@ -15068,7 +15128,6 @@ async function generateHistoryAlbumImage(history, categoryNames) {
             border-radius: 20px;
             padding: 50px;
             box-shadow: 0 20px 60px rgba(0,0,0,0.1);
-            min-height: 1000px;
         ">
             <!-- 封面 -->
             <div style="text-align: center; margin-bottom: 50px; padding-bottom: 40px; border-bottom: 3px solid #e8f5e9;">
@@ -15145,20 +15204,27 @@ async function generateHistoryAlbumImage(history, categoryNames) {
                     color: #333;
                     font-weight: 600;
                     margin-bottom: 10px;
-                    line-height: 1.5;
+                    line-height: 1.6;
+                    overflow-wrap: anywhere;
+                    word-break: break-word;
+                    white-space: pre-wrap;
                 ">${escapeHtml(stripEditorialNotes(card.text || ''))}</div>
                 <div style="
                     font-size: 13px;
                     color: #8a7561;
                     margin-bottom: 10px;
+                    overflow-wrap: anywhere;
                 ">—— ${escapeHtml(card.reference || '')}</div>
                 <div style="
                     font-size: 14px;
                     color: #555;
-                    line-height: 1.6;
+                    line-height: 1.7;
                     padding: 12px;
                     background: white;
                     border-radius: 8px;
+                    overflow-wrap: anywhere;
+                    word-break: break-word;
+                    white-space: pre-wrap;
                 ">${escapeHtml(item.answer)}</div>
             </div>
         `;
@@ -15203,17 +15269,30 @@ async function generateHistoryAlbumImage(history, categoryNames) {
             throw new Error('请打开网页版生成图片。');
         }
 
-        // 使用 html2canvas 生成图片（首次导出时按需加载，不占首屏）
+        // 使用 html2canvas 生成图片（首次导出时按需加载，不占首屏），高度按实际内容自适应
+        const target = container.firstElementChild;
+        target.style.height = 'auto';
+        const naturalHeight = Math.max(400, Math.ceil(target.scrollHeight), Math.ceil(target.getBoundingClientRect().height));
+        const maxSide = 12000;
+        const renderHeight = Math.min(naturalHeight, Math.floor(maxSide / 2));
+        if (naturalHeight * 2 > maxSide) {
+            target.style.height = `${renderHeight}px`;
+            target.style.overflow = 'hidden';
+        }
         const html2canvas = await loadHtml2canvas();
-        const canvas = await html2canvas(container.firstElementChild, {
+        const canvas = await html2canvas(target, {
             scale: 2,
             useCORS: true,
             allowTaint: true,
             backgroundColor: null,
             logging: false,
             width: 800,
-            height: container.firstElementChild.scrollHeight
+            height: renderHeight,
+            windowWidth: 1200
         });
+        if (!canvas || !canvas.width || !canvas.height) {
+            throw new Error('生成纪念册图片失败：图片为空');
+        }
 
         return canvas.toDataURL('image/png');
     } finally {
@@ -15401,7 +15480,7 @@ function renderHistory(options) {
         // 主题标签 + 来源 + 经文出处（容忍旧数据里缺失 card 的记录）
         const card = item.card || {};
         const SOURCE_LABELS = { draw: '抽取金句', daily: '今日经文', note: '手记' };
-        const source = item.source || 'draw';
+        const source = getRecordSource(item);
         const tagsRow = createElement('div', 'history-item-tags');
         const sourceTag = createElement('span', 'source-tag', SOURCE_LABELS[source] || source);
         tagsRow.appendChild(sourceTag);
@@ -15491,10 +15570,12 @@ function renderHistoryFilters({ container, categoryNames, onFilterChange }) {
     const categorySelect = createElement('select', 'filter-select');
     categorySelect.id = 'history-category';
     categorySelect.dataset.filterType = 'category';
+    // 「手记」只在来源下拉提供，主题下拉不再重复出现同一个「手记」入口
     const categoryOptions = [
         { value: 'all', label: '全部主题' },
-        ...Object.entries(categoryNames).map(([key, name]) => ({ value: key, label: name })),
-        { value: 'note', label: '手记' }
+        ...Object.entries(categoryNames)
+            .filter(([key]) => key !== 'note')
+            .map(([key, name]) => ({ value: key, label: name }))
     ];
     categoryOptions.forEach(opt => {
         const option = document.createElement('option');
@@ -15610,6 +15691,7 @@ function renderExportControls({ container, onExportJSON, onExportFiltered, onImp
 
 
 
+
 // 主题名称/配色（以 cards.js 的 categories 为唯一真源）
 const CATEGORY_NAMES = {};
 const CATEGORY_COLORS = {};
@@ -15636,35 +15718,12 @@ function calculateBasicStats(history) {
         };
     }
 
-    const now = new Date();
-    const today = getLocalDateString(now);
-    const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const monthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
-
-    let todayCount = 0;
-    let weekCount = 0;
-    let monthCount = 0;
-
-    history.forEach(item => {
-        const itemDate = parseTimestamp(item.timestamp);
-        const itemDateStr = getLocalDateString(itemDate);
-
-        if (itemDateStr === today) {
-            todayCount++;
-        }
-        if (itemDate >= weekAgo) {
-            weekCount++;
-        }
-        if (itemDate >= monthAgo) {
-            monthCount++;
-        }
-    });
-
+    // 与历史列表的日期筛选共用 filterByDate，保证「近 7 天」等数字与筛选结果完全一致
     return {
         totalCount: history.length,
-        todayCount,
-        weekCount,
-        monthCount
+        todayCount: filterByDate(history, 'today').length,
+        weekCount: filterByDate(history, 'week').length,
+        monthCount: filterByDate(history, 'month').length
     };
 }
 
@@ -15955,6 +16014,13 @@ function checkInOnSave() {
  */
 function getStreakDays() {
     const data = loadCheckInData();
+    if (!data.streak || !data.lastDate) return 0;
+    const today = getLocalDateString();
+    const diff = daysBetween(data.lastDate, today);
+    const last = parseLocalDateString(data.lastDate);
+    const now = parseLocalDateString(today);
+    // 最后打卡日既不是今天也不是昨天（或日期异常）即视为已断签，不能继续显示旧连续天数
+    if (Number.isNaN(last.getTime()) || last > now || diff > 1) return 0;
     return data.streak;
 }
 
@@ -15968,7 +16034,7 @@ function getMonthlyCheckInCount() {
     const currentMonth = now.getMonth();
     const currentYear = now.getFullYear();
 
-    return data.dates.filter(dateStr => {
+    return [...new Set(data.dates)].filter(dateStr => {
         const date = parseLocalDateString(dateStr);
         if (Number.isNaN(date.getTime())) return false;
         return date.getMonth() === currentMonth && date.getFullYear() === currentYear;
@@ -17304,8 +17370,10 @@ function renderVerseNote({ container, onPick }) {
         } catch (error) {
             console.error('经文库加载失败:', error);
             statusEl.textContent = location.protocol === 'file:'
-                ? '请打开网页版查找经文。'
-                : '经文加载失败，请检查网络后重试。';
+                ? '直接双击打开（file://）不支持加载全本经文，请用 http 网页版或联网部署页查找。'
+                : (navigator.onLine === false
+                    ? '当前处于离线状态，全本经文尚未缓存成功，请联网打开一次后再试。'
+                    : '经文库加载失败，请检查网络后重试。');
             statusEl.style.display = 'block';
             return false;
         }
@@ -17320,10 +17388,15 @@ function renderVerseNote({ container, onPick }) {
             previewEl.textContent = '';
             return;
         }
-        const chapters = await getChapters(book);
-        fillOptions(chapterSel, Array.from({ length: chapters }, (_, i) => i + 1), '章');
-        fillOptions(verseSel, [], '节');
-        previewEl.textContent = '';
+        try {
+            const chapters = await getChapters(book);
+            fillOptions(chapterSel, Array.from({ length: chapters }, (_, i) => i + 1), '章');
+            fillOptions(verseSel, [], '节');
+            previewEl.textContent = '';
+        } catch (error) {
+            console.error('加载章节失败:', error);
+            previewEl.textContent = '章节加载失败：经文库尚未就绪，请检查网络后重试。';
+        }
     });
 
     chapterSel.addEventListener('change', async () => {
@@ -17334,9 +17407,14 @@ function renderVerseNote({ container, onPick }) {
             previewEl.textContent = '';
             return;
         }
-        const count = await getVersesInChapter(book, chapter);
-        fillOptions(verseSel, Array.from({ length: count }, (_, i) => i + 1), '节');
-        previewEl.textContent = '';
+        try {
+            const count = await getVersesInChapter(book, chapter);
+            fillOptions(verseSel, Array.from({ length: count }, (_, i) => i + 1), '节');
+            previewEl.textContent = '';
+        } catch (error) {
+            console.error('加载节数失败:', error);
+            previewEl.textContent = '节列表加载失败：经文库尚未就绪，请检查网络后重试。';
+        }
     });
 
     verseSel.addEventListener('change', async () => {
@@ -17347,7 +17425,14 @@ function renderVerseNote({ container, onPick }) {
             previewEl.textContent = '';
             return;
         }
-        const text = await getVerse(book, chapter, verse);
+        let text = null;
+        try {
+            text = await getVerse(book, chapter, verse);
+        } catch (error) {
+            console.error('加载经文失败:', error);
+            previewEl.textContent = '经文加载失败：请检查网络连接后重试。';
+            return;
+        }
         if (!text) {
             previewEl.textContent = '找不到这一节';
             return;
@@ -17410,7 +17495,7 @@ function renderVerseNote({ container, onPick }) {
         }
         const ok = await ensureLoaded();
         if (!ok) {
-            resultsEl.innerHTML = '<div class="verse-note-empty">经文库不可用</div>';
+            resultsEl.innerHTML = `<div class="verse-note-empty">${escapeHtml(statusEl.textContent || '经文库暂时不可用，请重试')}</div>`;
             return;
         }
         resultsEl.innerHTML = '<div class="verse-note-empty">搜索中…</div>';
@@ -17963,13 +18048,17 @@ function getActiveVerseCard() {
  */
 function findHistoryEntryForCard(card, source) {
     if (!card) return null;
+    const sameSource = (entry) => entry && entry.card && getRecordSource(entry) === source;
+    // 手记每篇都有独立 card.id（note-…）：同出处可能有多个人/多次手记，优先按 id 精确对应本人那篇
+    if (source === 'note' && card.id != null) {
+        const byId = state.history.find((entry) => sameSource(entry) && String(entry.card.id) === String(card.id));
+        if (byId) return byId;
+    }
     const targetRef = card.reference ? normalizeReference(card.reference) : '';
-    return state.history.find((entry) => entry.card && (
-        (entry.source || 'draw') === source && (
-            targetRef
-                ? normalizeReference(entry.card.reference) === targetRef
-                : entry.card.id === card.id
-        )
+    return state.history.find((entry) => sameSource(entry) && (
+        targetRef
+            ? normalizeReference(entry.card.reference) === targetRef
+            : entry.card.id === card.id
     )) || null;
 }
 
@@ -18243,7 +18332,7 @@ async function handleImportFileChange(event) {
     try {
         parsed = parseHistoryJSON(text);
     } catch (error) {
-        showToast('无法读取记录，请选择从圣经金句导出的文件。', 'error');
+        showToast(error?.message || '无法读取记录，请选择从圣经金句导出的文件。', 'error');
         return;
     }
 
@@ -18288,14 +18377,18 @@ async function handleExportImage() {
 }
 
 function getStoredTheme() {
-    // 本工具已显式选过浅绿 / 暖色 / 深色时优先；否则跟随共享键，再回退系统偏好。
-    // 共享键只有 dark / light 两个值：别的工具选了夜间，这里也进夜间；
-    // 反过来不成立 —— forest / warm 是本工具独有的浅色皮肤，不外传。
+    // 与其它工具对齐：共享键 toolbox-theme（dark / light）优先；未设置时兼容旧 bibleTheme
+    // （forest / warm / dark）与 bibleLightTheme；都没有时跟随系统深浅色，浅色默认浅绿。
     try {
-        const value = localStorage.getItem(THEME_KEY);
-        if (THEME_CHOICES.includes(value)) return value;
         const shared = localStorage.getItem(SHARED_THEME_KEY);
-        if (shared === 'dark' || shared === 'light') return shared === 'dark' ? 'dark' : 'forest';
+        if (shared === 'dark') return 'dark';
+        if (shared === 'light') {
+            const legacy = localStorage.getItem(THEME_KEY);
+            const light = legacy === 'warm' || localStorage.getItem('bibleLightTheme') === 'warm' ? 'warm' : 'forest';
+            return light;
+        }
+        const legacy = localStorage.getItem(THEME_KEY);
+        if (THEME_CHOICES.includes(legacy)) return legacy;
     } catch {
         /* 隐私模式下读不到，用系统偏好 */
     }
@@ -18689,8 +18782,10 @@ async function openContextModal(card) {
     } catch (error) {
         if (requestId !== contextRequestId) return;
         const message = window.location.protocol === 'file:'
-            ? '请打开网页版查看整章经文'
-            : '暂时加载不了上下文，请联网后再试';
+            ? '直接双击打开（file://）不支持加载全本上下文，请用 http 网页版查看。'
+            : (navigator.onLine === false
+                ? '当前处于离线状态且全本经文尚未缓存成功；若已在线打开过一次，请确认已刷新完成后再试。'
+                : '暂时加载不了上下文，请检查网络后重试。');
         renderVerseContext({
             container: elements.contextBody,
             titleEl: elements.contextModalTitle,
@@ -18785,6 +18880,66 @@ async function copyShareLink() {
 // ==================== 分享功能增强 ====================
 
 /**
+ * 自适应内容高度渲染 canvas：
+ * - 高度按渲染后的 scrollHeight 实测，不再固定 800px 裁掉长经文/长感受；
+ * - 超出 canvas 单边尺寸上限时先按上限截断 DOM 高度并给出明确提示，避免静默失败；
+ * - 任一步失败都返回 null（调用方已 toast 具体原因），不会误报成功。
+ */
+async function renderCanvasSafely(element, { width = 600, minHeight = 800 } = {}) {
+    if (!element) {
+        showToast('分享卡片模板未就绪，请重试', 'error');
+        return null;
+    }
+    const prevMinHeight = element.style.minHeight;
+    const prevHeight = element.style.height;
+    const prevOverflow = element.style.overflow;
+    element.style.minHeight = `${minHeight}px`;
+    element.style.height = 'auto';
+    element.style.overflow = 'visible';
+    element.classList.add('share-exporting');
+
+    try {
+        await document.fonts?.ready;
+        const naturalHeight = Math.max(minHeight, Math.ceil(element.scrollHeight), Math.ceil(element.getBoundingClientRect().height));
+        const MAX_SIDE = 12000; // 主流浏览器单边 canvas 安全上限（像素）
+        const scale = 2;
+        let renderHeight = naturalHeight;
+        if (naturalHeight * scale > MAX_SIDE) {
+            renderHeight = Math.floor(MAX_SIDE / scale);
+            element.style.height = `${renderHeight}px`;
+            element.style.overflow = 'hidden';
+            showToast('内容较长，图片已按最大尺寸导出，完整内容可复制文本查看', 'info', 4000);
+        }
+
+        const html2canvas = await loadHtml2canvas();
+        const canvas = await html2canvas(element, {
+            scale,
+            useCORS: true,
+            allowTaint: true,
+            backgroundColor: null,
+            logging: false,
+            width,
+            height: renderHeight,
+            windowWidth: Math.max(document.documentElement.clientWidth || 0, width + 200)
+        });
+        if (!canvas || !canvas.width || !canvas.height) {
+            showToast('生成图片为空，请重试', 'error');
+            return null;
+        }
+        return canvas;
+    } catch (error) {
+        console.error('生成图片失败:', error);
+        showToast(`生成图片失败：${error && error.message ? error.message : '请重试'}`, 'error');
+        return null;
+    } finally {
+        element.style.minHeight = prevMinHeight;
+        element.style.height = prevHeight;
+        element.style.overflow = prevOverflow;
+        element.classList.remove('share-exporting');
+    }
+}
+
+/**
  * 生成分享图片（使用 html2canvas 将隐藏模板转为图片）
  * 经文与「我的感受」直接取自当前 shareSession.data，与预览、复制文本、链接完全一致
  */
@@ -18804,7 +18959,8 @@ async function generateShareImage() {
 
         // 更新分享卡片模板内容
         const categoryEl = elements.shareCardCategory || document.getElementById('shareCardCategory');
-        const categoryText = categoryNames[getCardThemeId(card)] || '';
+        const themeId = getCardThemeId(card);
+        const categoryText = themeId === 'note' ? '手记' : (categoryNames[themeId] || '');
         if (categoryEl) {
             categoryEl.textContent = categoryText;
             categoryEl.style.display = categoryText ? '' : 'none';
@@ -18833,16 +18989,9 @@ async function generateShareImage() {
         }
 
         // 使用 html2canvas 生成图片（按需加载，见 core/html2canvas-loader.js）
-        const html2canvas = await loadHtml2canvas();
-        const canvas = await html2canvas(elements.shareCardTemplate.querySelector('.share-card-visual'), {
-            scale: 2,
-            useCORS: true,
-            allowTaint: true,
-            backgroundColor: null,
-            logging: false,
-            width: 600,
-            height: 800
-        });
+        const visual = elements.shareCardTemplate.querySelector('.share-card-visual');
+        const canvas = await renderCanvasSafely(visual, { width: 600, minHeight: 800 });
+        if (!canvas) return;
 
         // 勾选状态在生成期间若已改变（旧请求作废），不覆盖当前预览
         if (requestId !== shareRequestId || shareSession !== session) return;
@@ -18892,7 +19041,10 @@ async function generateShareLink() {
         // 分享数据自带经文（及勾选后的感受），不依赖对方本地有没有这条记录
         const shareData = session.data;
         const encoded = btoa(encodeURIComponent(JSON.stringify(shareData)));
-        const shareUrl = `${window.location.origin}${window.location.pathname}#share=${encoded}`;
+        // file:// 下不能把本机文件路径发出去（接收方也打不开），改用线上网页版作为分享基础网址
+        const shareUrl = window.location.protocol === 'file:'
+            ? `https://jialezhouxin.github.io/toolbox/bible/#share=${encoded}`
+            : `${window.location.origin}${window.location.pathname}#share=${encoded}`;
         await copyTextOrManual(shareUrl, '自动复制失败，请长按或全选下方链接手动复制');
     } catch (error) {
         console.error('生成分享链接失败:', error);
@@ -18972,35 +19124,100 @@ function handleShareLink() {
     }
 }
 
+function describeActiveFilters() {
+    const parts = [];
+    const f = state.historyFilters;
+    const dateLabels = { today: '今天', week: '最近 7 天', month: '最近 30 天', year: '最近一年' };
+    if (f.date && f.date !== 'all') parts.push(`时间「${dateLabels[f.date] || f.date}」`);
+    if (f.category && f.category !== 'all') {
+        parts.push(`主题「${f.category === 'note' ? '手记' : (categoryNames[f.category] || f.category)}」`);
+    }
+    if (f.source && f.source !== 'all') {
+        const srcLabels = { draw: '抽取金句', daily: '今日经文', note: '手记' };
+        parts.push(`来源「${srcLabels[f.source] || f.source}」`);
+    }
+    return parts;
+}
+
+function recordFingerprint(item) {
+    return [
+        item?.id ?? '',
+        item?.timestamp ?? '',
+        item?.updatedAt ?? '',
+        item?.card?.reference ?? '',
+        item?.card?.text ?? '',
+        item?.answer ?? ''
+    ].join('\u0000');
+}
+
 async function clearHistory() {
     if (!state.history.length) {
         showToast('没有可清空的记录', 'info');
         return;
     }
 
-    const confirmed = await showConfirm('清空所有灵修记录？', '清空记录');
+    const filtered = getFilteredHistory();
+    const hasFilter = Object.values(state.historyFilters).some((value) => value && value !== 'all');
+    if (hasFilter && !filtered.length) {
+        showToast('当前筛选条件下没有记录可清空', 'info');
+        return;
+    }
+
+    // 明确说明本次只清筛选命中的记录（或清空全部），不做含糊的二选一
+    const targetSet = hasFilter ? new Set(filtered) : null;
+    const removedEntries = [];
+    state.history.forEach((item, index) => {
+        if (!hasFilter || targetSet.has(item)) removedEntries.push({ item, index });
+    });
+    const removedCount = removedEntries.length;
+    const message = hasFilter
+        ? `当前筛选（${describeActiveFilters().join('、')}）命中 ${filtered.length} 条。仅清空这 ${filtered.length} 条已筛选记录，其余 ${state.history.length - filtered.length} 条记录保留；清空后可在提示条点击撤销。`
+        : `确定清空全部 ${state.history.length} 条灵修记录吗？清空后可在提示条点击撤销。`;
+    const actionLabel = hasFilter ? `仅清空这 ${filtered.length} 条` : '清空全部记录';
+    const confirmed = await showConfirm(message, actionLabel);
     if (!confirmed) return;
 
-    // 之前那条「删除撤销」到此生效，清空后的撤销以整份快照为准
+    // 之前那条「删除撤销」到此生效，清空后的撤销以本次被删记录为准
     dismissPendingUndo();
 
-    const snapshot = state.history;
-    if (!clearHistoryStore()) {
+    // 按实际记录引用移除，不按 id 集合过滤，避免重复 id 把未命中筛选的记录一起删掉
+    const nextHistory = hasFilter ? state.history.filter((item) => !targetSet.has(item)) : [];
+
+    if (!saveHistory(nextHistory)) {
         showToast('清空失败，请检查浏览器存储权限。', 'error');
         return;
     }
-    state.history = [];
+    state.history = nextHistory;
     refreshHistoryView();
 
-    showUndoToast(`已清空 ${snapshot.length} 条记录`, () => {
-        if (!saveHistory(snapshot)) {
-            showToast('撤销失败：浏览器存储空间不足', 'error');
-            return;
-        }
-        state.history = snapshot;
-        refreshHistoryView();
-        showToast('已恢复全部记录', 'success');
-    }, UI_TIMING.clearUndoVisibleMs);
+    showUndoToast(
+        hasFilter ? `已清空筛选出的 ${removedCount} 条记录（其余 ${nextHistory.length} 条保留）` : `已清空全部 ${removedCount} 条记录`,
+        () => {
+            // 只补回当前仍缺失的被删记录；撤销期间新增或编辑的其它记录原样保留
+            const restored = state.history.slice();
+            const seen = new Set(restored.map(recordFingerprint));
+            let restoredCount = 0;
+            for (const { item, index } of removedEntries) {
+                const key = recordFingerprint(item);
+                if (seen.has(key)) continue;
+                seen.add(key);
+                restored.splice(Math.min(index, restored.length), 0, item);
+                restoredCount++;
+            }
+            if (!restoredCount) {
+                showToast('被清空的记录已存在，无需重复恢复', 'info');
+                return;
+            }
+            if (!saveHistory(restored)) {
+                showToast('撤销失败：浏览器存储空间不足', 'error');
+                return;
+            }
+            state.history = restored;
+            refreshHistoryView();
+            showToast('已恢复被清空的记录', 'success');
+        },
+        UI_TIMING.clearUndoVisibleMs
+    );
 }
 
 // ==================== 统计功能 ====================
@@ -19042,15 +19259,15 @@ async function exportStatsImage() {
         // 等待字体加载完成
         await document.fonts.ready;
 
-        // 使用 html2canvas 生成图片（按需加载）
-        const html2canvas = await loadHtml2canvas();
-        const canvas = await html2canvas(statsContent, {
-            scale: 2,
-            useCORS: true,
-            allowTaint: true,
-            backgroundColor: '#ffffff',
-            logging: false
-        });
+        const prevBg = statsContent.style.backgroundColor;
+        statsContent.style.backgroundColor = '#ffffff';
+        let canvas = null;
+        try {
+            canvas = await renderCanvasSafely(statsContent, { width: Math.ceil(statsContent.getBoundingClientRect().width) || 640, minHeight: Math.ceil(statsContent.getBoundingClientRect().height) || 400 });
+        } finally {
+            statsContent.style.backgroundColor = prevBg;
+        }
+        if (!canvas) return;
 
         // 转换为图片数据并下载
         const imageData = canvas.toDataURL('image/png');
@@ -19238,6 +19455,10 @@ function setupEventListeners() {
         const selected = [...group.children].find(button => button.dataset.category === params.get('theme'));
         setActiveFilterButton(group, selected || group.firstElementChild);
         setView(getViewFromParams(params), { updateUrl: false });
+        if (params.get('category') === 'note') {
+            params.set('source', 'note');
+            params.delete('category');
+        }
         elements.historyFiltersContainer.querySelectorAll('select').forEach((select) => {
             const key = select.dataset.filterType;
             const value = params.get(key) || 'all';
@@ -19584,6 +19805,12 @@ function init() {
         const onSystemThemeChange = () => applyTheme(getStoredTheme());
         if (media.addEventListener) media.addEventListener('change', onSystemThemeChange);
     }
+    // 其它标签页改了共享主题键或旧本机主题键时同步跟随
+    window.addEventListener('storage', (event) => {
+        if (event.key === SHARED_THEME_KEY || event.key === THEME_KEY) {
+            applyTheme(getStoredTheme());
+        }
+    });
     refreshCardView();
     const params = new URLSearchParams(location.search);
     const group = elements.categoryFilters;
@@ -19603,9 +19830,14 @@ function init() {
     }
 
     // 初始化导出控件（先恢复 URL 上的筛选条件，保证「按筛选导出」数量一致）
+    const initialParams = new URLSearchParams(params);
+    if (initialParams.get('category') === 'note') {
+        initialParams.set('source', 'note');
+        initialParams.delete('category');
+    }
     elements.historyFiltersContainer.querySelectorAll('select').forEach(select => {
         const key = select.dataset.filterType;
-        const value = params.get(key);
+        const value = initialParams.get(key);
         if ([...select.options].some(option => option.value === value)) {
             select.value = value;
             state.historyFilters[key] = value;

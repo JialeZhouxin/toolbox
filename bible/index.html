@@ -9,24 +9,25 @@
     <script>
         /* 首屏防闪：主题必须在样式计算前定好，否则深色用户会先看到一帧浅色。
            这里只设 data-theme，业务逻辑仍由 src/main.js 的 getStoredTheme 负责，
-           两处的优先级必须一致：bibleTheme（浅绿/暖色/深色）优先，其次共享键的 dark/light，
-           都没有时跟随系统深浅色，浅色默认浅绿。 */
+           两处的优先级必须一致：toolbox-theme（dark/light）优先，兼容旧 bibleTheme
+           （浅绿/暖色/深色）与 bibleLightTheme，都没有时跟随系统深浅色，浅色默认浅绿。 */
         (function () {
             var choice = null;
             var shared = null;
             try {
-                choice = localStorage.getItem('bibleTheme');
                 shared = localStorage.getItem('toolbox-theme');
-            } catch (e) {}
-            if (choice !== 'forest' && choice !== 'warm' && choice !== 'dark') {
                 if (shared === 'dark') {
                     choice = 'dark';
                 } else if (shared === 'light') {
-                    choice = 'forest';
+                    var legacy = localStorage.getItem('bibleTheme');
+                    choice = (legacy === 'warm' || localStorage.getItem('bibleLightTheme') === 'warm') ? 'warm' : 'forest';
                 } else {
-                    var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-                    choice = prefersDark ? 'dark' : 'forest';
+                    choice = localStorage.getItem('bibleTheme');
                 }
+            } catch (e) {}
+            if (choice !== 'forest' && choice !== 'warm' && choice !== 'dark') {
+                var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                choice = prefersDark ? 'dark' : 'forest';
             }
             document.documentElement.setAttribute('data-theme', choice);
         })();
@@ -217,7 +218,7 @@
 
 
     <!-- 隐藏的图片分享卡片模板 -->
-    <div id="shareCardTemplate" aria-hidden="true" style="position: fixed; left: -9999px; top: 0; width: 600px; height: 800px; overflow: hidden;">
+    <div id="shareCardTemplate" aria-hidden="true" style="position: fixed; left: -9999px; top: 0; width: 600px;">
         <div class="share-card-visual">
             <div class="share-card-header">
                 <span class="share-card-logo">✝️</span>

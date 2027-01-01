@@ -119,8 +119,10 @@ export function renderVerseNote({ container, onPick }) {
         } catch (error) {
             console.error('经文库加载失败:', error);
             statusEl.textContent = location.protocol === 'file:'
-                ? '请打开网页版查找经文。'
-                : '经文加载失败，请检查网络后重试。';
+                ? '直接双击打开（file://）不支持加载全本经文，请用 http 网页版或联网部署页查找。'
+                : (navigator.onLine === false
+                    ? '当前处于离线状态，全本经文尚未缓存成功，请联网打开一次后再试。'
+                    : '经文库加载失败，请检查网络后重试。');
             statusEl.style.display = 'block';
             return false;
         }
@@ -135,10 +137,15 @@ export function renderVerseNote({ container, onPick }) {
             previewEl.textContent = '';
             return;
         }
-        const chapters = await getChapters(book);
-        fillOptions(chapterSel, Array.from({ length: chapters }, (_, i) => i + 1), '章');
-        fillOptions(verseSel, [], '节');
-        previewEl.textContent = '';
+        try {
+            const chapters = await getChapters(book);
+            fillOptions(chapterSel, Array.from({ length: chapters }, (_, i) => i + 1), '章');
+            fillOptions(verseSel, [], '节');
+            previewEl.textContent = '';
+        } catch (error) {
+            console.error('加载章节失败:', error);
+            previewEl.textContent = '章节加载失败：经文库尚未就绪，请检查网络后重试。';
+        }
     });
 
     chapterSel.addEventListener('change', async () => {
@@ -149,9 +156,14 @@ export function renderVerseNote({ container, onPick }) {
             previewEl.textContent = '';
             return;
         }
-        const count = await getVersesInChapter(book, chapter);
-        fillOptions(verseSel, Array.from({ length: count }, (_, i) => i + 1), '节');
-        previewEl.textContent = '';
+        try {
+            const count = await getVersesInChapter(book, chapter);
+            fillOptions(verseSel, Array.from({ length: count }, (_, i) => i + 1), '节');
+            previewEl.textContent = '';
+        } catch (error) {
+            console.error('加载节数失败:', error);
+            previewEl.textContent = '节列表加载失败：经文库尚未就绪，请检查网络后重试。';
+        }
     });
 
     verseSel.addEventListener('change', async () => {
@@ -162,7 +174,14 @@ export function renderVerseNote({ container, onPick }) {
             previewEl.textContent = '';
             return;
         }
-        const text = await getVerse(book, chapter, verse);
+        let text = null;
+        try {
+            text = await getVerse(book, chapter, verse);
+        } catch (error) {
+            console.error('加载经文失败:', error);
+            previewEl.textContent = '经文加载失败：请检查网络连接后重试。';
+            return;
+        }
         if (!text) {
             previewEl.textContent = '找不到这一节';
             return;
@@ -225,7 +244,7 @@ export function renderVerseNote({ container, onPick }) {
         }
         const ok = await ensureLoaded();
         if (!ok) {
-            resultsEl.innerHTML = '<div class="verse-note-empty">经文库不可用</div>';
+            resultsEl.innerHTML = `<div class="verse-note-empty">${escapeHtml(statusEl.textContent || '经文库暂时不可用，请重试')}</div>`;
             return;
         }
         resultsEl.innerHTML = '<div class="verse-note-empty">搜索中…</div>';

@@ -13,6 +13,8 @@ import { parseTimestamp } from './date-utils.js';
 import { normalizeReference } from './reference-utils.js';
 
 const VALID_SOURCES = new Set(['draw', 'daily', 'note']);
+const HEART_TALK_APP = 'heart-talk';
+const HEART_TALK_CATEGORIES = new Set(['couple', 'friend', 'family', 'self']);
 
 const CARD_FIELDS = [
     'id',
@@ -112,10 +114,28 @@ function normalizeRecord(raw) {
 }
 
 /**
+ * 判断是否为「明确属于心语卡牌」的记录：无圣经出处/经文原文，且卡片带心语四类场景（couple/friend/family/self）。
+ * 手写 JSON 只要带 reference 或 text 就不会命中，避免误拒圣经导入。
+ * @param {*} raw
+ * @returns {boolean}
+ */
+function isHeartTalkRecord(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+    if (typeof raw.reference === 'string' && raw.reference.trim()) return false;
+    if (typeof raw.text === 'string' && raw.text.trim()) return false;
+    const card = raw.card;
+    if (!card || typeof card !== 'object' || Array.isArray(card)) return false;
+    if (typeof card.reference === 'string' && card.reference.trim()) return false;
+    if (typeof card.text === 'string' && card.text.trim()) return false;
+    // 只认心语四类场景（心语所有历史记录均带 card.category），不靠题面/卡号猜测，避免误拒手写圣经 JSON
+    return HEART_TALK_CATEGORIES.has(card.category) || HEART_TALK_CATEGORIES.has(card.categoryEn);
+}
+
+/**
  * 解析导入文件
  * @param {string} text - 文件内容
  * @returns {{ records: Array, invalid: number }}
- * @throws {Error} 文件不是 JSON、结构不受支持或没有一条有效记录
+ * @throws {Error} 文件不是 JSON、结构不受支持、属于心语卡牌备份或没有一条有效记录
  */
 export function parseHistoryJSON(text) {
     let data;
@@ -123,6 +143,10 @@ export function parseHistoryJSON(text) {
         data = JSON.parse(text);
     } catch {
         throw new Error('文件不是有效的 JSON 格式');
+    }
+
+    if (!Array.isArray(data) && data && typeof data === 'object' && data.app === HEART_TALK_APP) {
+        throw new Error('这是心语卡牌的备份文件，不能导入圣经灵修记录。');
     }
 
     const list = Array.isArray(data)
@@ -133,6 +157,9 @@ export function parseHistoryJSON(text) {
     }
     if (!list.length) {
         throw new Error('文件中没有记录');
+    }
+    if (list.some(isHeartTalkRecord)) {
+        throw new Error('导入内容包含心语卡牌记录，为避免私人回答混入灵修历史，已取消导入。');
     }
 
     const records = [];
