@@ -856,37 +856,36 @@
         }
 
         function readStoredAnswers() {
-          const raw = readLocal(STORAGE_KEY);
-          if (!raw) return {};
-          try { return sanitizeAnswers(JSON.parse(raw)); } catch (e) { return {}; }
+          let raw;
+          try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { return null; }
+          if (raw === null) return {};
+          try { return sanitizeAnswers(JSON.parse(raw)); } catch (e) { return null; }
         }
 
         const REF_FIELDS = ['r1', 'r2', 'r3', 'r4'];
         const REF_EMPTY = { r1: '', r2: '', r3: '', r4: '' };
-        function parseRefsRaw(raw) {
-          const out = { r1: '', r2: '', r3: '', r4: '' };
-          if (!raw) return out;
-          try {
-            const r = JSON.parse(raw);
-            if (r && typeof r === 'object' && !Array.isArray(r)) {
-              REF_FIELDS.forEach(k => { if (typeof r[k] === 'string') out[k] = r[k]; });
-            }
-          } catch (e) {}
-          return out;
-        }
         function readSavedRefs() {
-          return parseRefsRaw(readLocal(REFLECTION_KEY));
+          let raw;
+          try { raw = localStorage.getItem(REFLECTION_KEY); } catch (e) { return null; }
+          if (raw === null) return { ...REF_EMPTY };
+          let r;
+          try { r = JSON.parse(raw); } catch (e) { return null; }
+          if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+          const out = { ...REF_EMPTY };
+          REF_FIELDS.forEach(k => { if (typeof r[k] === 'string') out[k] = r[k]; });
+          return out;
         }
 
         // ===== 统一存储排他锁与未落盘局部草稿 =====
         // 所有作答/反思写入、恢复备份、重置共用同一把锁；锁内重读最新存储，
         // 仅合并「明确未落盘的局部改动」，绝不把整页旧快照写回。
         const STORAGE_LOCK_NAME = 'spiritual_gifts_storage';
-        let storageWritePaused = false;
         let lockQueue = Promise.resolve();
         let pendingAnswers = new Map(); // id -> { value }
         let pendingRefs = {};           // r1..r4 -> { value }
         let lastSavedRefs = { r1: reflection1.value, r2: reflection2.value, r3: reflection3.value, r4: reflection4.value };
+        // 最近一次由本页同步到 Vue ref 的值：watch 用它精确区分「程序同步」与「用户编辑」，不依赖 nextTick 标志位时序
+        let lastViewRefs = { r1: reflection1.value, r2: reflection2.value, r3: reflection3.value, r4: reflection4.value };
         const focusedRefKey = ref(null);
         let flushTimer = null;
         let maxWaitTimer = null;
@@ -913,16 +912,19 @@
           canResume.value = Object.keys(next).length > 0;
         }
 
+        function setViewRef(key, val) {
+          const list = { r1: reflection1, r2: reflection2, r3: reflection3, r4: reflection4 };
+          lastViewRefs[key] = val;
+          if (list[key].value !== val) list[key].value = val;
+        }
+
         function applyRefsToView(baseRefs, skipFocused) {
-          const list = [reflection1, reflection2, reflection3, reflection4];
-          storageWritePaused = true;
-          REF_FIELDS.forEach((k, i) => {
+          REF_FIELDS.forEach((k) => {
             if (pendingRefs[k]) return; // 保留明确未落盘的局部草稿
             if (skipFocused && focusedRefKey.value === k) return; // 聚焦中留待失焦同步
             const val = typeof baseRefs[k] === 'string' ? baseRefs[k] : '';
-            if (list[i].value !== val) list[i].value = val;
+            setViewRef(k, val);
           });
-          nextTick(function () { storageWritePaused = false; });
         }
 
         // 在锁内完成一批落盘（锁内重读存储，仅应用明确未落盘的局部草稿，绝不整页快照覆盖）
@@ -930,31 +932,39 @@
           let hadFailure = false;
           if (pendingAnswers.size) {
             const stored = readStoredAnswers();
-            const next = { ...stored };
-            const entries = Array.from(pendingAnswers.entries());
-            for (const [id, entry] of entries) next[id] = entry.value;
-            if (persist(STORAGE_KEY, next)) {
-              for (const [id, entry] of entries) {
-                if (pendingAnswers.get(id) === entry) pendingAnswers.delete(id);
-              }
-            } else {
+            if (stored === null) {
               hadFailure = true;
+            } else {
+              const next = { ...stored };
+              const entries = Array.from(pendingAnswers.entries());
+              for (const [id, entry] of entries) next[id] = entry.value;
+              if (persist(STORAGE_KEY, next)) {
+                for (const [id, entry] of entries) {
+                  if (pendingAnswers.get(id) === entry) pendingAnswers.delete(id);
+                }
+              } else {
+                hadFailure = true;
+              }
+              // 成功或失败都保证界面与导出可见：成功的已并入 next，失败的仍在 pendingAnswers 中叠加保留
+              applyAnswersToView(next);
             }
-            // 成功或失败都保证界面与导出可见：成功的已并入 next，失败的仍在 pendingAnswers 中叠加保留
-            applyAnswersToView(next);
           }
           const dirtyRefKeys = REF_FIELDS.filter(k => pendingRefs[k]);
           if (dirtyRefKeys.length) {
             const storedRefs = readSavedRefs();
-            const nextRefs = { ...storedRefs };
-            for (const k of dirtyRefKeys) nextRefs[k] = pendingRefs[k].value;
-            if (persist(REFLECTION_KEY, nextRefs)) {
-              for (const k of dirtyRefKeys) delete pendingRefs[k];
-              lastSavedRefs = nextRefs;
-              applyRefsToView(nextRefs, true);
-            } else {
+            if (storedRefs === null) {
               hadFailure = true;
-              lastSavedRefs = storedRefs;
+            } else {
+              const nextRefs = { ...storedRefs };
+              for (const k of dirtyRefKeys) nextRefs[k] = pendingRefs[k].value;
+              if (persist(REFLECTION_KEY, nextRefs)) {
+                for (const k of dirtyRefKeys) delete pendingRefs[k];
+                lastSavedRefs = nextRefs;
+                applyRefsToView(nextRefs, true);
+              } else {
+                hadFailure = true;
+                lastSavedRefs = storedRefs;
+              }
             }
           }
           // 同批一个键失败不能被另一个键成功清掉错误提示
@@ -1040,9 +1050,7 @@
           }
           // 未产生本地新输入（仅聚焦查看后失焦）：回读他页在聚焦期间写入的最新已存值
           if (refObj && refObj.value !== (lastSavedRefs[key] || '')) {
-            storageWritePaused = true;
-            refObj.value = lastSavedRefs[key] || '';
-            nextTick(function () { storageWritePaused = false; });
+            setViewRef(key, lastSavedRefs[key] || '');
           }
           flushPending();
         }
@@ -1286,40 +1294,34 @@
           isDark.value = !isDark.value;
         }
 
-        // 其它标签页或页面切换共享主题、答案或反思时跨页同步：以最新已保存快照替换，只叠加未落盘局部草稿
+        // 其它标签页或页面切换共享主题、答案或反思时跨页同步：一律重读 localStorage 最新值（不信可能乱序晚到的 event.newValue）
         function onWindowStorage(event) {
-          if (event.key === 'toolbox-theme' && (event.newValue === 'dark' || event.newValue === 'light')) {
-            isDark.value = event.newValue === 'dark';
-            return;
+          if (event.key === 'toolbox-theme') {
+            const t = readLocal('toolbox-theme');
+            if (t === 'dark' || t === 'light') isDark.value = t === 'dark';
           }
-          if (event.key === null) {
-            // 他页执行了 localStorage.clear()：已保存快照为空，仍保留本页明确未落盘的局部草稿
-            applyAnswersToView({});
-            lastSavedRefs = { ...REF_EMPTY };
-            applyRefsToView(lastSavedRefs, true);
-            return;
+          if (event.key === null || event.key === STORAGE_KEY) {
+            const base = readStoredAnswers();
+            if (base !== null) applyAnswersToView(base);
           }
-          if (event.key === STORAGE_KEY) {
-            let base = {};
-            if (event.newValue) {
-              try { base = sanitizeAnswers(JSON.parse(event.newValue)); } catch (e) { return; }
+          if (event.key === null || event.key === REFLECTION_KEY) {
+            const baseRefs = readSavedRefs();
+            if (baseRefs !== null) {
+              lastSavedRefs = baseRefs;
+              applyRefsToView(baseRefs, true);
             }
-            applyAnswersToView(base);
-            return;
-          }
-          if (event.key === REFLECTION_KEY) {
-            const baseRefs = parseRefsRaw(event.newValue);
-            lastSavedRefs = baseRefs;
-            applyRefsToView(baseRefs, true);
           }
         }
         onMounted(() => window.addEventListener('storage', onWindowStorage));
         onUnmounted(() => window.removeEventListener('storage', onWindowStorage));
 
-        watch([reflection1, reflection2, reflection3, reflection4], (newVals, oldVals) => {
-          if (storageWritePaused) return;
+        watch([reflection1, reflection2, reflection3, reflection4], (newVals) => {
           REF_FIELDS.forEach(function (k, i) {
-            if (newVals[i] !== oldVals[i]) pendingRefs[k] = { value: newVals[i] };
+            // 只收集用户真实改动（与程序最后写入视图值不同的字段），程序性同步绝不进入待写队列
+            if (newVals[i] !== lastViewRefs[k]) {
+              lastViewRefs[k] = newVals[i];
+              pendingRefs[k] = { value: newVals[i] };
+            }
           });
           scheduleFlush();
         });
@@ -1400,27 +1402,23 @@
           clearFlushTimers();
           pendingAnswers.clear();
           pendingRefs = {};
-          storageWritePaused = true;
           answers.value = {};
           canResume.value = false;
           focusedQuestion.value = null;
-          reflection1.value = reflection2.value = reflection3.value = reflection4.value = '';
+          applyRefsToView(REF_EMPTY, false);
           lastSavedRefs = { ...REF_EMPTY };
-          nextTick(function () { storageWritePaused = false; });
           return withStorageLock(() => {
             // 锁内再次清空可能刚排队产生的草稿，然后删除两键
             clearFlushTimers();
             pendingAnswers.clear();
             pendingRefs = {};
-            storageWritePaused = true;
             answers.value = {};
             canResume.value = false;
-            reflection1.value = reflection2.value = reflection3.value = reflection4.value = '';
+            applyRefsToView(REF_EMPTY, false);
             lastSavedRefs = { ...REF_EMPTY };
             let cleared = true;
             try { localStorage.removeItem(STORAGE_KEY); } catch { cleared = false; }
             try { localStorage.removeItem(REFLECTION_KEY); } catch { cleared = false; }
-            nextTick(function () { storageWritePaused = false; });
             if (cleared) {
               storageError.value = '';
             } else {
@@ -1671,12 +1669,10 @@
             pendingAnswers.clear();
             pendingRefs = {};
             flushAgain = false;
-            storageWritePaused = true;
             answers.value = nextAnswers;
             canResume.value = Object.keys(nextAnswers).length > 0;
             lastSavedRefs = { ...nextRefs };
             applyRefsToView(nextRefs, false);
-            nextTick(function () { storageWritePaused = false; });
             storageError.value = '';
             return true;
           });
