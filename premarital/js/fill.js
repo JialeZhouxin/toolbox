@@ -1,12 +1,10 @@
 import {
-  applyImport,
-  describeImport,
-  importConflict,
+  commitImport,
   loadRoot,
   loadState,
   parseImport,
-  saveRoot,
-  saveState,
+  planImportMessage,
+  saveAnswer,
   setPersonName,
 } from "./storage.js";
 import {
@@ -97,9 +95,9 @@ async function main() {
     state.people[person].displayName = r.name;
     $("title").textContent = fullTitle();
     document.title = `${fullTitle()} · 婚前辅导`;
-    $("btn-export-form").textContent = `导出本表（${r.name}）`;
+    $("btn-export-form").textContent = `导出本人（${r.name}）`;
   });
-  $("btn-export-form").textContent = `导出本表（${whoLabel()}）`;
+  $("btn-export-form").textContent = `导出本人（${whoLabel()}）`;
 
   $("btn-export-form").addEventListener("click", () => {
     exportOneForm(formId, loadState(formId), person);
@@ -111,24 +109,12 @@ async function main() {
     try {
       const text = await file.text();
       const parsed = parseImport(text);
-      const side = describeImport(parsed);
-      const warn = importConflict(loadRoot(), parsed, formId);
-      if (
-        !confirm(
-          `该文件包含${side}答案，将覆盖本地同一身份，确认导入到「${meta.title}」？` +
-            (warn ? `\n\n${warn}` : "")
-        )
-      )
-        return;
-      const { root } = applyImport(loadRoot(), parsed, formId);
-      const r = saveRoot(root);
-      if (!r.ok) showError(r.message);
-      else {
-        // 单人包带来的称呼同步到所有表单，避免每张表重填
-        if (parsed.person) {
-          const nm = parsed.data?.people?.[parsed.person]?.displayName;
-          if (nm) setPersonName(parsed.person, nm);
-        }
+      const msg = planImportMessage(loadRoot(), parsed, formId, meta.title);
+      if (!confirm(msg)) return;
+      const r = commitImport(parsed, formId);
+      if (!r.ok) {
+        showError(r.message);
+      } else {
         showError("");
         location.reload();
       }
@@ -137,8 +123,9 @@ async function main() {
     }
   });
 
-  const persist = () => {
-    const r = saveState(formId, state);
+  const persistItem = (it, value) => {
+    const r = saveAnswer(formId, person, it.id, value, it.type);
+    state = r.state || setAnswer(state, person, it.id, value, it.type);
     showError(r.ok ? "" : r.message);
   };
 
@@ -259,8 +246,7 @@ async function main() {
       btn.setAttribute("aria-pressed", String(cur === opt.value));
       if (cur === opt.value) btn.classList.add("selected");
       btn.addEventListener("click", () => {
-        state = setAnswer(state, person, it.id, opt.value, it.type);
-        persist();
+        persistItem(it, opt.value);
         for (const option of scale.children) {
           option.classList.toggle("selected", option === btn);
           option.setAttribute("aria-pressed", String(option === btn));
@@ -293,8 +279,7 @@ async function main() {
         ta.setAttribute("aria-labelledby", prompt.id);
         ta.value = getAnswer(state, person, it.id) || "";
         ta.addEventListener("input", () => {
-          state = setAnswer(state, person, it.id, ta.value, "open");
-          persist();
+          persistItem(it, ta.value);
           syncChapterProgressUI();
         });
         div.appendChild(ta);

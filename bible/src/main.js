@@ -12,6 +12,7 @@ import { getTodayVerse, nextTodayVerse } from './core/daily-verse-service.js';
 import { getVerseContext } from './core/verse-context-service.js';
 import { stripEditorialNotes } from './core/verse-text.js';
 import { normalizeReference } from './core/reference-utils.js';
+import { getLocalDateString } from './core/date-utils.js';
 import { renderTodayVerse } from './ui/daily-verse-render.js';
 import { renderVerseContext } from './ui/verse-context-render.js';
 import { renderVerseNote } from './ui/verse-note-render.js';
@@ -97,6 +98,14 @@ const elements = {
     cancelEditBtn: document.getElementById('cancelEditBtn'),
     shareQuestion: document.getElementById('shareQuestion'),
     shareAnswer: document.getElementById('shareAnswer'),
+    shareIncludeLabel: document.getElementById('shareIncludeLabel'),
+    shareIncludeAnswer: document.getElementById('shareIncludeAnswer'),
+    shareSharedNote: document.getElementById('shareSharedNote'),
+    sharedNoteText: document.getElementById('sharedNoteText'),
+    shareManualCopy: document.getElementById('shareManualCopy'),
+    shareManualCopyLabel: document.getElementById('shareManualCopyLabel'),
+    shareManualCopyText: document.getElementById('shareManualCopyText'),
+    sharedNoteBanner: document.getElementById('sharedNoteBanner'),
     copyShareBtn: document.getElementById('copyShareBtn'),
     closeShareBtn: document.getElementById('closeShareBtn'),
     clearHistoryBtn: document.getElementById('clearHistoryBtn'),
@@ -119,6 +128,7 @@ const elements = {
     shareCardQuestion: document.getElementById('shareCardQuestion'),
     shareCardAnswer: document.getElementById('shareCardAnswer'),
     shareCardAnswerSection: document.getElementById('shareCardAnswerSection'),
+    shareCardRef: document.getElementById('shareCardRef'),
     // 统计功能元素
     statsBtn: document.getElementById('statsBtn'),
     statsModal: document.getElementById('statsModal'),
@@ -142,6 +152,11 @@ let currentGeneratedImage = null;
 let shareRequestId = 0;
 // 本次打开分享弹窗时锁定的分享内容，保证预览、复制、图片、链接一致
 let shareSession = null;
+// 导出下拉控件句柄，用于随筛选条件刷新「按筛选导出」入口与数量
+let exportControlsApi = null;
+// 打开分享链接时分享者附带的感受：只读展示在页面上，绝不写入个人记录/统计/打卡
+let incomingShareNote = '';
+let incomingShareCard = null;
 
 // 主题名称以 cards.js 的 categories 为唯一真源（不再从 HTML 按钮文案反推）
 const categoryNames = Object.fromEntries(categories.map((c) => [c.id, c.name]));
@@ -193,10 +208,10 @@ function findHistoryEntryForCard(card, source) {
 
 /**
  * 构建分享弹窗、复制文本、分享图片、分享链接共用的同一份数据
+ * 默认仅分享经文（answer 为空）；本人的感受不放进 data，避免未勾选时被序列化进链接。
  */
 function buildSharePayload(card) {
     const source = getSourceForCard(card);
-    const saved = findHistoryEntryForCard(card, source);
     return {
         cardId: card.id,
         category: card.category,
@@ -206,17 +221,38 @@ function buildSharePayload(card) {
         text: card.text,
         source,
         view: source === 'daily' ? 'daily' : 'draw',
-        answer: saved ? saved.answer : '',
+        answer: '',
         timestamp: Date.now()
     };
 }
 
+/**
+ * 按当前勾选状态刷新分享会话数据，供预览/文本/图片/链接四处共用
+ */
+function updateShareSessionAnswer(includeAnswer) {
+    if (!shareSession) return null;
+    const include = Boolean(includeAnswer) && Boolean(shareSession.ownAnswer);
+    shareSession.includeAnswer = include;
+    shareSession.data = { ...shareSession.data, answer: include ? shareSession.ownAnswer : '' };
+    return shareSession;
+}
+
 function getShareSession() {
     if (!shareSession) {
-        const card = getActiveVerseCard();
-        if (card) shareSession = { card, data: buildSharePayload(card) };
+        shareSession = createShareSession(getActiveVerseCard());
     }
     return shareSession;
+}
+
+function createShareSession(card) {
+    if (!card) return null;
+    const saved = findHistoryEntryForCard(card, getSourceForCard(card));
+    return {
+        card,
+        ownAnswer: saved ? saved.answer : '',
+        includeAnswer: false,
+        data: buildSharePayload(card)
+    };
 }
 
 /**
@@ -236,6 +272,7 @@ function refreshCardView() {
         currentCard: state.currentCard,
         elements
     });
+    renderSharedNoteBanner();
 }
 
 function getFilteredHistory() {
@@ -248,8 +285,12 @@ function refreshHistoryView() {
     elements.historyFiltersContainer.hidden = empty;
     elements.clearHistoryBtn.hidden = empty;
     elements.statsBtn.hidden = empty;
-    elements.historyExportContainer.querySelector('.export-controls').hidden = !filteredHistory.length;
-    elements.historyExportContainer.querySelector('.import-only').hidden = !!filteredHistory.length;
+    elements.historyExportContainer.querySelector('.export-controls').hidden = !state.history.length;
+    elements.historyExportContainer.querySelector('.import-only').hidden = !!state.history.length;
+    exportControlsApi?.update({
+        filteredCount: filteredHistory.length,
+        hasFilter: Object.values(state.historyFilters).some((value) => value && value !== 'all')
+    });
     renderHistory({
         filtered: !empty,
         history: filteredHistory,
@@ -346,16 +387,33 @@ async function handleDeleteHistoryItem(item) {
     });
 }
 
+/**
+ * 默认导出全部灵修记录（完整备份），不受当前筛选影响，方便之后直接导入还原
+ */
 function handleExportJSON() {
-    const filteredHistory = getFilteredHistory();
-    if (!filteredHistory.length) {
+    if (!state.history.length) {
         showToast('没有可导出的记录', 'error');
         return;
     }
 
+    const jsonString = exportToJSON(state.history);
+    downloadJSON(jsonString, `圣经金句灵修记录备份-${getLocalDateString(new Date())}.json`);
+    showToast(`已导出全部 ${state.history.length} 条记录`, 'success');
+}
+
+/**
+ * 按当前筛选条件导出记录（带筛选条件时由下拉菜单提供）
+ */
+function handleExportFilteredJSON() {
+    const filteredHistory = getFilteredHistory();
+    if (!filteredHistory.length) {
+        showToast('当前筛选条件下没有可导出的记录', 'error');
+        return;
+    }
+
     const jsonString = exportToJSON(filteredHistory);
-    downloadJSON(jsonString);
-    showToast('已导出灵修记录', 'success');
+    downloadJSON(jsonString, `圣经金句筛选记录-${getLocalDateString(new Date())}.json`);
+    showToast(`已导出筛选后的 ${filteredHistory.length} 条记录`, 'success');
 }
 
 /**
@@ -667,7 +725,10 @@ function setView(view, options = {}) {
 
     if (changed) stopReading();
     if (nextView === 'daily') initTodayVerse();
-    else renderCardVoiceSection();
+    else {
+        renderCardVoiceSection();
+        renderSharedNoteBanner();
+    }
 
     if (updateUrl) syncFilters();
 }
@@ -733,29 +794,94 @@ function saveAnswer() {
     refreshDailyCardView();
 }
 
+function clearGeneratedShareImage() {
+    currentGeneratedImage = null;
+    shareRequestId++;
+    if (elements.generatedImagePreview) elements.generatedImagePreview.removeAttribute('src');
+    if (elements.imagePreviewContainer) elements.imagePreviewContainer.style.display = 'none';
+}
+
+function resetShareManualCopy() {
+    if (elements.shareManualCopy) elements.shareManualCopy.hidden = true;
+    if (elements.shareManualCopyText) elements.shareManualCopyText.value = '';
+}
+
+function renderSharePreviewAnswer() {
+    if (!shareSession) return;
+    const answer = shareSession.data.answer;
+    elements.shareAnswer.textContent = answer;
+    elements.shareAnswer.hidden = !answer;
+}
+
+function isSameCardAs(cardA, cardB) {
+    if (!cardA || !cardB) return false;
+    if (cardA.reference && cardB.reference) {
+        return normalizeReference(cardA.reference) === normalizeReference(cardB.reference);
+    }
+    return Boolean(cardA.id && cardA.id === cardB.id);
+}
+
+/**
+ * 分享链接带来的附言只作为只读提示展示在当前这节经文旁，不写任何个人存储。
+ */
+function renderSharedNoteBanner() {
+    const banner = elements.sharedNoteBanner;
+    if (!banner) return;
+    const active = getActiveVerseCard();
+    const show = Boolean(incomingShareNote) && isSameCardAs(active, incomingShareCard);
+    banner.hidden = !show;
+    if (show && elements.sharedNoteText) {
+        elements.sharedNoteText.textContent = incomingShareNote;
+    }
+}
+
 function openShareModal(card = getActiveVerseCard()) {
     if (!card) {
         showToast('请先抽取一节经文', 'error');
         return;
     }
 
-    shareSession = { card, data: buildSharePayload(card) };
+    shareSession = createShareSession(card);
     const { data } = shareSession;
     elements.shareQuestion.textContent = data.reference
         ? `${data.reference}　${stripEditorialNotes(data.text)}`
         : (data.question || '');
-    const answer = data.answer;
-    elements.shareAnswer.hidden = !answer;
-    elements.shareAnswer.textContent = answer;
-    elements.imagePreviewContainer.style.display = 'none';
+    renderSharePreviewAnswer();
+
+    const canAttach = Boolean(shareSession.ownAnswer);
+    if (elements.shareIncludeAnswer) {
+        elements.shareIncludeAnswer.checked = false;
+        elements.shareIncludeAnswer.disabled = !canAttach;
+    }
+    if (elements.shareIncludeLabel) elements.shareIncludeLabel.hidden = !canAttach;
+
+    // 分享者附言仅在弹窗里明示来源，绝不自动勾选附带到二次分享
+    const sharedNote = incomingShareNote && isSameCardAs(card, incomingShareCard) ? incomingShareNote : '';
+    if (elements.shareSharedNote) {
+        elements.shareSharedNote.hidden = !sharedNote;
+        elements.shareSharedNote.textContent = sharedNote
+            ? `来自分享者的附言（不会自动附上）：${sharedNote}`
+            : '';
+    }
+
+    clearGeneratedShareImage();
+    resetShareManualCopy();
     showDialog(elements.shareModal);
 }
 
+function handleShareIncludeChange() {
+    if (!shareSession) return;
+    updateShareSessionAnswer(elements.shareIncludeAnswer?.checked);
+    renderSharePreviewAnswer();
+    clearGeneratedShareImage();
+    resetShareManualCopy();
+}
+
 function closeShareModal() {
+    clearGeneratedShareImage();
+    resetShareManualCopy();
     hideDialog(elements.shareModal);
-    currentGeneratedImage = null;
     shareSession = null;
-    shareRequestId++;
 }
 
 // ==================== 经文上下文 ====================
@@ -834,6 +960,47 @@ function fallbackCopy(text) {
     return ok;
 }
 
+/**
+ * 通用复制：先尝试 navigator.clipboard，再退回 execCommand；
+ * 两者都失败时返回 false，绝不谎报成功。
+ */
+async function copyTextWithFallback(text) {
+    if (navigator.clipboard?.writeText) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch {
+            // 剪贴板权限被拒或不可用时继续尝试兼容方案
+        }
+    }
+    try {
+        return Boolean(fallbackCopy(text));
+    } catch {
+        return false;
+    }
+}
+
+function showManualCopy(text, label) {
+    resetShareManualCopy();
+    if (!elements.shareManualCopy || !elements.shareManualCopyText) return;
+    elements.shareManualCopyLabel.textContent = label;
+    elements.shareManualCopyText.value = text;
+    elements.shareManualCopy.hidden = false;
+    elements.shareManualCopyText.focus();
+    elements.shareManualCopyText.select();
+}
+
+async function copyTextOrManual(text, label) {
+    if (await copyTextWithFallback(text)) {
+        resetShareManualCopy();
+        showToast('已复制到剪贴板。', 'success');
+        return true;
+    }
+    showManualCopy(text, label);
+    showToast('自动复制失败，请手动复制下方内容', 'error', 4000);
+    return false;
+}
+
 async function copyShareLink() {
     const session = getShareSession();
     if (!session) return;
@@ -845,33 +1012,14 @@ async function copyShareLink() {
     const answerText = data.answer ? `\n\n我的感受：${data.answer}` : '';
     const text = `${verse}${answerText}\n\n来自圣经金句`;
 
-    try {
-        if (navigator.clipboard?.writeText) {
-            await navigator.clipboard.writeText(text);
-            showToast('已复制到剪贴板。', 'success');
-            return;
-        }
-
-        if (fallbackCopy(text)) {
-            showToast('已复制到剪贴板。', 'success');
-            return;
-        }
-
-        showToast('复制失败，请手动复制。', 'error');
-    } catch {
-        if (fallbackCopy(text)) {
-            showToast('已复制到剪贴板。', 'success');
-            return;
-        }
-        showToast('复制失败，请手动复制。', 'error');
-    }
+    await copyTextOrManual(text, '自动复制失败，请长按或全选下方文本手动复制');
 }
 
 // ==================== 分享功能增强 ====================
 
 /**
- * 生成分享图片
- * 使用 html2canvas 将隐藏模板转为图片
+ * 生成分享图片（使用 html2canvas 将隐藏模板转为图片）
+ * 经文与「我的感受」直接取自当前 shareSession.data，与预览、复制文本、链接完全一致
  */
 async function generateShareImage() {
     const session = getShareSession();
@@ -888,22 +1036,23 @@ async function generateShareImage() {
         showToast('正在生成分享图片...', 'info');
 
         // 更新分享卡片模板内容
-        const categoryEl = document.getElementById('shareCardCategory');
+        const categoryEl = elements.shareCardCategory || document.getElementById('shareCardCategory');
         const categoryText = categoryNames[getCardThemeId(card)] || '';
         if (categoryEl) {
             categoryEl.textContent = categoryText;
             categoryEl.style.display = categoryText ? '' : 'none';
         }
         elements.shareCardQuestion.textContent = stripEditorialNotes(data.text) || data.question || '';
-        const shareRefEl = document.getElementById('shareCardRef');
+        const shareRefEl = elements.shareCardRef || document.getElementById('shareCardRef');
         if (shareRefEl) shareRefEl.textContent = data.reference ? `—— ${data.reference}` : '';
 
-        // 使用同一份感受
+        // 使用与预览/文本/链接完全相同的感受内容
         const answer = data.answer;
         if (answer) {
             elements.shareCardAnswer.textContent = answer;
             elements.shareCardAnswerSection.style.display = 'block';
         } else {
+            elements.shareCardAnswer.textContent = '';
             elements.shareCardAnswerSection.style.display = 'none';
         }
 
@@ -911,8 +1060,7 @@ async function generateShareImage() {
         await document.fonts.ready;
 
         // 检测是否在 file:// 协议下运行
-        const isFileProtocol = window.location.protocol === 'file:';
-        if (isFileProtocol) {
+        if (window.location.protocol === 'file:') {
             showToast('请打开网页版生成图片。', 'error');
             return;
         }
@@ -929,9 +1077,8 @@ async function generateShareImage() {
             height: 800
         });
 
-
-        // 转换为图片数据
-        if (requestId !== shareRequestId) return;
+        // 勾选状态在生成期间若已改变（旧请求作废），不覆盖当前预览
+        if (requestId !== shareRequestId || shareSession !== session) return;
         currentGeneratedImage = canvas.toDataURL('image/png');
 
         // 显示预览
@@ -965,10 +1112,9 @@ function downloadShareImage() {
 }
 
 /**
- * 生成分享链接（Base64 编码）
- * 包含卡牌信息和用户回答
+ * 生成分享链接（Base64 编码），内容与预览/文本/图片共用 session.data
  */
-function generateShareLink() {
+async function generateShareLink() {
     const session = getShareSession();
     if (!session) {
         showToast('请先抽取一节经文', 'error');
@@ -976,27 +1122,11 @@ function generateShareLink() {
     }
 
     try {
-        // 分享数据自带经文与感受，不依赖对方本地有没有这条记录
-        // （手记不在精选金句池里，靠 cardId 查找会失败）
+        // 分享数据自带经文（及勾选后的感受），不依赖对方本地有没有这条记录
         const shareData = session.data;
-
-        // Base64 编码
         const encoded = btoa(encodeURIComponent(JSON.stringify(shareData)));
         const shareUrl = `${window.location.origin}${window.location.pathname}#share=${encoded}`;
-
-        // 复制到剪贴板
-        if (navigator.clipboard?.writeText) {
-            navigator.clipboard.writeText(shareUrl).then(() => {
-                showToast('分享链接已复制到剪贴板', 'success');
-            }).catch(() => {
-                fallbackCopy(shareUrl);
-                showToast('分享链接已复制到剪贴板', 'success');
-            });
-        } else if (fallbackCopy(shareUrl)) {
-            showToast('分享链接已复制到剪贴板', 'success');
-        } else {
-            showToast('复制失败，请手动复制', 'error');
-        }
+        await copyTextOrManual(shareUrl, '自动复制失败，请长按或全选下方链接手动复制');
     } catch (error) {
         console.error('生成分享链接失败:', error);
         showToast('生成分享链接失败', 'error');
@@ -1004,17 +1134,17 @@ function generateShareLink() {
 }
 
 /**
- * 处理分享链接
- * 解析 URL hash 中的分享数据并加载卡牌
+ * 处理分享链接：仅展示分享的经文与分享者附言，绝不写入个人记录、统计、已写或打卡。
+ * 兼容老链接（含 answer 的链接把 answer 作为只读附言展示；仅有 cardId 的老链接按 id 查卡）。
  */
 function handleShareLink() {
     const hash = window.location.hash;
     if (!hash.startsWith('#share=')) return;
 
     try {
-        const encoded = hash.slice(7); // 移除 '#share='
-        const decoded = decodeURIComponent(atob(encoded));
-        const shareData = JSON.parse(decoded);
+        const encoded = hash.slice(7);
+        const shareData = JSON.parse(decodeURIComponent(atob(encoded)));
+        if (!shareData || typeof shareData !== 'object') throw new Error('invalid share data');
 
         // 优先用链接自带的经文（手记不在官方卡池里，按 id 找不到）
         let card = null;
@@ -1026,8 +1156,9 @@ function handleShareLink() {
                 text: shareData.text,
                 question: shareData.question
             };
-        } else {
-            card = cards.find(c => c.id === shareData.cardId);
+        } else if (shareData.cardId != null) {
+            const found = cards.find(c => String(c.id) === String(shareData.cardId));
+            if (found) card = { ...found };
         }
         if (!card) {
             showToast('分享的经文不存在或已被删除', 'error');
@@ -1044,25 +1175,9 @@ function handleShareLink() {
         // 按分享来源显示到对应视图：今日经文分享进今日视图，主题/手记分享进主题视图
         const targetView = source === 'daily' || shareData.view === 'daily' ? 'daily' : 'draw';
 
-        // 如果有回答，添加到历史中
-        if (shareData.answer) {
-            const historyItem = {
-                id: createRecordId(),
-                timestamp: new Date(shareData.timestamp || Date.now()).toLocaleString('zh-CN'),
-                card: card,
-                answer: shareData.answer,
-                source: source
-            };
-
-            // 检查是否已存在相同经文的感受
-            const existingIndex = state.history.findIndex(
-                (h) => normalizeReference((h.card || {}).reference) === normalizeReference(card.reference)
-            );
-            if (existingIndex === -1) {
-                state.history.unshift(historyItem);
-                if (saveHistory(state.history)) refreshHistoryView();
-            }
-        }
+        // 分享者附言：只保存在内存里做只读展示，不写 state.history / localStorage / 打卡
+        incomingShareNote = typeof shareData.answer === 'string' ? shareData.answer.trim() : '';
+        incomingShareCard = card;
 
         if (targetView === 'daily') {
             // 今日视图展示该分享经文，本次会话内保持，点「换一句」后恢复随机
@@ -1072,6 +1187,7 @@ function handleShareLink() {
             setView('draw', { updateUrl: false });
             state.currentCard = card;
             refreshCardView();
+            renderCardVoiceSection();
         }
 
         // 清除 hash，保留 view 等查询参数并记录当前视图
@@ -1081,6 +1197,7 @@ function handleShareLink() {
         if (location.protocol !== 'file:') window.history.replaceState(null, '', url);
 
         refreshDailyCardView();
+        renderSharedNoteBanner();
         if (targetView === 'draw') elements.cardContainer.scrollIntoView({ block: 'nearest' });
     } catch (error) {
         console.error('解析分享链接失败:', error);
@@ -1188,7 +1305,7 @@ function showDialog(modal) {
     document.querySelector('main').inert = true;
     modal.classList.add('active');
     modal.querySelector('.modal-content').scrollTop = 0;
-    const target = modal.querySelector('textarea') || modal.querySelector('h3') || modal.querySelector('button');
+    const target = modal.querySelector('textarea:not([readonly])') || modal.querySelector('h3') || modal.querySelector('button');
     if (target?.matches('h3')) target.tabIndex = -1;
     target?.focus({ preventScroll: true });
 }
@@ -1321,6 +1438,9 @@ function setupEventListeners() {
     elements.shareModal.addEventListener('click', (event) => {
         if (event.target === elements.shareModal) closeShareModal();
     });
+    if (elements.shareIncludeAnswer) {
+        elements.shareIncludeAnswer.addEventListener('change', handleShareIncludeChange);
+    }
 
     if (elements.closeContextBtn) {
         elements.closeContextBtn.addEventListener('click', closeContextModal);
@@ -1431,6 +1551,7 @@ function initTodayVerse() {
         onShare: () => openShareModal(verse),
         onReadAloud: hasTTS ? handleReadAloud : null
     });
+    renderSharedNoteBanner();
 }
 
 /**
@@ -1714,16 +1835,7 @@ function init() {
         });
     }
 
-    // 初始化导出控件
-    if (elements.historyExportContainer) {
-        renderExportControls({
-            container: elements.historyExportContainer,
-            onExportJSON: handleExportJSON,
-            onImportJSON: handleImportJSON,
-            onExportImage: handleExportImage
-        });
-    }
-
+    // 初始化导出控件（先恢复 URL 上的筛选条件，保证「按筛选导出」数量一致）
     elements.historyFiltersContainer.querySelectorAll('select').forEach(select => {
         const key = select.dataset.filterType;
         const value = params.get(key);
@@ -1732,6 +1844,15 @@ function init() {
             state.historyFilters[key] = value;
         }
     });
+    if (elements.historyExportContainer) {
+        exportControlsApi = renderExportControls({
+            container: elements.historyExportContainer,
+            onExportJSON: handleExportJSON,
+            onExportFiltered: handleExportFilteredJSON,
+            onImportJSON: handleImportJSON,
+            onExportImage: handleExportImage
+        });
+    }
     refreshHistoryView();
 
     // 初始化语音服务（initTodayVerse 在 setView 中已先行渲染，这里补齐朗读按钮）

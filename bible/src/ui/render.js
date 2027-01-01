@@ -244,7 +244,7 @@ export function renderHistoryFilters({ container, categoryNames, onFilterChange 
     container.appendChild(wrapper);
 }
 
-export function renderExportControls({ container, onExportJSON, onImportJSON, onExportImage }) {
+export function renderExportControls({ container, onExportJSON, onExportFiltered, onImportJSON, onExportImage, filteredCount = 0, hasFilter = false }) {
     const wrapper = createElement('div', 'export-controls');
     const toggle = createElement('button', 'filter-btn', '导入与导出');
     const dropdown = createElement('div', 'export-dropdown');
@@ -253,11 +253,14 @@ export function renderExportControls({ container, onExportJSON, onImportJSON, on
         dropdown.hidden = !open;
     }
     setOpen(false);
+    const buttons = {};
     for (const [type, label, action] of [
         ['import', '导入记录', onImportJSON],
-        ['json', '导出记录', onExportJSON],
+        ['json', '导出完整备份', onExportJSON],
+        ['json-filtered', `按筛选导出（当前 ${filteredCount} 条）`, onExportFiltered],
         ['image', '导出纪念册图片', onExportImage]
     ]) {
+        if (!action) continue;
         const option = createElement('button', 'export-option', label);
         option.dataset.exportType = type;
         option.addEventListener('click', async () => {
@@ -271,6 +274,7 @@ export function renderExportControls({ container, onExportJSON, onImportJSON, on
             }
         });
         dropdown.appendChild(option);
+        buttons[type] = option;
     }
     toggle.addEventListener('click', () => setOpen(dropdown.hidden));
     wrapper.addEventListener('keydown', event => {
@@ -289,4 +293,14 @@ export function renderExportControls({ container, onExportJSON, onImportJSON, on
     const directImport = createElement('button', 'filter-btn import-only', '导入记录');
     directImport.addEventListener('click', onImportJSON);
     container.replaceChildren(directImport, wrapper);
+
+    return {
+        update({ filteredCount: nextCount = 0, hasFilter: nextHasFilter = false } = {}) {
+            const filteredBtn = buttons['json-filtered'];
+            if (filteredBtn) {
+                filteredBtn.hidden = !nextHasFilter;
+                filteredBtn.textContent = `按筛选导出（当前 ${nextCount} 条）`;
+            }
+        }
+    };
 }

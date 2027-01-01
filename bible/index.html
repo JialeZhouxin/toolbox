@@ -56,6 +56,11 @@
         </header>
 
         <!-- 单阅读区：今日经文与主题抽取互斥切换，查找经文沿用弹窗 -->
+        <div class="shared-note-banner" id="sharedNoteBanner" role="note" hidden>
+            <strong>来自分享者的附言（仅供预览，未存入你的记录）</strong>
+            <p id="sharedNoteText"></p>
+        </div>
+
         <section class="reading-section" aria-label="经文阅读">
             <div class="reading-nav">
                 <div class="mode-nav" id="viewModeNav" role="group" aria-label="阅读视图">
@@ -127,7 +132,14 @@
             <h3 id="shareModalTitle">分享这节经文</h3>
             <div class="share-preview" id="sharePreview">
                 <div class="question" id="shareQuestion"></div>
-                <div class="answer" id="shareAnswer"></div>
+                <div class="answer" id="shareAnswer" hidden></div>
+            </div>
+            <p class="shared-note-from" id="shareSharedNote" hidden></p>
+            <div class="share-options">
+                <label class="share-include-label" id="shareIncludeLabel">
+                    <input type="checkbox" id="shareIncludeAnswer">
+                    <span>附上我的感受</span>
+                </label>
             </div>
             <div class="share-actions">
                 <div class="share-actions-row">
@@ -142,6 +154,10 @@
             <div id="imagePreviewContainer" style="display: none; margin-top: 15px; text-align: center;">
                 <img id="generatedImagePreview" class="share-image-preview" alt="分享卡片预览">
                 <button class="btn" id="downloadImageBtn" style="margin-top: 10px;">下载图片</button>
+            </div>
+            <div class="share-manual-copy" id="shareManualCopy" hidden>
+                <label for="shareManualCopyText" id="shareManualCopyLabel">自动复制失败，请长按或全选下方内容手动复制</label>
+                <textarea id="shareManualCopyText" class="share-manual-copy-text" rows="5" readonly></textarea>
             </div>
         </div>
     </div>

@@ -1,11 +1,9 @@
 import {
-  applyImport,
-  describeImport,
-  importConflict,
+  commitImport,
   loadRoot,
   loadState,
   parseImport,
-  saveRoot,
+  planImportMessage,
   setPersonName,
 } from "./storage.js";
 import {
@@ -88,28 +86,15 @@ async function loadBank(file) {
   return loadBankByFile(file);
 }
 
-async function importInto(formId, file, title) {
+async function importInto(formId, file, title, titles) {
   const text = await file.text();
   const parsed = parseImport(text);
-  const label = title || formId;
-  const side = describeImport(parsed);
-  const warn = importConflict(loadRoot(), parsed, formId);
-  if (
-    !confirm(
-      `该文件包含${side}答案，将合并导入到「${label}」的同一身份，确认导入？` +
-        (warn ? `\n\n${warn}` : "")
-    )
-  )
-    return false;
-  const { root } = applyImport(loadRoot(), parsed, formId);
-  const r = saveRoot(root);
+  const msg = planImportMessage(loadRoot(), parsed, formId, title, titles);
+  if (!confirm(msg)) return false;
+  const r = commitImport(parsed, formId);
   if (!r.ok) {
     showError(r.message);
     return false;
-  }
-  if (parsed.person) {
-    const nm = parsed.data?.people?.[parsed.person]?.displayName;
-    if (nm) setPersonName(parsed.person, nm);
   }
   showError("");
   return true;
@@ -160,6 +145,7 @@ async function main() {
   }
 
   const banks = new Map();
+  const formTitles = Object.fromEntries(catalog.forms.map((f) => [f.id, f.title]));
 
   const buildCard = (form, bank) => {
     const state = loadState(form.id);
@@ -178,7 +164,7 @@ async function main() {
           <details class="form-more">
             <summary class="form-more-summary">更多</summary>
             <div class="form-more-menu">
-              <button class="more-action" type="button" data-export="${escapeAnswer(form.id)}">导出本表</button>
+              <button class="more-action" type="button" data-export="${escapeAnswer(form.id)}">导出双方本表</button>
               <button class="more-action" type="button" data-import="${escapeAnswer(importId)}">导入本表</button>
             </div>
           </details>
@@ -221,7 +207,7 @@ async function main() {
       ev.target.value = "";
       if (!file) return;
       try {
-        const ok = await importInto(form.id, file, form.title);
+        const ok = await importInto(form.id, file, form.title, formTitles);
         if (ok) {
           syncNameInputs();
           await renderList();
@@ -286,15 +272,9 @@ async function main() {
     try {
       const text = await file.text();
       const parsed = parseImport(text);
-      const warn = importConflict(loadRoot(), parsed);
-      const form = catalog.forms.find(item => item.id === (parsed.formId || "assessment"));
-      const label =
-        parsed.kind === "root"
-          ? "备份中的表单"
-          : `${form?.title || "导入的表单"}（${describeImport(parsed)}）`;
-      if (!confirm(`将按身份合并本地「${label}」答案，确认？` + (warn ? `\n\n${warn}` : ""))) return;
-      const { root, forms } = applyImport(loadRoot(), parsed);
-      const r = saveRoot(root);
+      const msg = planImportMessage(loadRoot(), parsed, null, "", formTitles);
+      if (!confirm(msg)) return;
+      const r = commitImport(parsed, null);
       if (!r.ok) {
         showError(r.message);
         return;
@@ -302,7 +282,7 @@ async function main() {
       showError("");
       syncNameInputs();
       renderList();
-      showNotice(`已导入 ${forms.length} 张表单。`);
+      showNotice(`已导入 ${r.forms.length} 张表单。`);
       $("btn-export")?.focus({ preventScroll: true });
     } catch (e) {
       showError(e.message || String(e));

@@ -1,13 +1,10 @@
 import { diffLikert, summarize } from "./compare.js";
 import {
-  applyImport,
-  describeImport,
-  importConflict,
+  commitImport,
   loadRoot,
   loadState,
   parseImport,
-  saveRoot,
-  setPersonName,
+  planImportMessage,
 } from "./storage.js";
 import { exportOneForm } from "./form-logic.js";
 import { viewParams, setViewParam, escapeAnswer, loadForm, offlineHref, rewireHomeLinks, isOfflinePack } from "./data-loader.js";
@@ -80,6 +77,7 @@ async function main() {
   $("link-fill-a").href = offlineHref("fill", { form: fid, person: "a" });
   $("link-fill-b").href = offlineHref("fill", { form: fid, person: "b" });
 
+  $("btn-export-form").textContent = "导出双方本表";
   $("btn-export-form").addEventListener("click", () => {
     exportOneForm(fid, loadState(fid), "both");
   });
@@ -90,22 +88,12 @@ async function main() {
     try {
       const text = await file.text();
       const parsed = parseImport(text);
-      const warn = importConflict(loadRoot(), parsed, fid);
-      if (
-        !confirm(
-          `该文件包含${describeImport(parsed)}答案，将覆盖本地同一身份，确认导入到「${meta.title}」？` +
-            (warn ? `\n\n${warn}` : "")
-        )
-      )
-        return;
-      const { root } = applyImport(loadRoot(), parsed, fid);
-      const r = saveRoot(root);
-      if (!r.ok) showError(r.message);
-      else {
-        if (parsed.person) {
-          const nm2 = parsed.data?.people?.[parsed.person]?.displayName;
-          if (nm2) setPersonName(parsed.person, nm2);
-        }
+      const msg = planImportMessage(loadRoot(), parsed, fid, meta.title);
+      if (!confirm(msg)) return;
+      const r = commitImport(parsed, fid);
+      if (!r.ok) {
+        showError(r.message);
+      } else {
         showError("");
         location.reload();
       }
