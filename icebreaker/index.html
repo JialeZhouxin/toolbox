@@ -67,6 +67,17 @@
         .game-meta-value { color: var(--text-primary); }
         .game-section-title { margin-bottom: var(--space-2); color: var(--text-primary); font: 700 1.05rem/1.5 var(--font-serif); }
         .game-rules { color: var(--text-primary); }
+        .game-note {
+            margin-bottom: var(--space-3);
+            padding: var(--space-3);
+            border-left: 3px solid var(--accent);
+            border-radius: var(--radius-md);
+            background: var(--accent-soft);
+            color: var(--text-primary);
+            font-size: .875rem;
+            line-height: 1.7;
+        }
+        .game-note-title { font-weight: 700; color: var(--accent-strong); margin-right: var(--space-1); }
         .game-rules p { margin-top: var(--space-2); }
         .game-rules .game-step { display: flex; align-items: baseline; gap: var(--space-2); }
         .game-step-num { flex: 0 0 1.75em; color: var(--accent-strong); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -322,6 +333,9 @@
             const rulesHtml = isLong
                 ? `<details class="game-details"><summary><span><span class="game-details-closed-label">展开完整游戏规则</span><span class="game-details-open-label">收起完整游戏规则</span></span><span class="game-details-arrow" aria-hidden="true"></span></summary><div class="game-rules">${rulesBody}</div></details>`
                 : `<h3 class="game-section-title">游戏规则</h3><div class="game-rules">${rulesBody}</div>`;
+            const noteHtml = game.note
+                ? `<div class="game-note" role="note"><span class="game-note-title">带领提示（原书第 ${esc(game.page)} 页）：</span>${esc(game.note)}</div>`
+                : "";
             $("cardContent").className = "card-content game";
             $("cardContent").innerHTML =
                 `<div class="game-head">` +
@@ -330,7 +344,7 @@
                     (meta.length ? `<div class="game-meta">${meta.map(([label, value]) =>
                         `<div class="game-meta-row"><span class="game-meta-label">${esc(label)}</span><span class="game-meta-value">${esc(value)}</span></div>`
                     ).join("")}</div>` : "") +
-                `</div>` + rulesHtml;
+                `</div>` + noteHtml + rulesHtml;
             $("cardHint").textContent = "梁廷益《破冰游戏（第一集）》第 " + game.page + " 页，扫描文字可能有误。";
             $("cardContainer").classList.add("game-mode");
         }

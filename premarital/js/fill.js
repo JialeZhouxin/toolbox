@@ -9,11 +9,14 @@ import {
   setPersonName,
 } from "./storage.js";
 import {
+  canSelectAnswer,
   cleanChapterTitle,
   exportOneForm,
+  findRuleViolations,
   getAnswer,
   isAnswered,
-  isOptionalChapter,
+  isChapterOptional,
+  isOptionalItem,
   itemNumberMap,
   setAnswer,
 } from "./form-logic.js";
@@ -139,14 +142,21 @@ async function main() {
 
   const chapterCounts = (ch) => {
     let done = 0;
+    let total = 0;
     for (const it of ch.items) {
+      if (isChapterOptional(ch) || isOptionalItem(it)) continue;
+      total++;
       if (isAnswered(it, getAnswer(state, person, it.id))) done++;
     }
-    return { done, total: ch.items.length };
+    if (isChapterOptional(ch) || total === 0) {
+      const allDone = ch.items.filter((it) => isAnswered(it, getAnswer(state, person, it.id))).length;
+      return { done: allDone, total: ch.items.length, optional: true };
+    }
+    return { done, total, optional: false };
   };
 
   const fmtChapterProgress = (ch, counts) =>
-    isOptionalChapter(ch) ? `本章可选 ${counts.done}/${counts.total}` : `本章 ${counts.done}/${counts.total}`;
+    counts.optional ? `本章可选 ${counts.done}/${counts.total}` : `本章 ${counts.done}/${counts.total}`;
 
   const syncChapterProgressUI = () => {
     const ch = bank.chapters[chapterIndex];
@@ -158,7 +168,7 @@ async function main() {
     const curItem = nav.querySelector(`[data-chapter-index="${chapterIndex}"]`);
     if (curItem) {
       const p = curItem.querySelector(".chapter-item-progress");
-      if (p) p.textContent = isOptionalChapter(ch) ? `可选 ${cur.done}/${cur.total}` : `${cur.done}/${cur.total}`;
+      if (p) p.textContent = cur.optional ? `可选 ${cur.done}/${cur.total}` : `${cur.done}/${cur.total}`;
     }
   };
 
@@ -182,8 +192,7 @@ async function main() {
     list.innerHTML = "";
     nav.hidden = bank.chapters.length < 2;
     bank.chapters.forEach((ch, idx) => {
-      const { done, total } = chapterCounts(ch);
-      const opt = isOptionalChapter(ch);
+      const { done, total, optional: opt } = chapterCounts(ch);
       const li = document.createElement("li");
       const b = document.createElement("button");
       b.type = "button";
@@ -199,7 +208,7 @@ async function main() {
       }
       const label = document.createElement("span");
       label.className = "chapter-item-title";
-      label.textContent = `${idx + 1}. ${cleanChapterTitle(ch.title)}${isOptionalChapter(ch) ? "（可选）" : ""}`;
+      label.textContent = `${idx + 1}. ${cleanChapterTitle(ch.title)}${opt ? "（可选）" : ""}`;
       const prog = document.createElement("span");
       prog.className = "chapter-item-progress";
       prog.textContent = opt ? `可选 ${done}/${total}` : `${done}/${total}`;
@@ -262,7 +271,16 @@ async function main() {
       btn.setAttribute("aria-pressed", String(cur === opt.value));
       if (cur === opt.value) btn.classList.add("selected");
       btn.addEventListener("click", () => {
+        // 单元六等规则约束新答；既有违规只提醒、绝不清旧答
+        const check = canSelectAnswer(bank, state.people[person].answers, it, opt.value);
+        if (!check.ok) {
+          showError(check.reason);
+          syncRoleRuleBanner();
+          return;
+        }
+        showError("");
         persistItem(it, opt.value);
+        syncRoleRuleBanner();
         for (const option of scale.children) {
           option.classList.toggle("selected", option === btn);
           option.setAttribute("aria-pressed", String(option === btn));
@@ -274,10 +292,61 @@ async function main() {
     div.appendChild(scale);
   };
 
+  // 规则提示与既有违规提醒（只提示不删改旧答案）
+  const syncRoleRuleBanner = () => {
+    const banner = document.getElementById("rule-notice");
+    if (!banner) return;
+    const violations = findRuleViolations(bank, state.people[person].answers || {});
+    banner.hidden = !violations.length;
+    banner.textContent = violations.length
+      ? `作答规则提醒（旧答案已保留，不会被自动清除）：${violations.join("；")}`
+      : "";
+  };
+
+  const renderRuleHint = (ch) => {
+    let el = document.getElementById("bank-rule-hint");
+    if (!el) {
+      el = document.createElement("p");
+      el.id = "bank-rule-hint";
+      el.className = "muted rule-hint";
+    }
+    const showHere = bank.rules && ch.items.some((it) => it.type === "likert" || it.type === "choice");
+    el.hidden = !showHere;
+    if (showHere) el.textContent = bank.rules.hint || "作答规则：最多 3 题选不肯定，指定题不可选不肯定。";
+    const chMenu = $("chapters-nav");
+    if (el.parentElement !== chMenu.parentElement || el.nextElementSibling !== $("items")) {
+      chMenu.insertAdjacentElement("afterend", el);
+    }
+    if (!el.dataset.violationWired) {
+      el.dataset.violationWired = "1";
+      const v = document.createElement("p");
+      v.id = "rule-notice";
+      v.className = "error rule-notice";
+      v.setAttribute("role", "status");
+      v.hidden = true;
+      el.insertAdjacentElement("afterend", v);
+    }
+    syncRoleRuleBanner();
+
+    // 表单节选/缺资料说明（如单元三知己知彼 2–16 题原题缺失）
+    let noteEl = document.getElementById("bank-note");
+    if (!noteEl) {
+      noteEl = document.createElement("p");
+      noteEl.id = "bank-note";
+      noteEl.className = "muted rule-hint";
+    }
+    noteEl.hidden = !bank.note;
+    noteEl.textContent = bank.note || "";
+    if (noteEl.nextElementSibling?.id !== "items") {
+      $("items").insertAdjacentElement("beforebegin", noteEl);
+    }
+  };
+
   const renderItems = () => {
     const ch = bank.chapters[chapterIndex];
-    $("chapter-title").textContent = `${chapterIndex + 1}. ${cleanChapterTitle(ch.title)}`;
+    $("chapter-title").textContent = `${chapterIndex + 1}. ${cleanChapterTitle(ch.title)}${chapterCounts(ch).optional ? "（本章可选，不计入必答进度）" : ""}`;
     syncChapterProgressUI();
+    renderRuleHint(ch);
     const box = $("items");
     box.innerHTML = "";
     for (const it of ch.items) {
@@ -290,6 +359,12 @@ async function main() {
       qn.className = "q-num";
       qn.textContent = `第 ${qNumbers.get(it.id)} 题`;
       prompt.append(qn, document.createTextNode(it.prompt));
+      if (isOptionalItem(it) && !isChapterOptional(ch)) {
+        const tagOpt = document.createElement("span");
+        tagOpt.className = "muted item-optional-tag";
+        tagOpt.textContent = "（选填，可跳过，不计入必答进度）";
+        prompt.appendChild(tagOpt);
+      }
       div.appendChild(prompt);
       if (it.type === "likert" || it.type === "choice") {
         renderChoiceOrLikert(it, div, ch);
@@ -337,7 +412,6 @@ async function main() {
   // Sync only unfocused items from other-tab writes; never redraw focused inputs.
   activeFillSync = () => {
     state = loadState(formId);
-    const itemsBox = $("items");
     const focused = document.activeElement;
     for (const it of bank.chapters[chapterIndex].items) {
       const v = getAnswer(state, person, it.id);
@@ -359,6 +433,7 @@ async function main() {
       }
     }
     syncChapterProgressUI();
+    syncRoleRuleBanner();
   };
   // 单页离线包靠 hash 路由重建 DOM、重入 bootFill，监听只在多页在线版挂一次，避免闭包累积
   if (!isOfflinePack() && !docStorageWired) {

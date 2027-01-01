@@ -32,11 +32,21 @@ def slugify_chapter(title: str, err_i: list[int], trait_i: list[int]) -> tuple[s
     return f"trait{trait_i[0]}", "traits"
 
 
-def norm_prompt(s: str) -> str:
-    s = s.strip()
-    s = re.sub(r"\s*______.*$", "", s)
-    s = re.sub(r"\s+", " ", s)
-    return s.strip(" 。.．")
+# OCR 源 markdown 中行内已混入的作答示例/断字尾（保留原文档不动，在生成时按证据校订）
+PROMPT_FIXES = {
+    "trait3_o1": "描述一下你心目中理想对象的外在条件。",
+    "trait3_o4": "对于一个可能交往的对象，你觉得什么样的外表特质最重要？",
+    "trait4_o1": "描述一下你对事业的企图心。",
+}
+
+# OCR 源中因行首题号丢失而未能匹配 `^\d+[.、．]` 的独立开放题（均紧跟独占一行的 `>` 作答标记）。
+# 为保持已有 `_o1.._oN` ID 与顺序完全不变（兼容旧答案），补录题追加在各章末尾并使用新 ID。
+EXTRA_OCR_OPENS = [
+    ("err7", "err7_o2_extra", "对方有没有令你感到不舒服的个性特质或行为习惯？"),
+    # err7 原第2题 OCR 仅存残句「论这些问题？」，题目主句缺失、无法按证据还原，不伪造题目。
+    ("trait6", "trait6_o1_extra", "你觉得灵性(信仰)的层面在婚姻中的重要性如何？"),
+    ("trait8", "trait8_o1_extra", "你觉得自己是个有创意的人吗？"),
+]
 
 
 def parse_assess(text: str) -> list[dict]:
@@ -105,7 +115,25 @@ def parse_assess(text: str) -> list[dict]:
         i = j
         continue
 
+    by_id = {c["id"]: c for c in chapters}
+    for cid, new_id, prompt in EXTRA_OCR_OPENS:
+        ch = by_id.get(cid)
+        if ch and all(it["id"] != new_id for it in ch["items"]):
+            ch["items"].append({"id": new_id, "type": "open", "prompt": prompt})
+
+    # 按证据校订混入作答示例/断字的提示尾，ID 不变
+    for ch in chapters:
+        for it in ch["items"]:
+            if it["id"] in PROMPT_FIXES:
+                it["prompt"] = PROMPT_FIXES[it["id"]]
     return chapters
+
+
+def norm_prompt(s: str) -> str:
+    s = s.strip()
+    s = re.sub(r"\s*______.*$", "", s)
+    s = re.sub(r"\s+", " ", s)
+    return s.strip(" 。.．")
 
 
 def parse_compare_likerts(text: str) -> list[tuple[str, str]]:

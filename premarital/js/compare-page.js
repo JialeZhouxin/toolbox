@@ -6,7 +6,7 @@ import {
   parseImport,
   planImportMessage,
 } from "./storage.js";
-import { exportOneForm, isOptionalChapter, isAnswered, cleanChapterTitle, itemNumberMap } from "./form-logic.js";
+import { exportOneForm, isChapterOptional, isOptionalItem, isAnswered, cleanChapterTitle, itemNumberMap } from "./form-logic.js";
 import { viewParams, setViewParam, escapeAnswer, loadForm, offlineHref, rewireHomeLinks, isOfflinePack } from "./data-loader.js";
 
 function pageRoot() {
@@ -84,6 +84,13 @@ async function main() {
   $("link-fill-b").href = offlineHref("fill", { form: fid, person: "b" });
 
   $("btn-export-form").textContent = "导出双方答案";
+  if (bank.note) {
+    const noteP = document.createElement("p");
+    noteP.className = "muted bank-note-compare";
+    noteP.textContent = bank.note;
+    const listEl = $("list");
+    listEl.parentNode.insertBefore(noteP, $("summary"));
+  }
   $("btn-export-form").addEventListener("click", () => {
     exportOneForm(fid, loadState(fid), "both");
   });
@@ -118,11 +125,12 @@ async function main() {
   for (const ch of bank.chapters) {
     const chLabel = cleanChapterTitle(ch.title);
     for (const it of ch.items) {
-      const metaItem = { ...it, chapter: chLabel, qNum: qNumbers.get(it.id) };
+      const optItem = isChapterOptional(ch) || isOptionalItem(it);
+      const metaItem = { ...it, chapter: chLabel, qNum: qNumbers.get(it.id), optional: optItem };
       if (it.type === "likert" || it.type === "choice") {
         scoreItems.push(metaItem);
       } else {
-        openItems.push({ ...metaItem, optional: isOptionalChapter(ch) });
+        openItems.push(metaItem);
       }
     }
   }

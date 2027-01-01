@@ -631,6 +631,24 @@ body {
   font-weight: 600;
 }
 
+.rule-hint {
+  margin: -6px 0 12px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+}
+
+.rule-notice {
+  margin-bottom: 12px;
+}
+
+.item-optional-tag {
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
 .scale {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

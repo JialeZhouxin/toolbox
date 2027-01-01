@@ -163,52 +163,52 @@
         {
           "id": "disc_o1",
           "type": "open",
-          "prompt": "丈夫是“头”指什么？"
+          "prompt": "丈夫篇 a) 丈夫是“头”指的是什么意义？（参考经文：弗 5:25–29,33；林前 11:3；林前 7:3–5,8；彼前 3:7 等）"
         },
         {
           "id": "disc_o2",
           "type": "open",
-          "prompt": "好丈夫（头）需要做哪些事？"
+          "prompt": "丈夫篇 b) 你认为有哪些事情是好丈夫（头）需要做的？请列出"
         },
         {
           "id": "disc_o3",
           "type": "open",
-          "prompt": "你能扮演好“头”的角色吗？"
+          "prompt": "丈夫篇 c) 你能扮演好“头”的角色吗？"
         },
         {
           "id": "disc_o4",
           "type": "open",
-          "prompt": "你要如何爱妻子？（具体行动）"
+          "prompt": "丈夫篇 d) 你要如何爱妻子？请写具体行动"
         },
         {
           "id": "disc_o5",
           "type": "open",
-          "prompt": "何谓了解妻子？你如何实行？"
+          "prompt": "丈夫篇 e) 何谓“了解”妻子？你愿意如何实行？"
         },
         {
           "id": "disc_o6",
           "type": "open",
-          "prompt": "妻子角色是什么？（创 2:18）"
+          "prompt": "妻子篇 1. 妻子扮演的角色是什么？（参考经文：创 2:18；弗 5:22–24,33；林前 7:3–5；彼前 3:1–6；箴 31 等）"
         },
         {
           "id": "disc_o7",
           "type": "open",
-          "prompt": "何谓顺服？意义？"
+          "prompt": "妻子篇 2. 何谓“顺服”？顺服的意义？"
         },
         {
           "id": "disc_o8",
           "type": "open",
-          "prompt": "为什么要顺服？（经文）"
+          "prompt": "妻子篇 3. 为什么要顺服？（相关经文）"
         },
         {
           "id": "disc_o9",
           "type": "open",
-          "prompt": "妻子顺服可能面对的困难？"
+          "prompt": "妻子篇 4. 你认为在实际婚姻中，妻子顺服丈夫可能面对哪些困难？请列出"
         },
         {
           "id": "disc_o10",
           "type": "open",
-          "prompt": "何谓尊重丈夫？你如何实行？"
+          "prompt": "妻子篇 5. 何谓“尊重”丈夫？你愿意如何实行？"
         }
       ]
     }
@@ -223,5 +223,18 @@
       "颇不同意",
       "极不同意"
     ]
+  },
+  "rules": {
+    "maxUndecided": 3,
+    "undecidedValue": 3,
+    "forbidUndecidedItemIds": [
+      "roles_l1",
+      "roles_l11"
+    ],
+    "originalQuestionNumbers": {
+      "roles_l1": 1,
+      "roles_l11": 11
+    },
+    "hint": "作答规则（原卷说明）：1. 最多只能有 3 题选「3 不肯定」；2. 原卷第 1 题与第 11 题不可选「不肯定」。"
   }
 }

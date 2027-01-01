@@ -33,6 +33,77 @@ export function isOptionalChapter(ch) {
   return ch?.optional === true || ch?.part === "optional";
 }
 
+/** True when item `it` is optional within a required chapter. */
+export function isOptionalItem(it) {
+  return it?.optional === true;
+}
+
+/** A chapter is optional for progress iff marked optional or all its items are optional. */
+export function isChapterOptional(ch) {
+  return isOptionalChapter(ch) || (ch?.items?.length > 0 && ch.items.every(isOptionalItem));
+}
+
+/**
+ * Rules for likert/choice item selection (pure check, no DOM / storage):
+ * bank.rules = { maxUndecided, undecidedValue, forbidUndecidedItemIds }
+ * `answers` = current person's answers for this form. Returns { ok, reason }.
+ */
+export function canSelectAnswer(bank, answers, it, value) {
+  const r = bank?.rules;
+  if (!r || (it?.type !== "likert" && it?.type !== "choice")) return { ok: true };
+  const undVal = r.undecidedValue ?? 3;
+  if (Number(value) !== undVal) return { ok: true };
+  if (Array.isArray(r.forbidUndecidedItemIds) && r.forbidUndecidedItemIds.includes(it.id)) {
+    return {
+      ok: false,
+      reason: `本题（原卷第 ${r.originalQuestionNumbers?.[it.id] || "?"} 题）按原卷规则不可选「不肯定」，请选择同意或不同意程度。`,
+    };
+  }
+  // 只统计量表/选择题的数值答案（排除开放题字符串 "3" 及当前题自身）
+  let count = 0;
+  for (const ch of bank.chapters || []) {
+    for (const item of ch.items || []) {
+      if (item.id === it.id || (item.type !== "likert" && item.type !== "choice")) continue;
+      const v = answers?.[item.id];
+      if (typeof v === "number" && v === undVal) count++;
+    }
+  }
+  if (count >= (r.maxUndecided ?? 3)) {
+    return {
+      ok: false,
+      reason: `「不肯定」最多只能选 ${r.maxUndecided ?? 3} 题，目前已选 ${count} 题，请先调整其他题后再选。`,
+    };
+  }
+  return { ok: true };
+}
+
+/** List existing rule violations in already-saved answers (never clears them). */
+export function findRuleViolations(bank, answers) {
+  const out = [];
+  const r = bank?.rules;
+  if (!r) return out;
+  const undVal = r.undecidedValue ?? 3;
+  let undecided = 0;
+  const forbiddenHits = [];
+  for (const ch of bank.chapters || []) {
+    for (const it of ch.items || []) {
+      if (it.type !== "likert" && it.type !== "choice") continue;
+      if (answers?.[it.id] !== undVal) continue;
+      undecided++;
+      if (Array.isArray(r.forbidUndecidedItemIds) && r.forbidUndecidedItemIds.includes(it.id)) {
+        forbiddenHits.push(`第 ${r.originalQuestionNumbers?.[it.id] || "?"} 题`);
+      }
+    }
+  }
+  if (undecided > (r.maxUndecided ?? 3)) {
+    out.push(`当前已选「不肯定」${undecided} 题，超过原卷上限 ${r.maxUndecided ?? 3} 题。`);
+  }
+  if (forbiddenHits.length) {
+    out.push(`禁选「不肯定」的题目中已选「不肯定」：${forbiddenHits.join("、")}。`);
+  }
+  return out;
+}
+
 /** Strip built-in numbering (一、 / 错误一:) so UI can prepend a single Arabic index. */
 export function cleanChapterTitle(title) {
   return String(title || "")
@@ -85,11 +156,12 @@ export function setAnswer(state, person, itemId, value, type, options = null) {
   return state;
 }
 
-/** Per-person required progress across a form bank (optional chapters excluded). */
+/** Per-person required progress across a form bank (optional chapters/items excluded). */
 export function progress(state, bank) {
   let total = 0;
   for (const ch of bank.chapters) {
-    if (!isOptionalChapter(ch)) total += ch.items.length;
+    if (isChapterOptional(ch)) continue;
+    for (const it of ch.items) if (!isOptionalItem(it)) total++;
   }
   const one = (person) => {
     const ans = state.people[person].answers || {};
@@ -98,8 +170,9 @@ export function progress(state, bank) {
     let openTotal = 0, openDone = 0;
     let choiceTotal = 0, choiceDone = 0;
     for (const ch of bank.chapters) {
-      if (isOptionalChapter(ch)) continue;
+      if (isChapterOptional(ch)) continue;
       for (const it of ch.items) {
+        if (isOptionalItem(it)) continue;
         const v = ans[it.id];
         if (it.type === "likert") {
           likertTotal++;
