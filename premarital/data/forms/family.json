@@ -103,6 +103,7 @@
       "id": "pray",
       "title": "四、祷告记录（可选）",
       "part": "main",
+      "optional": true,
       "items": [
         {
           "id": "pray_o1",

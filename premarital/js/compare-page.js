@@ -1,4 +1,4 @@
-import { diffLikert, summarize } from "./compare.js";
+import { compareKind, matchesFilter, summarizeMixed } from "./compare.js";
 import {
   commitImport,
   loadRoot,
@@ -6,7 +6,7 @@ import {
   parseImport,
   planImportMessage,
 } from "./storage.js";
-import { exportOneForm } from "./form-logic.js";
+import { exportOneForm, isOptionalChapter, isAnswered } from "./form-logic.js";
 import { viewParams, setViewParam, escapeAnswer, loadForm, offlineHref, rewireHomeLinks, isOfflinePack } from "./data-loader.js";
 
 function pageRoot() {
@@ -33,8 +33,11 @@ function showError(msg) {
   el.textContent = msg;
 }
 
-function tagLabel(kind) {
-  return { match: "一致", near: "差1", far: "差≥2", missing: "未齐" }[kind] || kind;
+function tagLabel(kind, it) {
+  if (it?.type === "choice") {
+    return { match: "答案一致", disagree: "意见不同", missing: "仅一方已答" }[kind] || kind;
+  }
+  return { match: "一致", near: "差1", far: "差≥2", missing: "仅一方已答" }[kind] || kind;
 }
 
 function formId() {
@@ -46,7 +49,7 @@ async function loadCatalogForm(id) {
 }
 
 function labelValue(it, v) {
-  if (v == null) return "—";
+  if (!isAnswered(it, v)) return "—";
   if (it.type === "choice" && it.options) {
     const o = it.options.find((x) => x.value === v);
     return o ? `${v} ${o.label}` : String(v);
@@ -69,6 +72,7 @@ async function main() {
   }
 
   $("page-title").textContent = `${meta.title}对照`;
+  document.title = `${meta.title}对照 · 婚前辅导`;
   {
     const nm = loadState(fid).people;
     $("link-fill-a").textContent = `填 ${nm.a.displayName || "丈夫"}`;
@@ -113,58 +117,82 @@ async function main() {
       if (it.type === "likert" || it.type === "choice") {
         scoreItems.push({ ...it, chapter: ch.title });
       } else {
-        openItems.push({ ...it, chapter: ch.title });
+        openItems.push({ ...it, chapter: ch.title, optional: isOptionalChapter(ch) });
       }
     }
   }
 
-  // 未答题只算双人都没答；单侧未答仍进列表（标未齐），牧师才看得到缺口
+  const hasLikert = scoreItems.some((it) => it.type === "likert");
+  const hasChoice = scoreItems.some((it) => it.type === "choice");
+
+  // 双方都未答的题不进对照统计；仅一方已答仍进列表（标「仅一方已答」）
   const isMissing = (it) => {
     const a = state.people.a.answers[it.id];
     const b = state.people.b.answers[it.id];
-    const sideMissing =
-      (it.type === "likert" || it.type === "choice")
-        ? (v) => v == null
-        : (v) => !(typeof v === "string" && v.trim());
-    return sideMissing(a) && sideMissing(b);
+    return !isAnswered(it, a) && !isAnswered(it, b);
   };
 
-  const pairs = scoreItems
-    .filter((it) => !isMissing(it))
-    .map((it) => ({
-      a: state.people.a.answers[it.id],
-      b: state.people.b.answers[it.id],
-    }));
-  const stats = summarize(pairs);
+  // 双方都未答（或任一侧答案无效视同未答而另一侧也无有效答案）不计入对照；
+  // 非法的那侧映射为 undefined，保证「仅一方已答」不丢题
+  const normalizedValue = (it, v) => (isAnswered(it, v) ? v : undefined);
+  const answeredPairs = () =>
+    scoreItems
+      .map((it) => ({
+        it,
+        a: normalizedValue(it, state.people.a.answers[it.id]),
+        b: normalizedValue(it, state.people.b.answers[it.id]),
+      }))
+      .filter((p) => !(p.a === undefined && p.b === undefined));
+
+  const likertStats = summarizeMixed(answeredPairs().filter((p) => p.it.type === "likert"));
+  const choiceStats = summarizeMixed(answeredPairs().filter((p) => p.it.type === "choice"));
+  const missingTotal = likertStats.missing + choiceStats.missing;
 
   const renderSummary = () => {
-    $("summary").innerHTML = `
-      <span class="pill match">一致 ${stats.match}</span>
-      <span class="pill near">差1 ${stats.near}</span>
-      <span class="pill far">差≥2 ${stats.far}</span>
-      <span class="pill missing">单方已答 ${stats.missing}</span>
-    `;
-    $("summary").hidden = !pairs.length;
-    $("filters").hidden = !pairs.length;
+    const chips = [];
+    if (hasLikert) {
+      chips.push(`<span class="pill match">一致 ${likertStats.match}</span>`);
+      chips.push(`<span class="pill near">差1 ${likertStats.near}</span>`);
+      chips.push(`<span class="pill far">差≥2 ${likertStats.far}</span>`);
+    }
+    if (hasChoice) {
+      chips.push(`<span class="pill match">答案一致 ${choiceStats.match}</span>`);
+      chips.push(`<span class="pill disagree">意见不同 ${choiceStats.disagree}</span>`);
+    }
+    chips.push(`<span class="pill missing">仅一方已答 ${missingTotal}</span>`);
+    $("summary").innerHTML = chips.join("");
+    $("summary").hidden = !(hasLikert || hasChoice) || !answeredPairs().length;
+    $("filters").hidden = !(hasLikert || hasChoice) || !answeredPairs().length;
   };
+
+  // Hide filter options that apply only to likert or only to choice when absent
+  {
+    const farOpt = pageRoot().querySelector('[data-filter-opt="far_only"]');
+    const disOpt = pageRoot().querySelector('[data-filter-opt="disagree_only"]');
+    if (farOpt) farOpt.hidden = !hasLikert;
+    if (disOpt) disOpt.hidden = !hasChoice;
+  }
 
   const currentFilter = () =>
     pageRoot().querySelector('input[name="filter"]:checked')?.value || "diff_only";
 
   const renderList = () => {
-    if (!pairs.length) return;
+    if (!scoreItems.length) {
+      $("list").innerHTML = "";
+      return;
+    }
     const filter = currentFilter();
     const list = $("list");
     list.innerHTML = "";
     let shown = 0;
     for (const it of scoreItems) {
       if (isMissing(it)) continue;
-      const a = state.people.a.answers[it.id];
-      const b = state.people.b.answers[it.id];
-      const kind = diffLikert(a, b);
-      if (filter === "diff_only" && (kind === "match" || kind === "missing")) continue;
-      if (filter === "far_only" && kind !== "far") continue;
-      if (filter === "missing_only" && kind !== "missing") continue;
+      const rawA = state.people.a.answers[it.id];
+      const rawB = state.people.b.answers[it.id];
+      const a = normalizedValue(it, rawA);
+      const b = normalizedValue(it, rawB);
+      const kind = compareKind(it, a, b);
+      if (!matchesFilter(kind, filter)) continue;
       shown++;
       const row = document.createElement("div");
       row.className = "compare-row";
@@ -172,7 +200,7 @@ async function main() {
         <div class="prompt">${escapeAnswer(it.prompt)}<div class="muted">${escapeAnswer(it.chapter)}</div></div>
         <div class="value-a">${nameA}：<strong>${escapeAnswer(labelValue(it, a))}</strong></div>
         <div class="value-b">${nameB}：<strong>${escapeAnswer(labelValue(it, b))}</strong></div>
-        <div class="tag-cell"><span class="tag ${kind}">${tagLabel(kind)}</span></div>
+        <div class="tag-cell"><span class="tag ${kind}">${tagLabel(kind, it)}</span></div>
       `;
       list.appendChild(row);
     }
@@ -191,8 +219,8 @@ async function main() {
     for (const it of openItems) {
       const a = state.people.a.answers[it.id];
       const b = state.people.b.answers[it.id];
-      const hasA = typeof a === "string" && a.trim();
-      const hasB = typeof b === "string" && b.trim();
+      const hasA = isAnswered(it, a);
+      const hasB = isAnswered(it, b);
       if (!hasA && !hasB) continue;
       shown++;
       const card = document.createElement("div");
@@ -211,13 +239,15 @@ async function main() {
     $("print-include-open").closest("label").hidden = !shown;
   };
 
-  const missingCount = () => openItems.filter((it) => isMissing(it)).length;
+  const requiredOpenItems = openItems.filter((it) => !it.optional);
+  const missingCount = () => requiredOpenItems.filter((it) => isMissing(it)).length;
+  const answeredOpenCount = () => openItems.filter((it) => !isMissing(it)).length;
   const renderGaps = () => {
     const box = $("gap-list");
-    const gaps = openItems.filter((it) => isMissing(it));
+    const gaps = requiredOpenItems.filter((it) => isMissing(it));
     $("gap-section").hidden = !gaps.length;
     $("print-include-gaps").closest("label").hidden = !gaps.length;
-    $("gap-count").textContent = `${gaps.length} 题`;
+    $("gap-count").textContent = `${gaps.length} 题（不含可选章）`;
     box.innerHTML = gaps
       .map(
         (it) =>
@@ -237,23 +267,33 @@ async function main() {
     });
   };
 
-  pageRoot().querySelectorAll('input[name="filter"]').forEach((el) => {
-    if (el.value === viewParams().get("filter")) el.checked = true;
-    el.addEventListener("change", () => {
-      setViewParam("filter", currentFilter());
-      renderList();
-    });
-  });
-
   const filterLabel = () => {
     const v = currentFilter();
     return {
       all_answered: "全部已答",
       diff_only: "有差异",
-      far_only: "相差至少 2 分",
+      far_only: "量表相差至少 2 分",
+      disagree_only: "意见不同",
       missing_only: "仅一方已答",
     }[v] || v;
   };
+
+  const syncPrintHint = () => {
+    const hint = $("print-hint");
+    if (!hint) return;
+    hint.hidden = !hasScoreRows;
+    hint.textContent = `打印当前筛选（${filterLabel()}）的题目结果`;
+  };
+
+  // Only apply URL filter when its option exists for this form's item types
+  pageRoot().querySelectorAll('input[name="filter"]').forEach((el) => {
+    if (el.value === viewParams().get("filter") && !el.closest("label")?.hidden) el.checked = true;
+    el.addEventListener("change", () => {
+      setViewParam("filter", currentFilter());
+      renderList();
+      syncPrintHint();
+    });
+  });
 
   const fillPrintMeta = () => {
     const metaEl = $("print-meta");
@@ -261,13 +301,22 @@ async function main() {
     if (!metaEl) return;
     const when = new Date();
     const stamp = `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, "0")}-${String(when.getDate()).padStart(2, "0")}`;
+    const hasScore = hasLikert || hasChoice;
+    const parts = [];
+    if (hasLikert) parts.push(`一致 ${likertStats.match}`, `差1 ${likertStats.near}`, `差≥2 ${likertStats.far}`);
+    if (hasChoice) parts.push(`答案一致 ${choiceStats.match}`, `意见不同 ${choiceStats.disagree}`);
+    if (hasScore) parts.push(`仅一方已答 ${missingTotal}`);
+    const filterLine = hasScore ? `<p><strong>筛选：</strong>${filterLabel()} · ${parts.join(" · ")}</p>` : "";
+    const openLine = openItems.length
+      ? `<p><strong>开放题：</strong>${answeredOpenCount()} 题已有作答${requiredOpenItems.length ? ` · ${missingCount()} 题必答未答` : ""}</p>`
+      : "";
     metaEl.hidden = false;
     metaEl.innerHTML = `
       <h1 class="print-title">婚前辅导对照报告</h1>
       <p><strong>表单：</strong>${escapeAnswer(meta.title)}</p>
       <p><strong>双方：</strong>${nameA} / ${nameB}</p>
-      <p><strong>筛选：</strong>${filterLabel()} · 一致 ${stats.match} · 差1 ${stats.near} · 差≥2 ${stats.far} · 未齐 ${stats.missing}</p>
-      <p><strong>开放题：</strong>${openItems.length - missingCount()} 题已答 · ${missingCount()} 题双方未答</p>
+      ${filterLine}
+      ${openLine}
       <p><strong>打印日期：</strong>${stamp}</p>
     `;
     if (foot) foot.hidden = false;
@@ -288,8 +337,18 @@ async function main() {
   renderList();
   renderOpen();
   renderGaps();
-  $("print-hint").hidden = !pairs.length;
-  if ($("open-section").hidden && !pairs.length) {
+  const hasScoreRows = scoreItems.some((it) => !isMissing(it));
+  syncPrintHint();
+  if (!hasLikert && !hasChoice) {
+    if ($("filters")) $("filters").hidden = true;
+    if ($("summary")) $("summary").hidden = true;
+    const hint = $("print-hint");
+    if (hint) {
+      hint.hidden = false;
+      hint.textContent = "本表为开放讨论题，无选项打分对照；打印将输出双方开放题回答。";
+    }
+  }
+  if ($("open-section").hidden && !hasScoreRows) {
     $("list").textContent = "请先选择上方的填写入口，填写后即可对照。";
   }
 }

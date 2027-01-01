@@ -779,7 +779,10 @@ textarea {
   border-radius: 6px;
   font-size: 0.8rem;
   font-weight: 600;
+  white-space: nowrap;
 }
+
+.pill.disagree, .tag.disagree { background: var(--far); }
 
 #open-list .item:first-child,
 #gap-list .item:first-child {
@@ -971,7 +974,7 @@ textarea {
   }
   .tag.match, .pill.match { background: #d9f2e3 !important; }
   .tag.near, .pill.near { background: #fff3cd !important; }
-  .tag.far, .pill.far { background: #f8d7da !important; }
+  .tag.far, .pill.far, .tag.disagree, .pill.disagree { background: #f8d7da !important; }
   .compare-row {
     grid-template-columns: 1.4fr 1fr 1fr auto;
     grid-template-areas: 'prompt a b tag';

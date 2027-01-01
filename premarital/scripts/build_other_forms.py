@@ -151,7 +151,7 @@ def build_family():
         "认同性悔改/砍断相关记录（可摘要）",
         "为将来家庭的祷告记录",
     ]
-    ch.append({"id": cid, "title": "四、祷告记录（可选）", "part": "main", "items": [item(cid, "open", i, p) for i, p in enumerate(opens, 1)]})
+    ch.append({"id": cid, "title": "四、祷告记录（可选）", "part": "main", "optional": True, "items": [item(cid, "open", i, p) for i, p in enumerate(opens, 1)]})
     dump("family", "原生家庭", ch)
 
 

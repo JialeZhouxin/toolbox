@@ -313,16 +313,16 @@
               <a v-if="allAnswered" href="#results">结果</a>
               <div class="more-wrap" ref="moreWrap">
                 <button type="button" ref="moreTrigger" class="more-trigger" aria-haspopup="menu" aria-controls="moreMenu"
-                  :aria-expanded="showMoreMenu" @click="toggleMoreMenu" @keydown.down.prevent="openMoreMenu(0)" @keydown.up.prevent="openMoreMenu(-1)">更多</button>
+                  :disabled="!hasReportContent" :aria-expanded="showMoreMenu" @click="toggleMoreMenu" @keydown.down.prevent="openMoreMenu(0)" @keydown.up.prevent="openMoreMenu(-1)">更多</button>
                 <div v-if="showMoreMenu" id="moreMenu" ref="moreMenu" role="menu" aria-label="导出与重置" class="more-menu"
                   @keydown="onMoreMenuKeydown">
                   <p class="more-label">导出报告与记录</p>
-                  <button type="button" role="menuitem" class="menu-item" @click="onMoreExport(exportFullReport)">完整报告</button>
-                  <button type="button" role="menuitem" class="menu-item" @click="onMoreExport(exportScores)">得分排名</button>
-                  <button type="button" role="menuitem" class="menu-item" @click="onMoreExport(exportAnswers)">作答记录</button>
-                  <button type="button" role="menuitem" class="menu-item" @click="onMoreExport(exportReflections)">事奉反思</button>
+                  <button type="button" role="menuitem" class="menu-item" :disabled="!hasReportContent" @click="onMoreExport(exportFullReport)">完整报告</button>
+                  <button type="button" role="menuitem" class="menu-item" :disabled="!answeredCount" @click="onMoreExport(exportScores)">得分排名</button>
+                  <button type="button" role="menuitem" class="menu-item" :disabled="!answeredCount" @click="onMoreExport(exportAnswers)">作答记录</button>
+                  <button type="button" role="menuitem" class="menu-item" :disabled="!hasReflections" @click="onMoreExport(exportReflections)">事奉反思</button>
                   <div class="more-sep" role="separator"></div>
-                  <button type="button" role="menuitem" class="menu-item danger" :disabled="!answeredCount && !reflection1 && !reflection2 && !reflection3 && !reflection4" @click="onMoreReset">重置所有作答</button>
+                  <button type="button" role="menuitem" class="menu-item danger" :disabled="!hasReportContent" @click="onMoreReset">重置所有作答</button>
                 </div>
               </div>
             </nav>
@@ -370,12 +370,13 @@
             <h2 class="text-2xl font-bold text-primary-800 dark:text-darktext mb-4">测试结果</h2>
             <p v-if="equalScores">各项得分相同，均为 {{ topGifts[0].score }} 分。</p>
             <div v-else class="space-y-2 text-neutral-700 dark:text-darktext">
-              <p>主要恩赐　{{ topGifts.slice(0, 3).map(item => item.name).join('、') }}</p>
-              <p>次要恩赐　{{ topGifts.slice(3, 6).map(item => item.name).join('、') }}</p>
+              <p v-if="giftGroups.primary.length">主要恩赐　{{ giftGroups.primary.map(item => item.name).join('、') }}</p>
+              <p v-if="giftGroups.secondary.length">次要恩赐　{{ giftGroups.secondary.map(item => item.name).join('、') }}</p>
             </div>
             <h3 class="text-lg font-bold text-primary-700 dark:text-primary-300 mt-6 mb-3">各项得分（满分 15）</h3>
             <div class="scores space-y-2 mb-6">
               <div v-for="item in sortedGifts" :key="item.key" class="flex items-center gap-3 text-sm">
+                <span class="w-6 text-right text-neutral-600 dark:text-darkmuted">{{ item.rank }}</span>
                 <span class="w-24 text-neutral-700 dark:text-darktext">{{ item.name }}</span>
                 <div class="flex-1 h-2 bg-neutral-100 dark:bg-darkline">
                   <div class="h-full bg-primary-500 dark:bg-primary-300" :style="{ width: item.score / 15 * 100 + '%' }"></div>
@@ -432,10 +433,10 @@
         <section id="exports" class="max-w-3xl mx-auto px-4 md:px-6 py-6">
           <h2 class="text-lg font-bold text-neutral-700 dark:text-darktext mb-3">打印或另存为 PDF</h2>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
-            <button type="button" @click="exportFullReport" class="px-3 min-h-[44px] rounded-lg text-sm font-semibold bg-primary-500 hover:bg-primary-600 text-white dark:bg-primary-300 dark:text-darkbg dark:hover:bg-primary-200">完整报告</button>
-            <button type="button" @click="exportScores" class="px-3 min-h-[44px] rounded-lg text-sm font-medium border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darksurface text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-plumdark">得分排名</button>
-            <button type="button" @click="exportAnswers" class="px-3 min-h-[44px] rounded-lg text-sm font-medium border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darksurface text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-plumdark">作答记录</button>
-            <button type="button" @click="exportReflections" class="px-3 min-h-[44px] rounded-lg text-sm font-medium border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darksurface text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-plumdark">事奉反思</button>
+            <button type="button" @click="exportFullReport" :disabled="!hasReportContent" class="px-3 min-h-[44px] rounded-lg text-sm font-semibold bg-primary-500 hover:bg-primary-600 text-white dark:bg-primary-300 dark:text-darkbg dark:hover:bg-primary-200 disabled:opacity-50 disabled:cursor-not-allowed">完整报告</button>
+            <button type="button" @click="exportScores" :disabled="!answeredCount" class="px-3 min-h-[44px] rounded-lg text-sm font-medium border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darksurface text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-plumdark disabled:opacity-50 disabled:cursor-not-allowed">得分排名</button>
+            <button type="button" @click="exportAnswers" :disabled="!answeredCount" class="px-3 min-h-[44px] rounded-lg text-sm font-medium border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darksurface text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-plumdark disabled:opacity-50 disabled:cursor-not-allowed">作答记录</button>
+            <button type="button" @click="exportReflections" :disabled="!hasReflections" class="px-3 min-h-[44px] rounded-lg text-sm font-medium border border-neutral-300 dark:border-darkline-strong bg-white dark:bg-darksurface text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-plumdark disabled:opacity-50 disabled:cursor-not-allowed">事奉反思</button>
           </div>
         </section>
       </main>
@@ -691,8 +692,8 @@
 
     function buildCategoryScoreTable(sortedData) {
       var html = '<table><thead><tr><th>排名</th><th>类别</th><th>恩赐名称</th><th>得分</th><th>进度</th></tr></thead><tbody>';
-      sortedData.forEach(function(item, idx) {
-        html += '<tr><td>' + (idx + 1) + '</td><td>' + item.key + '</td><td>' + item.name
+      sortedData.forEach(function(item) {
+        html += '<tr><td>' + item.rank + '</td><td>' + item.key + '</td><td>' + item.name
           + '</td><td>' + item.score + '/15</td><td>' + item.answered + '/5</td></tr>';
       });
       html += '</tbody></table>';
@@ -839,23 +840,40 @@
           return score;
         }
 
+        // 按得分降序（同分保持原类别顺序）并计算竞赛名次（同分同名次 1,1,3），列表、预览与导出共用
         const sortedGifts = computed(() => {
-          return CATEGORIES.map(cat => ({
+          const items = CATEGORIES.map(cat => ({
             ...cat,
             score: getCategoryScore(cat.key),
             answered: questions.filter(q => q.category.key === cat.key && answers.value[q.id] !== undefined).length
           }));
+          items.sort((a, b) => b.score - a.score);
+          return items.map(item => ({
+            ...item,
+            rank: 1 + items.filter(other => other.score > item.score).length
+          }));
         });
 
-        const topGifts = computed(() => {
-          return [...sortedGifts.value].sort((a, b) => b.score - a.score);
-        });
+        const topGifts = computed(() => sortedGifts.value);
 
         const equalScores = computed(() => topGifts.value[0].score === topGifts.value.at(-1).score);
 
-        const liveScores = computed(() => {
-          return topGifts.value.map((item, index) => ({ ...item, rank: index + 1 }));
+        // 前3/次3：切点落在同分时整组保留在较高档；零分不列入主次（页面与导出共用）
+        const giftGroups = computed(() => {
+          const positive = topGifts.value.filter(item => item.score > 0);
+          let firstEnd = Math.min(3, positive.length);
+          while (firstEnd < positive.length && positive[firstEnd].score === positive[firstEnd - 1].score) firstEnd++;
+          let secondEnd = Math.min(positive.length, firstEnd + 3);
+          while (secondEnd < positive.length && positive[secondEnd].score === positive[secondEnd - 1].score) secondEnd++;
+          return { primary: positive.slice(0, firstEnd), secondary: positive.slice(firstEnd, secondEnd) };
         });
+
+        const liveScores = computed(() => sortedGifts.value);
+
+        const hasReflections = computed(() =>
+          [reflection1.value, reflection2.value, reflection3.value, reflection4.value].some(text => text.trim())
+        );
+        const hasReportContent = computed(() => answeredCount.value > 0 || hasReflections.value);
 
         let opener = null;
         watch([showJumpModal, showScorePreview], async ([jump, score]) => {
@@ -902,19 +920,24 @@
           return moreMenu.value ? Array.from(moreMenu.value.querySelectorAll('[role="menuitem"]:not(:disabled)')) : [];
         }
         async function openMoreMenu(index) {
+          if (!hasReportContent.value) return;
           showMoreMenu.value = true;
           await nextTick();
           const items = menuItems();
           if (items.length) items[index === -1 ? items.length - 1 : index].focus();
         }
         function toggleMoreMenu() {
+          if (!hasReportContent.value) return;
           if (showMoreMenu.value) closeMoreMenu(true);
           else openMoreMenu(0);
         }
         function closeMoreMenu(restoreFocus) {
           if (!showMoreMenu.value) return;
           showMoreMenu.value = false;
-          if (restoreFocus) nextTick(() => moreTrigger.value?.focus({ preventScroll: true }));
+          if (restoreFocus) nextTick(() => {
+            if (moreTrigger.value && !moreTrigger.value.disabled) moreTrigger.value.focus({ preventScroll: true });
+            else nextFocusableAfter(moreWrap.value)?.focus({ preventScroll: true });
+          });
         }
         function nextFocusableAfter(anchor) {
           if (!anchor) return null;
@@ -1103,15 +1126,23 @@
         }
 
         function scoreSummary() {
-          if (!answeredCount.value) return '<p>暂无作答记录</p>';
-          const sorted = topGifts.value;
-          if (equalScores.value) return '<p>各项得分相同，均为 ' + sorted[0].score + ' 分。</p>';
-          return '<p>主要恩赐　' + describeScores(sorted.slice(0, 3)) + '</p>'
-            + '<p>次要恩赐　' + describeScores(sorted.slice(3, 6)) + '</p>';
+          if (!allAnswered.value) {
+            return '<p>答完全部题目后可查看恩赐结论。</p>';
+          }
+          if (equalScores.value) return '<p>各项得分相同，均为 ' + topGifts.value[0].score + ' 分。</p>';
+          const { primary, secondary } = giftGroups.value;
+          return (primary.length ? '<p>主要恩赐　' + describeScores(primary) + '</p>' : '')
+            + (secondary.length ? '<p>次要恩赐　' + describeScores(secondary) + '</p>' : '');
+        }
+
+        function exportMetaHtml() {
+          return '<div class="meta">生成时间：' + new Date().toLocaleString('zh-CN')
+            + '<br>已答 ' + answeredCount.value + '/125 题'
+            + (allAnswered.value ? '' : '（部分作答）') + '</div>';
         }
 
         function exportFullReport() {
-          const ansCount = answeredCount.value;
+          if (!hasReportContent.value) return;
           const answersData = answers.value;
           const sorted = topGifts.value;
 
@@ -1141,8 +1172,7 @@
           var radarData = getRadarImageData();
           var radarImg = radarData ? '<div class="page-break"></div><h2>恩赐雷达图</h2><img src="' + radarData + '" class="radar-img" alt="雷达图">' : '';
 
-          var timestamp = new Date().toLocaleString('zh-CN');
-          var bodyHtml = '<h1>属灵恩赐测试报告</h1><div class="meta">生成时间：' + timestamp + '<br>已答 ' + ansCount + '/125</div>'
+          var bodyHtml = '<h1>属灵恩赐测试报告</h1>' + exportMetaHtml()
             + '<h2>作答记录</h2>' + qaHtml
             + '<div class="page-break"></div><h2>得分结果</h2>'
             + scoreSummary()
@@ -1153,14 +1183,14 @@
         }
 
         function exportScores() {
+          if (!answeredCount.value) return;
           const sorted = topGifts.value;
           var scoresHtml = buildCategoryScoreTable(sorted);
 
           var radarData = getRadarImageData();
           var radarImg = radarData ? '<h2>恩赐雷达图</h2><img src="' + radarData + '" class="radar-img" alt="雷达图">' : '';
 
-          var timestamp = new Date().toLocaleString('zh-CN');
-          var bodyHtml = '<h1>属灵恩赐测试 — 得分结果</h1><div class="meta">生成时间：' + timestamp + '</div>'
+          var bodyHtml = '<h1>属灵恩赐测试 — 得分结果</h1>' + exportMetaHtml()
             + scoreSummary()
             + '<h2>全部恩赐得分一览</h2>' + scoresHtml + radarImg;
 
@@ -1168,24 +1198,23 @@
         }
 
         function exportAnswers() {
+          if (!answeredCount.value) return;
           var answersData = answers.value;
           var qaHtml = '';
-          var count = 0;
           questions.forEach(function(q) {
             var val = answersData[q.id];
             var status = val !== undefined ? getOptionLabel(val) : '（未答）';
             var colorStyle = val !== undefined ? '' : ' style="color:#ccc"';
             qaHtml += '<div class="qa-item"' + colorStyle + '><span class="q-text"><strong>' + q.id + '.</strong> [' + q.category.key + '] ' + q.text + '</span><span class="a-text"> → ' + status + '</span></div>';
-            if (val !== undefined) count++;
           });
 
-          var timestamp = new Date().toLocaleString('zh-CN');
-          var bodyHtml = '<h1>属灵恩赐测试 — 作答记录</h1><div class="meta">生成时间：' + timestamp + '<br>已答 ' + count + '/125 题</div>' + qaHtml;
+          var bodyHtml = '<h1>属灵恩赐测试 — 作答记录</h1>' + exportMetaHtml() + qaHtml;
 
           openPrintWindow('属灵恩赐测试 - 作答记录', bodyHtml);
         }
 
         function exportReflections() {
+          if (!hasReflections.value) return;
           const reflections = reflectionItems();
 
           var refHtml = '';
@@ -1193,8 +1222,7 @@
             refHtml += '<div class="reflection-item"><div class="label">' + r.label + '</div><div class="answer">' + htmlEscape(r.val.trim() || '（未填写）') + '</div></div>';
           });
 
-          var timestamp = new Date().toLocaleString('zh-CN');
-          var bodyHtml = '<h1>属灵恩赐测试 — 事奉反思</h1><div class="meta">生成时间：' + timestamp + '</div>'
+          var bodyHtml = '<h1>属灵恩赐测试 — 事奉反思</h1>' + exportMetaHtml()
             + scoreSummary()
             + '<h2>反思记录</h2>' + refHtml;
 
@@ -1227,7 +1255,10 @@
           sortedGifts,
           topGifts,
           equalScores,
+          giftGroups,
           liveScores,
+          hasReflections,
+          hasReportContent,
           expandedDef,
           definitions: GIFT_DEFINITIONS,
           toggleDef,

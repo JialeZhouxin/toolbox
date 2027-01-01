@@ -156,7 +156,7 @@ export function loadState(formId) {
  * Persist one item's change (including clearing) against the latest stored root,
  * so another open tab's answers on other items / other side / names are never lost.
  */
-export function saveAnswer(formId, person, itemId, value, type) {
+export function saveAnswer(formId, person, itemId, value, type, options = null) {
   const root = loadRoot();
   if (!root.forms[formId]) root.forms[formId] = emptyFormState();
   const form = root.forms[formId];
@@ -166,7 +166,7 @@ export function saveAnswer(formId, person, itemId, value, type) {
     if (!form.people[p]) form.people[p] = emptyPerson(names[p]);
     form.people[p].displayName = names[p];
   }
-  setAnswer(form, person, itemId, value, type);
+  setAnswer(form, person, itemId, value, type, options);
   const r = saveRoot(root);
   return { ...r, state: loadState(formId) };
 }

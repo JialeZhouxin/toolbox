@@ -11,6 +11,7 @@ import {
   exportOneForm,
   getAnswer,
   isAnswered,
+  isOptionalChapter,
   progress,
 } from "./form-logic.js";
 import { escapeAnswer, loadBankByFile, loadCatalog, offlineHref, rewireHomeLinks, isOfflinePack } from "./data-loader.js";
@@ -65,7 +66,9 @@ function fillActionLabel(done, total) {
 
 function firstUnfinishedChapter(bank, state, person) {
   for (let i = 0; i < bank.chapters.length; i++) {
-    const unfinished = bank.chapters[i].items.some(
+    const ch = bank.chapters[i];
+    if (isOptionalChapter(ch)) continue;
+    const unfinished = ch.items.some(
       (it) => !isAnswered(it, getAnswer(state, person, it.id))
     );
     if (unfinished) return i + 1;

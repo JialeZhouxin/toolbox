@@ -7,7 +7,8 @@ import {
 
 /** Is `v` a valid completed answer for item `it`? */
 export function isAnswered(it, v) {
-  if (it.type === "likert" || it.type === "choice") {
+  if (it.type === "choice") return isChoiceOptionValid(it.options, v);
+  if (it.type === "likert") {
     return Number.isInteger(v) && v >= 1 && v <= 5;
   }
   return typeof v === "string" && v.trim().length > 0;
@@ -18,15 +19,36 @@ export function isScaleValue(v) {
   return Number.isInteger(v) && v >= 1 && v <= 5;
 }
 
+/** True when `v` is a valid choice value: one of `options` when given, else 1..5. */
+export function isChoiceOptionValid(options, v) {
+  if (v === null || v === undefined || typeof v === "boolean") return false;
+  const n = Number(v);
+  if (!Number.isInteger(n)) return false;
+  if (!Array.isArray(options) || !options.length) return isScaleValue(n);
+  return options.some((o) => Number(o?.value) === n);
+}
+
+/** True when chapter `ch` is optional (not counted in required progress). */
+export function isOptionalChapter(ch) {
+  return ch?.optional === true || ch?.part === "optional";
+}
+
 /** Read one answer from a form state. */
 export function getAnswer(state, person, itemId) {
   return state.people[person]?.answers?.[itemId];
 }
 
 /** Mutate-and-return `state`: set / clear one answer with validation. */
-export function setAnswer(state, person, itemId, value, type) {
+export function setAnswer(state, person, itemId, value, type, options = null) {
   const p = state.people[person];
   if (!p) return state;
+  if (type === "choice" && Array.isArray(options) && options.length) {
+    const n = Number(value);
+    if (isChoiceOptionValid(options, value)) p.answers[itemId] = n;
+    else delete p.answers[itemId];
+    p.updatedAt = new Date().toISOString();
+    return state;
+  }
   if (type === "likert" || type === "choice") {
     const n = Number(value);
     if (isScaleValue(n)) {
@@ -45,10 +67,12 @@ export function setAnswer(state, person, itemId, value, type) {
   return state;
 }
 
-/** Per-person + combined progress across a form bank. */
+/** Per-person required progress across a form bank (optional chapters excluded). */
 export function progress(state, bank) {
   let total = 0;
-  for (const ch of bank.chapters) total += ch.items.length;
+  for (const ch of bank.chapters) {
+    if (!isOptionalChapter(ch)) total += ch.items.length;
+  }
   const one = (person) => {
     const ans = state.people[person].answers || {};
     let done = 0;
@@ -56,6 +80,7 @@ export function progress(state, bank) {
     let openTotal = 0, openDone = 0;
     let choiceTotal = 0, choiceDone = 0;
     for (const ch of bank.chapters) {
+      if (isOptionalChapter(ch)) continue;
       for (const it of ch.items) {
         const v = ans[it.id];
         if (it.type === "likert") {

@@ -1,4 +1,5 @@
 import {
+  ROOT_KEY,
   commitImport,
   loadRoot,
   loadState,
@@ -11,6 +12,7 @@ import {
   exportOneForm,
   getAnswer,
   isAnswered,
+  isOptionalChapter,
   setAnswer,
 } from "./form-logic.js";
 import { viewParams, setViewParam, loadForm, offlineHref, rewireHomeLinks, isOfflinePack } from "./data-loader.js";
@@ -51,6 +53,8 @@ async function loadCatalogForm(formId) {
 }
 
 let docChapterMenuWired = false;
+let docStorageWired = false;
+let activeFillSync = null;
 
 async function main() {
   rewireHomeLinks();
@@ -124,8 +128,8 @@ async function main() {
   });
 
   const persistItem = (it, value) => {
-    const r = saveAnswer(formId, person, it.id, value, it.type);
-    state = r.state || setAnswer(state, person, it.id, value, it.type);
+    const r = saveAnswer(formId, person, it.id, value, it.type, it.options);
+    state = r.state || setAnswer(state, person, it.id, value, it.type, it.options);
     showError(r.ok ? "" : r.message);
   };
 
@@ -137,17 +141,20 @@ async function main() {
     return { done, total: ch.items.length };
   };
 
+  const fmtChapterProgress = (ch, counts) =>
+    isOptionalChapter(ch) ? `本章可选 ${counts.done}/${counts.total}` : `本章 ${counts.done}/${counts.total}`;
+
   const syncChapterProgressUI = () => {
     const ch = bank.chapters[chapterIndex];
     const cur = chapterCounts(ch);
-    $("chapter-progress").textContent = `本章 ${cur.done}/${cur.total}`;
+    $("chapter-progress").textContent = fmtChapterProgress(ch, cur);
     const nav = $("chapters-nav");
     $("chapter-menu-current").textContent =
       `${chapterIndex + 1}/${bank.chapters.length}`;
     const curItem = nav.querySelector(`[data-chapter-index="${chapterIndex}"]`);
     if (curItem) {
       const p = curItem.querySelector(".chapter-item-progress");
-      if (p) p.textContent = `${cur.done}/${cur.total}`;
+      if (p) p.textContent = isOptionalChapter(ch) ? `可选 ${cur.done}/${cur.total}` : `${cur.done}/${cur.total}`;
     }
   };
 
@@ -172,12 +179,16 @@ async function main() {
     nav.hidden = bank.chapters.length < 2;
     bank.chapters.forEach((ch, idx) => {
       const { done, total } = chapterCounts(ch);
+      const opt = isOptionalChapter(ch);
       const li = document.createElement("li");
       const b = document.createElement("button");
       b.type = "button";
       b.className = "chapter-item";
       b.dataset.chapterIndex = String(idx);
-      b.setAttribute("aria-label", `第 ${idx + 1} 章：${ch.title}，已答 ${done}/${total}`);
+      b.setAttribute(
+        "aria-label",
+        `第 ${idx + 1} 章：${ch.title}${opt ? "（可选）" : ""}，已答 ${done}/${total}`
+      );
       if (idx === chapterIndex) {
         b.classList.add("active");
         b.setAttribute("aria-current", "step");
@@ -187,7 +198,7 @@ async function main() {
       label.textContent = `${idx + 1}. ${ch.title}`;
       const prog = document.createElement("span");
       prog.className = "chapter-item-progress";
-      prog.textContent = `${done}/${total}`;
+      prog.textContent = opt ? `可选 ${done}/${total}` : `${done}/${total}`;
       b.append(label, prog);
       b.addEventListener("click", () => goToChapter(idx));
       li.appendChild(b);
@@ -233,6 +244,7 @@ async function main() {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "scale-btn";
+      btn.dataset.value = String(opt.value);
       const meaning = opt.hint || opt.label;
       btn.title = `${opt.value}：${meaning}`;
       btn.setAttribute("aria-label", `${opt.value} ${meaning}`);
@@ -314,6 +326,41 @@ async function main() {
   });
 
   render();
+
+  // Sync only unfocused items from other-tab writes; never redraw focused inputs.
+  activeFillSync = () => {
+    state = loadState(formId);
+    const itemsBox = $("items");
+    const focused = document.activeElement;
+    for (const it of bank.chapters[chapterIndex].items) {
+      const v = getAnswer(state, person, it.id);
+      if (it.type === "likert" || it.type === "choice") {
+        const div = document.getElementById("prompt-" + it.id)?.parentElement;
+        if (!div) continue;
+        div.querySelectorAll(".scale-btn").forEach((btn) => {
+          const num = Number(btn.dataset.value);
+          const selected = v === num;
+          btn.classList.toggle("selected", selected);
+          btn.setAttribute("aria-pressed", String(selected));
+        });
+      } else {
+        const ta = document.querySelector(`textarea[aria-labelledby="prompt-${it.id}"]`);
+        if (ta && ta !== focused) {
+          const nextVal = typeof v === "string" ? v : "";
+          if (ta.value !== nextVal) ta.value = nextVal;
+        }
+      }
+    }
+    syncChapterProgressUI();
+  };
+  // 单页离线包靠 hash 路由重建 DOM、重入 bootFill，监听只在多页在线版挂一次，避免闭包累积
+  if (!isOfflinePack() && !docStorageWired) {
+    docStorageWired = true;
+    window.addEventListener("storage", (ev) => {
+      if (ev.key && ev.key !== ROOT_KEY) return;
+      activeFillSync?.();
+    });
+  }
 }
 
 main();

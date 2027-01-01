@@ -59,13 +59,14 @@
       <div class="filters no-print" id="filters" role="radiogroup" aria-label="筛选题目">
         <label><input type="radio" name="filter" value="all_answered" /> 全部已答</label>
         <label><input type="radio" name="filter" value="diff_only" checked /> 有差异</label>
-        <label><input type="radio" name="filter" value="far_only" /> 相差至少 2 分</label>
+        <label data-filter-opt="far_only"><input type="radio" name="filter" value="far_only" /> 量表相差至少 2 分</label>
+        <label data-filter-opt="disagree_only"><input type="radio" name="filter" value="disagree_only" /> 意见不同</label>
         <label><input type="radio" name="filter" value="missing_only" /> 仅一方已答</label>
       </div>
       <p class="muted no-print" id="print-hint">打印当前筛选结果</p>
       <div class="print-options no-print">
-        <label class="check"><input type="checkbox" id="print-include-open" checked /> 打印含开放题</label>
-        <label class="check"><input type="checkbox" id="print-include-gaps" checked /> 打印含未答开放题</label>
+        <label class="check"><input type="checkbox" id="print-include-open" checked /> 打印含开放题回答</label>
+        <label class="check"><input type="checkbox" id="print-include-gaps" checked /> 打印含未答必答开放题</label>
       </div>
       <div id="list"></div>
     </section>
